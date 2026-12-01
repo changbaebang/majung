@@ -1,0 +1,272 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "VarDecl",
+      "mutable": false,
+      "name": {
+        "kind": "Ident",
+        "text": "name",
+        "span": "3:5 42-46"
+      },
+      "type": {
+        "kind": "TypeRef",
+        "name": "String",
+        "args": [],
+        "nullable": false,
+        "span": "3:11 48-54"
+      },
+      "init": {
+        "kind": "Template",
+        "parts": [
+          {
+            "kind": "Text",
+            "value": "마중",
+            "span": "3:21 58-60"
+          }
+        ],
+        "span": "3:20 57-61"
+      },
+      "span": "3:1 38-61"
+    },
+    {
+      "kind": "VarDecl",
+      "mutable": true,
+      "name": {
+        "kind": "Ident",
+        "text": "total",
+        "span": "4:5 66-71"
+      },
+      "type": {
+        "kind": "TypeRef",
+        "name": "Int",
+        "args": [],
+        "nullable": false,
+        "span": "4:12 73-76"
+      },
+      "init": {
+        "kind": "IntLit",
+        "value": 10,
+        "span": "4:18 79-81"
+      },
+      "span": "4:1 62-81"
+    },
+    {
+      "kind": "Assign",
+      "target": {
+        "kind": "Name",
+        "name": "total",
+        "span": "5:1 82-87"
+      },
+      "op": "+=",
+      "value": {
+        "kind": "IntLit",
+        "value": 5,
+        "span": "5:10 91-92"
+      },
+      "span": "5:1 82-92"
+    },
+    {
+      "kind": "Assign",
+      "target": {
+        "kind": "Name",
+        "name": "total",
+        "span": "6:1 99-104"
+      },
+      "op": "=",
+      "value": {
+        "kind": "Binary",
+        "op": "-",
+        "left": {
+          "kind": "Binary",
+          "op": "*",
+          "left": {
+            "kind": "Name",
+            "name": "total",
+            "span": "6:9 107-112"
+          },
+          "right": {
+            "kind": "IntLit",
+            "value": 2,
+            "span": "6:17 115-116"
+          },
+          "span": "6:9 107-116"
+        },
+        "right": {
+          "kind": "Unary",
+          "op": "-",
+          "operand": {
+            "kind": "IntLit",
+            "value": 3,
+            "span": "7:6 124-125"
+          },
+          "span": "7:5 123-125"
+        },
+        "span": "6:9 107-125"
+      },
+      "span": "6:1 99-125"
+    },
+    {
+      "kind": "VarDecl",
+      "mutable": false,
+      "name": {
+        "kind": "Ident",
+        "text": "rate",
+        "span": "8:5 130-134"
+      },
+      "type": {
+        "kind": "TypeRef",
+        "name": "Double",
+        "args": [],
+        "nullable": false,
+        "span": "8:11 136-142"
+      },
+      "init": {
+        "kind": "Binary",
+        "op": "+",
+        "left": {
+          "kind": "Binary",
+          "op": "/",
+          "left": {
+            "kind": "Name",
+            "name": "total",
+            "span": "8:20 145-150"
+          },
+          "right": {
+            "kind": "IntLit",
+            "value": 4,
+            "span": "8:28 153-154"
+          },
+          "span": "8:20 145-154"
+        },
+        "right": {
+          "kind": "DoubleLit",
+          "value": 0.5,
+          "span": "8:32 157-160"
+        },
+        "span": "8:20 145-160"
+      },
+      "span": "8:1 126-160"
+    },
+    {
+      "kind": "VarDecl",
+      "mutable": false,
+      "name": {
+        "kind": "Ident",
+        "text": "c",
+        "span": "9:5 165-166"
+      },
+      "type": {
+        "kind": "TypeRef",
+        "name": "Char",
+        "args": [],
+        "nullable": false,
+        "span": "9:8 168-172"
+      },
+      "init": {
+        "kind": "CharLit",
+        "value": "\n",
+        "span": "9:15 175-179"
+      },
+      "span": "9:1 161-179"
+    },
+    {
+      "kind": "ExprStmt",
+      "expr": {
+        "kind": "Call",
+        "callee": {
+          "kind": "Name",
+          "name": "println",
+          "span": "10:1 180-187"
+        },
+        "args": [
+          {
+            "kind": "Template",
+            "parts": [
+              {
+                "kind": "Insert",
+                "expr": {
+                  "kind": "Name",
+                  "name": "name",
+                  "span": "10:11 190-194"
+                },
+                "span": "10:10 189-194"
+              },
+              {
+                "kind": "Text",
+                "value": ": ",
+                "span": "10:15 194-196"
+              },
+              {
+                "kind": "Insert",
+                "expr": {
+                  "kind": "Name",
+                  "name": "total",
+                  "span": "10:19 198-203"
+                },
+                "span": "10:17 196-204"
+              },
+              {
+                "kind": "Text",
+                "value": "점, 비율 ",
+                "span": "10:25 204-210"
+              },
+              {
+                "kind": "Insert",
+                "expr": {
+                  "kind": "Name",
+                  "name": "rate",
+                  "span": "10:32 211-215"
+                },
+                "span": "10:31 210-215"
+              },
+              {
+                "kind": "Text",
+                "value": "\t\"끝\" $",
+                "span": "10:36 215-225"
+              }
+            ],
+            "span": "10:9 188-226"
+          }
+        ],
+        "span": "10:1 180-227"
+      },
+      "span": "10:1 180-227"
+    },
+    {
+      "kind": "ExprStmt",
+      "expr": {
+        "kind": "Call",
+        "callee": {
+          "kind": "Name",
+          "name": "print",
+          "span": "11:1 228-233"
+        },
+        "args": [
+          {
+            "kind": "CharLit",
+            "value": "k",
+            "span": "11:7 234-237"
+          }
+        ],
+        "span": "11:1 228-238"
+      },
+      "span": "11:1 228-238"
+    },
+    {
+      "kind": "ExprStmt",
+      "expr": {
+        "kind": "Call",
+        "callee": {
+          "kind": "Name",
+          "name": "println",
+          "span": "12:1 239-246"
+        },
+        "args": [],
+        "span": "12:1 239-248"
+      },
+      "span": "12:1 239-248"
+    }
+  ],
+  "span": "3:1 38-249"
+}

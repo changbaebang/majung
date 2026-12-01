@@ -1,0 +1,239 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "Declare",
+      "name": "name",
+      "mutable": false,
+      "type": "String",
+      "value": {
+        "kind": "Concat",
+        "parts": [
+          {
+            "kind": "Text",
+            "value": "마중",
+            "span": "3:21 58-60"
+          }
+        ],
+        "type": "String",
+        "span": "3:20 57-61"
+      },
+      "span": "3:1 38-61"
+    },
+    {
+      "kind": "Declare",
+      "name": "total",
+      "mutable": true,
+      "type": "Int",
+      "value": {
+        "kind": "Int",
+        "value": 10,
+        "type": "Int",
+        "span": "4:18 79-81"
+      },
+      "span": "4:1 62-81"
+    },
+    {
+      "kind": "Assign",
+      "name": "total",
+      "value": {
+        "kind": "IntAdd",
+        "left": {
+          "kind": "Local",
+          "name": "total",
+          "type": "Int",
+          "span": "5:1 82-87"
+        },
+        "right": {
+          "kind": "Int",
+          "value": 5,
+          "type": "Int",
+          "span": "5:10 91-92"
+        },
+        "type": "Int",
+        "span": "5:1 82-92"
+      },
+      "span": "5:1 82-92"
+    },
+    {
+      "kind": "Assign",
+      "name": "total",
+      "value": {
+        "kind": "IntSub",
+        "left": {
+          "kind": "IntMul",
+          "left": {
+            "kind": "Local",
+            "name": "total",
+            "type": "Int",
+            "span": "6:9 107-112"
+          },
+          "right": {
+            "kind": "Int",
+            "value": 2,
+            "type": "Int",
+            "span": "6:17 115-116"
+          },
+          "type": "Int",
+          "span": "6:9 107-116"
+        },
+        "right": {
+          "kind": "IntNeg",
+          "operand": {
+            "kind": "Int",
+            "value": 3,
+            "type": "Int",
+            "span": "7:6 124-125"
+          },
+          "type": "Int",
+          "span": "7:5 123-125"
+        },
+        "type": "Int",
+        "span": "6:9 107-125"
+      },
+      "span": "6:1 99-125"
+    },
+    {
+      "kind": "Declare",
+      "name": "rate",
+      "mutable": false,
+      "type": "Double",
+      "value": {
+        "kind": "DoubleAdd",
+        "left": {
+          "kind": "IntDiv",
+          "left": {
+            "kind": "Local",
+            "name": "total",
+            "type": "Int",
+            "span": "8:20 145-150"
+          },
+          "right": {
+            "kind": "Int",
+            "value": 4,
+            "type": "Int",
+            "span": "8:28 153-154"
+          },
+          "type": "Int",
+          "span": "8:20 145-154"
+        },
+        "right": {
+          "kind": "Double",
+          "value": 0.5,
+          "type": "Double",
+          "span": "8:32 157-160"
+        },
+        "type": "Double",
+        "span": "8:20 145-160"
+      },
+      "span": "8:1 126-160"
+    },
+    {
+      "kind": "Declare",
+      "name": "c",
+      "mutable": false,
+      "type": "Char",
+      "value": {
+        "kind": "Char",
+        "value": "\n",
+        "type": "Char",
+        "span": "9:15 175-179"
+      },
+      "span": "9:1 161-179"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [
+          {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Value",
+                "value": {
+                  "kind": "Local",
+                  "name": "name",
+                  "type": "String",
+                  "span": "10:11 190-194"
+                },
+                "span": "10:10 189-194"
+              },
+              {
+                "kind": "Text",
+                "value": ": ",
+                "span": "10:15 194-196"
+              },
+              {
+                "kind": "Value",
+                "value": {
+                  "kind": "Local",
+                  "name": "total",
+                  "type": "Int",
+                  "span": "10:19 198-203"
+                },
+                "span": "10:17 196-204"
+              },
+              {
+                "kind": "Text",
+                "value": "점, 비율 ",
+                "span": "10:25 204-210"
+              },
+              {
+                "kind": "Value",
+                "value": {
+                  "kind": "Local",
+                  "name": "rate",
+                  "type": "Double",
+                  "span": "10:32 211-215"
+                },
+                "span": "10:31 210-215"
+              },
+              {
+                "kind": "Text",
+                "value": "\t\"끝\" $",
+                "span": "10:36 215-225"
+              }
+            ],
+            "type": "String",
+            "span": "10:9 188-226"
+          }
+        ],
+        "type": "Unit",
+        "span": "10:1 180-227"
+      },
+      "span": "10:1 180-227"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "print",
+        "args": [
+          {
+            "kind": "Char",
+            "value": "k",
+            "type": "Char",
+            "span": "11:7 234-237"
+          }
+        ],
+        "type": "Unit",
+        "span": "11:1 228-238"
+      },
+      "span": "11:1 228-238"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [],
+        "type": "Unit",
+        "span": "12:1 239-248"
+      },
+      "span": "12:1 239-248"
+    }
+  ],
+  "span": "3:1 38-249"
+}
