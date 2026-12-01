@@ -75,6 +75,15 @@ for (i in xs.indices) {
 }
 println(xs)
 
+// Kotlin의 목록은 for로 도는 중에 바뀌면 보통 멈추며 오류를 내지만,
+// 끝에서 두 번째 차례에 하나를 빼면 오류 없이 그냥 끝나요.
+val ys: MutableList<Int> = mutableListOf(1, 2, 3)
+for (y in ys) {
+    println(y)
+    if (y == 2) ys.removeAt(0)
+}
+println(ys)
+
 println(maxOf(3, 7))
 println(minOf(2.5, -1.0))
 
@@ -116,5 +125,8 @@ println(minOf(2.5, -1.0))
 // oi
 // 60
 // [20, 40, 60]
+// 1
+// 2
+// [2, 3]
 // 7
 // -1.0
