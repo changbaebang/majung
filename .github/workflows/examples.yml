@@ -1,0 +1,30 @@
+name: examples
+
+# 모든 예제가 진짜 Kotlin에서 컴파일·실행되고, 적힌 출력과 같은지 확인한다.
+on:
+  push:
+  pull_request:
+
+jobs:
+  kotlin:
+    runs-on: ubuntu-latest
+    env:
+      KOTLIN_VERSION: "2.1.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Kotlin compiler
+        run: |
+          curl -sSL -o kotlin.zip "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
+          unzip -q kotlin.zip -d "$HOME"
+          echo "$HOME/kotlinc/bin" >> "$GITHUB_PATH"
+
+      - run: kotlinc -version
+
+      - name: Check examples
+        run: bash scripts/check-examples.sh
