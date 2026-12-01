@@ -23,6 +23,7 @@
 | 파일 | 레벨 | 확인하는 것 |
 |---|---|---|
 | [s01_numbers.kts](semantics/s01_numbers.kts) | 1 | Int 넘침, 음수 나눗셈과 나머지, Double 출력 형식(`1.0E7`, `-0.0`), Char, 템플릿, `print` |
+| [s02_conditions.kts](semantics/s02_conditions.kts) | 2 | Int와 Double 비교, 문자·문자열 순서, `&&`/`||`의 짧은 계산, 범위와 `step`, 범위는 한 번만 계산, 값을 내는 `if`, 줄 맨 앞 `&&`와 다음 줄 `else` |
 
 ## 자료구조 (`data-structures/`)
 
