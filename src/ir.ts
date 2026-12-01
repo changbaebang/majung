@@ -24,7 +24,11 @@ export type IrStmt =
       body: IrStmt[];
       span: Span;
     }
-  | { kind: "Break" | "Continue"; span: Span };
+  | { kind: "Break" | "Continue"; span: Span }
+  /** Statements in a scope of their own, such as a `when` together with the subject it worked out first. */
+  | { kind: "Block"; body: IrStmt[]; span: Span }
+  | { kind: "Function"; name: string; params: string[]; body: IrStmt[]; span: Span }
+  | { kind: "Return"; value: IrExpr | null; span: Span };
 
 export type IntOp = "IntAdd" | "IntSub" | "IntMul" | "IntDiv" | "IntRem";
 export type DoubleOp = "DoubleAdd" | "DoubleSub" | "DoubleMul" | "DoubleDiv" | "DoubleRem";
@@ -49,6 +53,9 @@ export type IrExpr =
   | { kind: "IfValue"; cond: IrExpr; then: IrBranch; otherwise: IrBranch; type: TypeName; span: Span }
   /** Text joined from parts. A part that is not a String is turned into text the way Kotlin prints it. */
   | { kind: "Concat"; parts: ConcatPart[]; type: "String"; span: Span }
-  | { kind: "CallBuiltin"; name: "println" | "print"; args: IrExpr[]; type: TypeName; span: Span };
+  | { kind: "CallBuiltin"; name: "println" | "print"; args: IrExpr[]; type: TypeName; span: Span }
+  | { kind: "CallFunction"; name: string; args: IrExpr[]; type: TypeName; span: Span }
+  /** `body` with `name` standing for `value`, worked out once (the subject of a value `when`). */
+  | { kind: "Let"; name: string; value: IrExpr; body: IrExpr; type: TypeName; span: Span };
 
 export type ConcatPart = { kind: "Text"; value: string; span: Span } | { kind: "Value"; value: IrExpr; span: Span };

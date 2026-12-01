@@ -1,4 +1,4 @@
-import type { Block, Expr, Program, Stmt } from "./ast.ts";
+import type { Block, Expr, Program, Stmt, When } from "./ast.ts";
 import type { CheckResult } from "./check.ts";
 import type { CompareOp, ConcatPart, DoubleOp, IntOp, IrBranch, IrExpr, IrProgram, IrStmt, TypeName } from "./ir.ts";
 import { join, formatTree } from "./span.ts";
@@ -16,6 +16,8 @@ const COMPARE_OPS: Record<string, CompareOp> = { "==": "Eq", "!=": "Ne", "<": "L
 /** Checked AST → IR. Check has already rejected everything that is wrong, so this only translates. */
 export function lower(program: Program, checked: CheckResult): IrProgram {
   const typeOf = (expr: Expr): TypeName => checked.types.get(expr)!.kind;
+  /** Names for values the program works out once; `$` keeps them apart from Kotlin names. */
+  let temps = 0;
 
   const arithmetic = (op: string, left: IrExpr, right: IrExpr, type: TypeName, span: IrExpr["span"]): IrExpr => {
     if (type === "String") return { kind: "Concat", parts: [...partsOf(left), ...partsOf(right)], type: "String", span };
@@ -73,6 +75,9 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         return arithmetic(node.op, left, right, typeOf(node), span);
       }
       case "Call":
+        if (checked.calls.has(node)) {
+          return { kind: "CallFunction", name: node.callee.name, args: node.args.map(expr), type: typeOf(node), span };
+        }
         return {
           kind: "CallBuiltin",
           name: node.callee.name as "println" | "print",
@@ -89,9 +94,77 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
           type: typeOf(node),
           span,
         };
+      case "When":
+        return whenValue(node);
       case "Range":
         throw new Error("check lets a range stand only in a for");
     }
+  };
+
+  /**
+   * The subject of a `when`, worked out once. A name or a literal can simply be read again;
+   * anything else gets a name of its own.
+   */
+  const whenSubject = (node: When): { subject: IrExpr | null; temp: { name: string; value: IrExpr } | null } => {
+    if (!node.subject) return { subject: null, temp: null };
+    const value = expr(node.subject);
+    if (["Local", "Int", "Double", "Boolean", "Char"].includes(value.kind)) return { subject: value, temp: null };
+    const name = `$when${++temps}`;
+    return { subject: { kind: "Local", name, type: value.type, span: value.span }, temp: { name, value } };
+  };
+
+  /** One entry's conditions as a single Boolean: `subject == a || subject == b`, or the conditions or-ed. */
+  const entryCondition = (subject: IrExpr | null, conditions: Expr[]): IrExpr =>
+    conditions
+      .map((cond): IrExpr => {
+        const value = expr(cond);
+        return subject ? { kind: "Eq", left: subject, right: value, type: "Boolean", span: join(subject.span, cond.span) } : value;
+      })
+      .reduce((left, right) => ({ kind: "Or", left, right, type: "Boolean", span: join(left.span, right.span) }));
+
+  const whenValue = (node: When): IrExpr => {
+    const { subject, temp } = whenSubject(node);
+    const entries = node.entries;
+    let result = branch(entries.at(-1)!.body);
+    for (const entry of entries.slice(0, -1).reverse()) {
+      const value: IrExpr = {
+        kind: "IfValue",
+        cond: entryCondition(subject, entry.conditions),
+        then: branch(entry.body),
+        otherwise: result,
+        type: typeOf(node),
+        // Every link of the chain reads the subject, so each spans the whole when.
+        span: node.span,
+      };
+      result = { body: [], value };
+    }
+    // A when with only else still has to run the else's statements before its value.
+    const value: IrExpr =
+      result.body.length === 0
+        ? result.value
+        : {
+            kind: "IfValue",
+            cond: { kind: "Boolean", value: true, type: "Boolean", span: node.span },
+            then: result,
+            otherwise: result,
+            type: typeOf(node),
+            span: node.span,
+          };
+    if (!temp) return value;
+    return { kind: "Let", name: temp.name, value: temp.value, body: value, type: typeOf(node), span: node.span };
+  };
+
+  const whenStatement = (node: When, span: Stmt["span"]): IrStmt => {
+    const { subject, temp } = whenSubject(node);
+    let otherwise: IrStmt[] | null = null;
+    const entries = [...node.entries];
+    if (entries.at(-1)?.isElse) otherwise = block(entries.pop()!.body);
+    for (const entry of entries.reverse()) {
+      const chained: IrStmt = { kind: "If", cond: entryCondition(subject, entry.conditions), then: block(entry.body), otherwise, span };
+      otherwise = [chained];
+    }
+    const body = [...(temp ? [{ kind: "Declare", name: temp.name, mutable: false, type: temp.value.type, value: temp.value, span: temp.value.span } as IrStmt] : []), ...(otherwise ?? [])];
+    return body.length === 1 && !temp ? body[0]! : { kind: "Block", body, span };
   };
 
   const block = (node: Block): IrStmt[] => node.body.map(statement);
@@ -111,6 +184,7 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         return { kind: "Assign", name: variable.name, value: combined, span: node.span };
       }
       case "ExprStmt":
+        if (node.expr.kind === "When") return whenStatement(node.expr, node.span);
         if (node.expr.kind === "If") {
           const { cond, then, otherwise } = node.expr;
           return { kind: "If", cond: expr(cond), then: block(then), otherwise: otherwise ? block(otherwise) : null, span: node.span };
@@ -136,6 +210,10 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
       case "Break":
       case "Continue":
         return { kind: node.kind, span: node.span };
+      case "FunDecl":
+        return { kind: "Function", name: node.name.text, params: node.params.map((param) => param.name.text), body: block(node.body), span: node.span };
+      case "Return":
+        return { kind: "Return", value: node.value ? expr(node.value) : null, span: node.span };
     }
   };
 

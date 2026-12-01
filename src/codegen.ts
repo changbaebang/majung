@@ -19,6 +19,9 @@ const RENAMED = new Set([
 
 export const jsName = (name: string) => (RENAMED.has(name) ? `${name}$` : name);
 
+/** Functions live apart from variables in Kotlin, so `val f` and `fun f` can both exist. */
+export const funName = (name: string) => `${name}$fun`;
+
 /** IR → JavaScript: `"use strict"`, the runtime, then the program wrapped in a function. */
 export function generate(program: IrProgram): Generated {
   const lines: string[] = ['"use strict";', ...RUNTIME.trimEnd().split("\n"), "(function () {"];
@@ -60,6 +63,26 @@ class Writer {
         return this.line(`${indent}break;`, at);
       case "Continue":
         return this.line(`${indent}continue;`, at);
+      case "Block":
+        this.line(`${indent}{`, at);
+        this.statements(stmt.body, inner);
+        return this.line(`${indent}}`);
+      case "Return":
+        return this.line(`${indent}return${stmt.value ? ` ${this.expr(stmt.value)}` : ""};`, at);
+      case "Function": {
+        // Counting calls lets a recursion that never stops end as StackOverflowError with a place.
+        const name = JSON.stringify(stmt.name);
+        this.line(`${indent}function ${funName(stmt.name)}(${stmt.params.map(jsName).join(", ")}) {`, at);
+        this.line(`${inner}__mj.enter(${name}, ${stmt.span.line}, ${stmt.span.column});`);
+        this.line(`${inner}try {`);
+        const loops = this.loops;
+        this.statements(stmt.body, inner + "  ");
+        this.loops = loops;
+        this.line(`${inner}} finally {`);
+        this.line(`${inner}  __mj.leave();`);
+        this.line(`${inner}}`);
+        return this.line(`${indent}}`);
+      }
       case "While":
         this.line(`${indent}while (${this.expr(stmt.cond)}) {`, at);
         this.statements(stmt.body, inner);
@@ -186,6 +209,10 @@ class Writer {
         return this.ifValue(e.cond, e.then, e.otherwise);
       case "Concat":
         return this.concat(e.parts);
+      case "CallFunction":
+        return `${funName(e.name)}(${e.args.map((arg) => this.expr(arg)).join(", ")})`;
+      case "Let":
+        return `((${jsName(e.name)}) => ${this.expr(e.body)})(${this.expr(e.value)})`;
       case "CallBuiltin": {
         const arg = e.args[0];
         return `__mj.${e.name}(${arg ? this.asText(arg) : '""'})`;
@@ -204,4 +231,4 @@ class Writer {
   }
 }
 
-const ATOMS = new Set(["Int", "Double", "Boolean", "Char", "Local", "CallBuiltin", "IntMul", "IntDiv", "IntRem", "Concat"]);
+const ATOMS = new Set(["Int", "Double", "Boolean", "Char", "Local", "CallBuiltin", "CallFunction", "Let", "IntMul", "IntDiv", "IntRem", "Concat"]);

@@ -1,5 +1,5 @@
 import { lex, Positions, type Token, type TokenKind } from "./lexer.ts";
-import type { AssignOp, BinaryOp, Block, Expr, Ident, Name, Program, Stmt, Template, TemplatePart, TypeRef } from "./ast.ts";
+import type { AssignOp, BinaryOp, Block, Expr, Ident, Name, Param, Program, Stmt, Template, TemplatePart, TypeRef, WhenEntry } from "./ast.ts";
 import { MajungError } from "./errors.ts";
 import { join, formatTree, type Span } from "./span.ts";
 import { featureLevel, IMPLEMENTED_LEVEL, TOKEN_FEATURES } from "./levels.ts";
@@ -100,6 +100,14 @@ class Parser {
       case "continue":
         this.next();
         return { kind: token.kind === "break" ? "Break" : "Continue", span: token.span };
+      case "fun":
+        return this.funDecl();
+      case "return": {
+        this.next();
+        const ends = ["NEWLINE", "}", "EOF"].includes(this.peek().kind);
+        const value = ends ? null : this.expr();
+        return { kind: "Return", value, span: value ? join(token.span, value.span) : token.span };
+      }
     }
     if (token.kind === "IDENT" && ASSIGN_OPS.has(this.peek(1).kind)) {
       const target = this.name();
@@ -158,6 +166,69 @@ class Parser {
     const body = this.body();
     const variable: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
     return { kind: "For", variable, range, body, span: join(keyword.span, body.span) };
+  }
+
+  private funDecl(): Stmt {
+    const keyword = this.next();
+    const nameToken = this.expect("IDENT", "함수 이름");
+    this.expect("(", "(");
+    const params: Param[] = [];
+    while (!this.at(")")) {
+      const paramToken = this.expect("IDENT", "매개변수 이름");
+      this.expect(":", ": 과 매개변수 타입");
+      const type = this.typeRef();
+      const name: Ident = { kind: "Ident", text: paramToken.text, span: paramToken.span };
+      params.push({ kind: "Param", name, type, span: join(paramToken.span, type.span) });
+      if (!this.at(")")) this.expect(",", ", 나 )");
+    }
+    this.next();
+    let returns: TypeRef | null = null;
+    if (this.at(":")) {
+      this.next();
+      returns = this.typeRef();
+    }
+    if (this.at("=")) {
+      throw new MajungError("parse", this.peek().span, "M-PARSE-007", "fun f() = ... 모양은 쓰지 않아요. { return ... }처럼 써 주세요.");
+    }
+    if (!this.at("{")) this.unexpected("{");
+    const body = this.body();
+    const name: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
+    return { kind: "FunDecl", name, params, returns, body, span: join(keyword.span, body.span) };
+  }
+
+  private whenExpr(): Expr {
+    const keyword = this.next();
+    const subject = this.at("(") ? this.condition() : null;
+    this.skipNewlines();
+    this.expect("{", "{");
+    this.skipNewlines();
+    const entries: WhenEntry[] = [];
+    while (!this.at("}")) {
+      if (this.at("EOF")) this.unexpected("}");
+      const first = this.peek();
+      const conditions: Expr[] = [];
+      let isElse = false;
+      if (this.at("else")) {
+        this.next();
+        isElse = true;
+      } else {
+        if (this.at("in")) {
+          throw new MajungError("parse", first.span, "M-PARSE-008", "when 안의 in은 아직 쓰지 않아요. 조건을 x >= 1 && x <= 10처럼 써 보세요.");
+        }
+        conditions.push(this.expr());
+        while (this.at(",")) {
+          this.next();
+          this.skipNewlines();
+          conditions.push(this.expr());
+        }
+      }
+      this.expect("->", "->");
+      const body = this.body();
+      entries.push({ kind: "WhenEntry", conditions, isElse, body, span: join(first.span, body.span) });
+      this.endOfStatement();
+    }
+    const close = this.next();
+    return { kind: "When", subject, entries, span: join(keyword.span, close.span) };
   }
 
   private ifExpr(): Expr {
@@ -345,6 +416,8 @@ class Parser {
         return this.name();
       case "if":
         return this.ifExpr();
+      case "when":
+        return this.whenExpr();
       case "(": {
         this.next();
         const inner = this.expr();
