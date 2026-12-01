@@ -1,0 +1,10 @@
+{
+  "name": "majung",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "majung": "bun run src/cli.ts"
+  }
+}
