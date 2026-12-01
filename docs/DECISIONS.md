@@ -65,6 +65,13 @@
 | D-47 | `when` | 설계에 없음 | 정함 | AI가 정해 보고함. 대상이 있으면 조건과 `==`로 비교하고 같은 타입이어야 한다(`M-TYPE-013`). 대상이 없으면 조건은 Boolean. `,`로 여러 조건. `in`, `is` 조건은 아직 없다(`M-PARSE-008`). 값으로 쓰면 `else`가 꼭 있어야 하고(`M-WHEN-002`), `else`는 맨 마지막에 한 번(`M-WHEN-001`) |
 | D-48 | 끝나지 않는 재귀 | DESIGN 7절은 호출 깊이 상한 | 정함 | AI가 정해 보고함. 호출이 3000번 겹치면 `StackOverflowError`. Kotlin(JVM)은 보통 더 깊이 갈 수 있어서, 3000보다 깊지만 끝나는 재귀는 마중에서만 실패한다. 브라우저에서 안전하게 멈추려는 값이다 |
 | D-49 | 함수와 `when`의 JavaScript 모양 | 설계에 없음 | 정함 | AI가 정해 보고함. 함수는 `이름$fun`(변수와 이름이 같아도 되게), 몸통은 `__mj.enter`/`__mj.leave`로 감싼다. `when`의 대상은 이름이나 값이면 그대로, 아니면 `$when1`에 한 번 담는다 |
+| D-50 | 목록 타입끼리의 관계 | 설계에 없음 | 정함 | AI가 정해 보고함. Kotlin처럼 `ArrayDeque` ⊂ `MutableList` ⊂ `List`이고, `List`는 안에 든 타입도 하위 타입을 받는다. 대입, 인자, 반환, `==`에 쓴다. 값 `if`/`when`의 갈래는 여전히 같은 타입이어야 한다(D-37) |
+| D-51 | 빈 목록이 무엇을 담는지 | DESIGN 6절 | 정함 | AI가 정해 보고함. `mutableListOf<Int>()`의 `< >`, 넣은 값, 또는 놓이는 자리(변수 타입, 매개변수, 반환 타입)에서 알아낸다. 모두 없으면 `M-TYPE-014`. 서로 다른 타입의 값을 섞으면 오류(`M-TYPE-019`). Kotlin은 공통 상위 타입으로 받지만 마중에는 그런 타입이 없다 |
+| D-52 | 레벨 4에 여는 멤버 | SYNTAX 레벨 4 | 정함 | AI가 정해 보고함. `src/types.ts`의 `MEMBERS` 표와 `src/levels.ts`. SYNTAX에 없던 `first()`, `last()`, `clear()`를 더했다. `MutableList.removeLast()`는 열지 않고 `removeAt(list.size - 1)`을 안내한다(`M-MEMBER-002`). `x in list`는 레벨 8의 `in`과 함께 연다 |
+| D-53 | `for`로 도는 중에 목록이 바뀌면 | DESIGN 7절 | 정함 | AI가 정해 보고함. Kotlin `ArrayList`의 반복자처럼 동작한다: 다음 값을 꺼낼 때 바뀌었으면 `ConcurrentModificationException`, 끝에서 두 번째 차례에 하나를 빼면 오류 없이 끝난다(kotlinc로 확인). `ArrayDeque`도 같은 방식으로 둔다 |
+| D-54 | 목록의 런타임 모양 | DESIGN 7절 | 정함 | AI가 정해 보고함. `List`, `MutableList`, `ArrayDeque` 모두 JavaScript 배열 하나를 품은 같은 객체다. `removeFirst`는 배열 앞에서 빼므로 아주 큰 큐에서는 느릴 수 있다. 필요해지면 진짜 덱으로 바꾼다 |
+| D-55 | 목록끼리 `==`와 `contains` | 설계에 없음 | 정함 | AI가 정해 보고함. Kotlin의 `equals`처럼 안에 든 값을 비교하고, `Double`은 상자에 든 값처럼 비교한다(`listOf(0.0) == listOf(-0.0)`은 `false`, kotlinc로 확인) |
+| D-56 | 목록과 문자열의 실행 오류 | DESIGN 7절 | 정함 | AI가 정해 보고함. Kotlin 예외 이름(`IndexOutOfBoundsException`, `StringIndexOutOfBoundsException`, `NoSuchElementException`, `NumberFormatException`, `ConcurrentModificationException`)과 칸 번호가 들어간 한국어 설명 |
 
 ## 기록
 
@@ -86,6 +93,7 @@
 - 2026-12-01 D-32~D-36: 레벨 1을 만들며 설계에 없던 세부 사항을 AI가 정하고 PR에서 보고했다(ELOS D-54와 같은 방식). 바꾸려면 이 항목을 고친다.
 - 2026-12-01 D-37~D-42: 레벨 2를 만들며 AI가 정하고 PR에서 보고했다. 줄 맨 앞의 `&&`와 다음 줄의 `else`가 Kotlin에서도 받아들여지는지는 `examples/semantics/s02_conditions.kts`로 kotlinc에서 확인한다.
 - 2026-12-01 D-43~D-49: 레벨 3을 만들며 AI가 정하고 PR에서 보고했다. 변수와 함수가 같은 이름을 쓸 수 있는지, `when`이 대상을 한 번만 계산하는지는 `examples/semantics/s03_functions.kts`로 kotlinc에서 확인한다.
+- 2026-12-01 D-50~D-56: 레벨 4를 만들며 AI가 정하고 PR에서 보고했다. 목록 출력, 정렬 순서(-0.0), 상자 비교, `"+7".toInt()`, 반복 중 변경의 특이한 끝은 `examples/semantics/s04_collections.kts`로 kotlinc에서 확인한다.
 
 ## 따르지 않은 AI 제안
 
