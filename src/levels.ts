@@ -1,0 +1,205 @@
+// The one table that says which Kotlin syntax and API each level opens (D-14).
+// No other file writes a level number; they ask this file.
+
+export type Feature =
+  // 1
+  | "val"
+  | "var"
+  | "compoundAssign"
+  | "templates"
+  // 2
+  | "if"
+  | "while"
+  | "for"
+  | "range"
+  | "break"
+  | "continue"
+  | "comparison"
+  | "logic"
+  // 3
+  | "fun"
+  | "when"
+  // 4
+  | "typeArgs"
+  | "index"
+  | "member"
+  // 5
+  | "main"
+  | "class"
+  | "this"
+  | "private"
+  | "inferVarTypes"
+  // 6
+  | "open"
+  | "override"
+  | "super"
+  | "protected"
+  // 7
+  | "interface"
+  | "abstract"
+  // 8
+  | "generics"
+  | "in"
+  // 9
+  | "nullable"
+  | "safeCall"
+  | "elvis"
+  // 10
+  | "lambda"
+  | "import";
+
+export type LevelDef = {
+  level: number;
+  title: string;
+  /** Statements at the top of the file, without `fun main()` (a Kotlin script). */
+  script: boolean;
+  /** Every `val` and `var` must write its type (D-9). */
+  requireVarTypes: boolean;
+  /** Syntax this level opens. */
+  syntax: Feature[];
+  /** Standard API this level opens: top-level functions by name, members as `Type.name`. */
+  api: string[];
+};
+
+export const LEVELS: LevelDef[] = [
+  {
+    level: 1,
+    title: "값과 출력",
+    script: true,
+    requireVarTypes: true,
+    syntax: ["val", "var", "compoundAssign", "templates"],
+    api: ["println", "print"],
+  },
+  {
+    level: 2,
+    title: "조건과 반복",
+    script: true,
+    requireVarTypes: true,
+    syntax: ["if", "while", "for", "range", "break", "continue", "comparison", "logic"],
+    api: [],
+  },
+  { level: 3, title: "함수", script: true, requireVarTypes: true, syntax: ["fun", "when"], api: [] },
+  {
+    level: 4,
+    title: "목록과 덱",
+    script: true,
+    requireVarTypes: true,
+    syntax: ["typeArgs", "index", "member"],
+    api: ["listOf", "mutableListOf", "ArrayDeque", "maxOf", "minOf"],
+  },
+  {
+    level: 5,
+    title: "main과 클래스",
+    script: false,
+    requireVarTypes: false,
+    syntax: ["main", "class", "this", "private", "inferVarTypes"],
+    api: [],
+  },
+  {
+    level: 6,
+    title: "상속",
+    script: false,
+    requireVarTypes: false,
+    syntax: ["open", "override", "super", "protected"],
+    api: [],
+  },
+  { level: 7, title: "인터페이스", script: false, requireVarTypes: false, syntax: ["interface", "abstract"], api: [] },
+  {
+    level: 8,
+    title: "제네릭, 맵과 집합",
+    script: false,
+    requireVarTypes: false,
+    syntax: ["generics", "in"],
+    api: ["mutableMapOf", "mutableSetOf"],
+  },
+  {
+    level: 9,
+    title: "참조와 null",
+    script: false,
+    requireVarTypes: false,
+    syntax: ["nullable", "safeCall", "elvis"],
+    api: [],
+  },
+  {
+    level: 10,
+    title: "람다와 Kotlin 스타일",
+    script: false,
+    requireVarTypes: false,
+    syntax: ["lambda", "import"],
+    api: ["repeat", "compareBy", "PriorityQueue"],
+  },
+];
+
+/** The highest level the compiler can handle so far (D-28). Each level's PR raises it. */
+export const IMPLEMENTED_LEVEL = 1;
+
+export const LOWEST_LEVEL = 1;
+export const HIGHEST_LEVEL = LEVELS.length;
+
+export function levelDef(level: number): LevelDef {
+  const def = LEVELS[level - 1];
+  if (!def) throw new Error(`no level ${level}`);
+  return def;
+}
+
+/** The level that opens a feature. */
+export function featureLevel(feature: Feature): number {
+  return LEVELS.find((def) => def.syntax.includes(feature))!.level;
+}
+
+/** The level that opens an API name, or undefined if no level does. */
+export function apiLevel(name: string): number | undefined {
+  return LEVELS.find((def) => def.api.includes(name))?.level;
+}
+
+/** Keywords and operators that only make sense once a feature is open, so errors can say when it comes. */
+export const TOKEN_FEATURES: Record<string, Feature> = {
+  if: "if",
+  else: "if",
+  while: "while",
+  for: "for",
+  break: "break",
+  continue: "continue",
+  "==": "comparison",
+  "!=": "comparison",
+  "<": "comparison",
+  "<=": "comparison",
+  ">": "comparison",
+  ">=": "comparison",
+  "&&": "logic",
+  "||": "logic",
+  "!": "logic",
+  "..": "range",
+  fun: "fun",
+  return: "fun",
+  when: "when",
+  "[": "index",
+  ".": "member",
+  class: "class",
+  this: "this",
+  super: "super",
+  interface: "interface",
+  in: "for",
+  null: "nullable",
+  "?.": "safeCall",
+  "?:": "elvis",
+  "?": "nullable",
+  import: "import",
+  "->": "when",
+  "{": "if",
+};
+
+/**
+ * The level written at the top of a file (D-17): the first `레벨 N` in the comments
+ * before the first line of code. Null when there is none.
+ */
+export function readLevel(source: string): number | null {
+  for (const raw of source.replace(/^﻿/, "").split("\n")) {
+    const line = raw.trim();
+    if (line === "") continue;
+    if (!line.startsWith("//")) return null;
+    const match = /레벨\s*(\d+)/.exec(line);
+    if (match) return Number(match[1]);
+  }
+  return null;
+}
