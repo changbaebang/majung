@@ -1,0 +1,626 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "Function",
+      "name": "gcd",
+      "params": [
+        "a",
+        "b"
+      ],
+      "body": [
+        {
+          "kind": "If",
+          "cond": {
+            "kind": "Eq",
+            "left": {
+              "kind": "Local",
+              "name": "b",
+              "type": "Int",
+              "span": "3:9 47-48"
+            },
+            "right": {
+              "kind": "Int",
+              "value": 0,
+              "type": "Int",
+              "span": "3:14 52-53"
+            },
+            "type": "Boolean",
+            "span": "3:9 47-53"
+          },
+          "then": [
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "Local",
+                "name": "a",
+                "type": "Int",
+                "span": "3:24 62-63"
+              },
+              "span": "3:17 55-63"
+            }
+          ],
+          "otherwise": null,
+          "span": "3:5 43-63"
+        },
+        {
+          "kind": "Return",
+          "value": {
+            "kind": "CallFunction",
+            "name": "gcd",
+            "args": [
+              {
+                "kind": "Local",
+                "name": "b",
+                "type": "Int",
+                "span": "4:16 79-80"
+              },
+              {
+                "kind": "IntRem",
+                "left": {
+                  "kind": "Local",
+                  "name": "a",
+                  "type": "Int",
+                  "span": "4:19 82-83"
+                },
+                "right": {
+                  "kind": "Local",
+                  "name": "b",
+                  "type": "Int",
+                  "span": "4:23 86-87"
+                },
+                "type": "Int",
+                "span": "4:19 82-87"
+              }
+            ],
+            "type": "Int",
+            "span": "4:12 75-88"
+          },
+          "span": "4:5 68-88"
+        }
+      ],
+      "span": "2:1 8-90"
+    },
+    {
+      "kind": "Function",
+      "name": "grade",
+      "params": [
+        "score"
+      ],
+      "body": [
+        {
+          "kind": "Return",
+          "value": {
+            "kind": "IfValue",
+            "cond": {
+              "kind": "Ge",
+              "left": {
+                "kind": "Local",
+                "name": "score",
+                "type": "Int",
+                "span": "9:9 150-155"
+              },
+              "right": {
+                "kind": "Int",
+                "value": 90,
+                "type": "Int",
+                "span": "9:18 159-161"
+              },
+              "type": "Boolean",
+              "span": "9:9 150-161"
+            },
+            "then": {
+              "body": [],
+              "value": {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Text",
+                    "value": "A",
+                    "span": "9:25 166-167"
+                  }
+                ],
+                "type": "String",
+                "span": "9:24 165-168"
+              }
+            },
+            "otherwise": {
+              "body": [],
+              "value": {
+                "kind": "IfValue",
+                "cond": {
+                  "kind": "Ge",
+                  "left": {
+                    "kind": "Local",
+                    "name": "score",
+                    "type": "Int",
+                    "span": "10:9 177-182"
+                  },
+                  "right": {
+                    "kind": "Int",
+                    "value": 80,
+                    "type": "Int",
+                    "span": "10:18 186-188"
+                  },
+                  "type": "Boolean",
+                  "span": "10:9 177-188"
+                },
+                "then": {
+                  "body": [],
+                  "value": {
+                    "kind": "Concat",
+                    "parts": [
+                      {
+                        "kind": "Text",
+                        "value": "B",
+                        "span": "10:25 193-194"
+                      }
+                    ],
+                    "type": "String",
+                    "span": "10:24 192-195"
+                  }
+                },
+                "otherwise": {
+                  "body": [],
+                  "value": {
+                    "kind": "Concat",
+                    "parts": [
+                      {
+                        "kind": "Text",
+                        "value": "C",
+                        "span": "11:18 213-214"
+                      }
+                    ],
+                    "type": "String",
+                    "span": "11:17 212-215"
+                  }
+                },
+                "type": "String",
+                "span": "8:12 135-221"
+              }
+            },
+            "type": "String",
+            "span": "8:12 135-221"
+          },
+          "span": "8:5 128-221"
+        }
+      ],
+      "span": "7:1 92-223"
+    },
+    {
+      "kind": "Function",
+      "name": "report",
+      "params": [
+        "name",
+        "score"
+      ],
+      "body": [
+        {
+          "kind": "If",
+          "cond": {
+            "kind": "Lt",
+            "left": {
+              "kind": "Local",
+              "name": "score",
+              "type": "Int",
+              "span": "16:9 272-277"
+            },
+            "right": {
+              "kind": "Int",
+              "value": 0,
+              "type": "Int",
+              "span": "16:17 280-281"
+            },
+            "type": "Boolean",
+            "span": "16:9 272-281"
+          },
+          "then": [
+            {
+              "kind": "Eval",
+              "expr": {
+                "kind": "CallBuiltin",
+                "name": "println",
+                "args": [
+                  {
+                    "kind": "Concat",
+                    "parts": [
+                      {
+                        "kind": "Value",
+                        "value": {
+                          "kind": "Local",
+                          "name": "name",
+                          "type": "String",
+                          "span": "17:19 303-307"
+                        },
+                        "span": "17:18 302-307"
+                      },
+                      {
+                        "kind": "Text",
+                        "value": ": 점수가 없어요",
+                        "span": "17:23 307-316"
+                      }
+                    ],
+                    "type": "String",
+                    "span": "17:17 301-317"
+                  }
+                ],
+                "type": "Unit",
+                "span": "17:9 293-318"
+              },
+              "span": "17:9 293-318"
+            },
+            {
+              "kind": "Return",
+              "value": null,
+              "span": "18:9 327-333"
+            }
+          ],
+          "otherwise": null,
+          "span": "16:5 268-339"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "Local",
+                      "name": "name",
+                      "type": "String",
+                      "span": "20:15 354-358"
+                    },
+                    "span": "20:14 353-358"
+                  },
+                  {
+                    "kind": "Text",
+                    "value": ": ",
+                    "span": "20:19 358-360"
+                  },
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "CallFunction",
+                      "name": "grade",
+                      "args": [
+                        {
+                          "kind": "Local",
+                          "name": "score",
+                          "type": "Int",
+                          "span": "20:29 368-373"
+                        }
+                      ],
+                      "type": "String",
+                      "span": "20:23 362-374"
+                    },
+                    "span": "20:21 360-375"
+                  }
+                ],
+                "type": "String",
+                "span": "20:13 352-376"
+              }
+            ],
+            "type": "Unit",
+            "span": "20:5 344-377"
+          },
+          "span": "20:5 344-377"
+        }
+      ],
+      "span": "15:1 225-379"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [
+          {
+            "kind": "CallFunction",
+            "name": "gcd",
+            "args": [
+              {
+                "kind": "Int",
+                "value": 48,
+                "type": "Int",
+                "span": "23:13 393-395"
+              },
+              {
+                "kind": "Int",
+                "value": 18,
+                "type": "Int",
+                "span": "23:17 397-399"
+              }
+            ],
+            "type": "Int",
+            "span": "23:9 389-400"
+          }
+        ],
+        "type": "Unit",
+        "span": "23:1 381-401"
+      },
+      "span": "23:1 381-401"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallFunction",
+        "name": "report",
+        "args": [
+          {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": "민지",
+                "span": "24:9 410-412"
+              }
+            ],
+            "type": "String",
+            "span": "24:8 409-413"
+          },
+          {
+            "kind": "Int",
+            "value": 85,
+            "type": "Int",
+            "span": "24:14 415-417"
+          }
+        ],
+        "type": "Unit",
+        "span": "24:1 402-418"
+      },
+      "span": "24:1 402-418"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallFunction",
+        "name": "report",
+        "args": [
+          {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": "서준",
+                "span": "25:9 427-429"
+              }
+            ],
+            "type": "String",
+            "span": "25:8 426-430"
+          },
+          {
+            "kind": "IntNeg",
+            "operand": {
+              "kind": "Int",
+              "value": 1,
+              "type": "Int",
+              "span": "25:15 433-434"
+            },
+            "type": "Int",
+            "span": "25:14 432-434"
+          }
+        ],
+        "type": "Unit",
+        "span": "25:1 419-435"
+      },
+      "span": "25:1 419-435"
+    },
+    {
+      "kind": "Block",
+      "body": [
+        {
+          "kind": "Declare",
+          "name": "$when1",
+          "mutable": false,
+          "type": "Int",
+          "value": {
+            "kind": "IntRem",
+            "left": {
+              "kind": "CallFunction",
+              "name": "gcd",
+              "args": [
+                {
+                  "kind": "Int",
+                  "value": 12,
+                  "type": "Int",
+                  "span": "26:11 446-448"
+                },
+                {
+                  "kind": "Int",
+                  "value": 8,
+                  "type": "Int",
+                  "span": "26:15 450-451"
+                }
+              ],
+              "type": "Int",
+              "span": "26:7 442-452"
+            },
+            "right": {
+              "kind": "Int",
+              "value": 3,
+              "type": "Int",
+              "span": "26:20 455-456"
+            },
+            "type": "Int",
+            "span": "26:7 442-456"
+          },
+          "span": "26:7 442-456"
+        },
+        {
+          "kind": "If",
+          "cond": {
+            "kind": "Eq",
+            "left": {
+              "kind": "Local",
+              "name": "$when1",
+              "type": "Int",
+              "span": "26:7 442-456"
+            },
+            "right": {
+              "kind": "Int",
+              "value": 0,
+              "type": "Int",
+              "span": "27:5 464-465"
+            },
+            "type": "Boolean",
+            "span": "26:7 442-465"
+          },
+          "then": [
+            {
+              "kind": "Eval",
+              "expr": {
+                "kind": "CallBuiltin",
+                "name": "println",
+                "args": [
+                  {
+                    "kind": "Concat",
+                    "parts": [
+                      {
+                        "kind": "Text",
+                        "value": "나누어떨어져요",
+                        "span": "27:19 478-485"
+                      }
+                    ],
+                    "type": "String",
+                    "span": "27:18 477-486"
+                  }
+                ],
+                "type": "Unit",
+                "span": "27:10 469-487"
+              },
+              "span": "27:10 469-487"
+            }
+          ],
+          "otherwise": [
+            {
+              "kind": "If",
+              "cond": {
+                "kind": "Or",
+                "left": {
+                  "kind": "Eq",
+                  "left": {
+                    "kind": "Local",
+                    "name": "$when1",
+                    "type": "Int",
+                    "span": "26:7 442-456"
+                  },
+                  "right": {
+                    "kind": "Int",
+                    "value": 1,
+                    "type": "Int",
+                    "span": "28:5 492-493"
+                  },
+                  "type": "Boolean",
+                  "span": "26:7 442-493"
+                },
+                "right": {
+                  "kind": "Eq",
+                  "left": {
+                    "kind": "Local",
+                    "name": "$when1",
+                    "type": "Int",
+                    "span": "26:7 442-456"
+                  },
+                  "right": {
+                    "kind": "Int",
+                    "value": 2,
+                    "type": "Int",
+                    "span": "28:8 495-496"
+                  },
+                  "type": "Boolean",
+                  "span": "26:7 442-496"
+                },
+                "type": "Boolean",
+                "span": "26:7 442-496"
+              },
+              "then": [
+                {
+                  "kind": "Declare",
+                  "name": "left",
+                  "mutable": false,
+                  "type": "Int",
+                  "value": {
+                    "kind": "IntRem",
+                    "left": {
+                      "kind": "CallFunction",
+                      "name": "gcd",
+                      "args": [
+                        {
+                          "kind": "Int",
+                          "value": 12,
+                          "type": "Int",
+                          "span": "29:29 530-532"
+                        },
+                        {
+                          "kind": "Int",
+                          "value": 8,
+                          "type": "Int",
+                          "span": "29:33 534-535"
+                        }
+                      ],
+                      "type": "Int",
+                      "span": "29:25 526-536"
+                    },
+                    "right": {
+                      "kind": "Int",
+                      "value": 3,
+                      "type": "Int",
+                      "span": "29:38 539-540"
+                    },
+                    "type": "Int",
+                    "span": "29:25 526-540"
+                  },
+                  "span": "29:9 510-540"
+                },
+                {
+                  "kind": "Eval",
+                  "expr": {
+                    "kind": "CallBuiltin",
+                    "name": "println",
+                    "args": [
+                      {
+                        "kind": "Concat",
+                        "parts": [
+                          {
+                            "kind": "Text",
+                            "value": "나머지 ",
+                            "span": "30:18 558-562"
+                          },
+                          {
+                            "kind": "Value",
+                            "value": {
+                              "kind": "Local",
+                              "name": "left",
+                              "type": "Int",
+                              "span": "30:23 563-567"
+                            },
+                            "span": "30:22 562-567"
+                          }
+                        ],
+                        "type": "String",
+                        "span": "30:17 557-568"
+                      }
+                    ],
+                    "type": "Unit",
+                    "span": "30:9 549-569"
+                  },
+                  "span": "30:9 549-569"
+                }
+              ],
+              "otherwise": null,
+              "span": "26:1 436-577"
+            }
+          ],
+          "span": "26:1 436-577"
+        }
+      ],
+      "span": "26:1 436-577"
+    }
+  ],
+  "span": "2:1 8-578"
+}

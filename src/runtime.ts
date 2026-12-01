@@ -4,6 +4,9 @@
 
 export const RUNTIME = String.raw`const __mj = (() => {
   let pending = "";
+  /** Calls in progress; a recursion deeper than this is taken as one that never stops. */
+  let depth = 0;
+  const DEPTH_LIMIT = 3000;
   const out = (line) => console.log(line);
 
   function fail(line, column, exception, detail) {
@@ -46,6 +49,15 @@ export const RUNTIME = String.raw`const __mj = (() => {
     idiv(a, b, line, column) {
       if (b === 0) fail(line, column, "ArithmeticException", "0으로 나눌 수 없어요.");
       return (a / b) | 0;
+    },
+    enter(name, line, column) {
+      if (++depth > DEPTH_LIMIT) {
+        depth = 0;
+        fail(line, column, "StackOverflowError", name + "이(가) 자기 자신을 너무 많이 불렀어요. 멈추는 조건이 있는지 확인해 보세요.");
+      }
+    },
+    leave() {
+      depth--;
     },
     /** A range's step must be positive, as Kotlin requires. */
     step(value, line, column) {

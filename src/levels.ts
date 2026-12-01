@@ -132,7 +132,7 @@ export const LEVELS: LevelDef[] = [
 ];
 
 /** The highest level the compiler can handle so far (D-28). Each level's PR raises it. */
-export const IMPLEMENTED_LEVEL = 2;
+export const IMPLEMENTED_LEVEL = 3;
 
 export const LOWEST_LEVEL = 1;
 export const HIGHEST_LEVEL = LEVELS.length;

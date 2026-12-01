@@ -7,7 +7,7 @@ export type Program = { kind: "Program"; body: Stmt[]; span: Span };
 
 export type TypeRef = { kind: "TypeRef"; name: string; args: TypeRef[]; nullable: boolean; span: Span };
 
-export type Stmt = VarDecl | Assign | ExprStmt | While | For | Jump;
+export type Stmt = VarDecl | Assign | ExprStmt | While | For | Jump | FunDecl | Return;
 
 export type VarDecl = {
   kind: "VarDecl";
@@ -33,6 +33,13 @@ export type For = { kind: "For"; variable: Ident; range: Expr; body: Block; span
 
 export type Jump = { kind: "Break" | "Continue"; span: Span };
 
+export type Param = { kind: "Param"; name: Ident; type: TypeRef; span: Span };
+
+/** `fun name(a: Int): Int { ... }`. Without a return type it returns nothing (Unit). */
+export type FunDecl = { kind: "FunDecl"; name: Ident; params: Param[]; returns: TypeRef | null; body: Block; span: Span };
+
+export type Return = { kind: "Return"; value: Expr | null; span: Span };
+
 export type Ident = { kind: "Ident"; text: string; span: Span };
 
 export type Expr =
@@ -46,6 +53,7 @@ export type Expr =
   | Unary
   | Call
   | If
+  | When
   | Range;
 
 export type IntLit = { kind: "IntLit"; value: number; span: Span };
@@ -74,3 +82,9 @@ export type If = { kind: "If"; cond: Expr; then: Block; otherwise: Block | null;
 
 /** `a..b`, `a until b`, `a downTo b`, each with an optional `step s`. */
 export type Range = { kind: "Range"; op: ".." | "until" | "downTo"; start: Expr; end: Expr; step: Expr | null; span: Span };
+
+/** One `conditions -> body` line of a `when`; `else` has no conditions. */
+export type WhenEntry = { kind: "WhenEntry"; conditions: Expr[]; isElse: boolean; body: Block; span: Span };
+
+/** `when (subject) { ... }` compares with ==; `when { ... }` checks each condition. */
+export type When = { kind: "When"; subject: Expr | null; entries: WhenEntry[]; span: Span };
