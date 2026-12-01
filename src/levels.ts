@@ -86,7 +86,14 @@ export const LEVELS: LevelDef[] = [
     script: true,
     requireVarTypes: true,
     syntax: ["typeArgs", "index", "member", "forCollection"],
-    api: ["listOf", "mutableListOf", "ArrayDeque", "maxOf", "minOf"],
+    api: [
+      "listOf", "mutableListOf", "ArrayDeque", "maxOf", "minOf",
+      "List.size", "List.indices", "List.isEmpty", "List.isNotEmpty", "List.contains",
+      "List.first", "List.last", "List.sorted", "List.sortedDescending",
+      "MutableList.add", "MutableList.removeAt", "MutableList.clear",
+      "ArrayDeque.addLast", "ArrayDeque.addFirst", "ArrayDeque.removeLast", "ArrayDeque.removeFirst",
+      "String.length", "String.split", "String.toInt",
+    ],
   },
   {
     level: 5,
@@ -132,7 +139,7 @@ export const LEVELS: LevelDef[] = [
 ];
 
 /** The highest level the compiler can handle so far (D-28). Each level's PR raises it. */
-export const IMPLEMENTED_LEVEL = 3;
+export const IMPLEMENTED_LEVEL = 4;
 
 export const LOWEST_LEVEL = 1;
 export const HIGHEST_LEVEL = LEVELS.length;

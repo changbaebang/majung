@@ -3,7 +3,8 @@ import type { Span } from "./span.ts";
 // IR: the checked program, with every operation settled (Int or Double, adding or joining text)
 // and every expression carrying its Kotlin type name. Codegen only has to write it out.
 
-export type TypeName = "Int" | "Double" | "Boolean" | "Char" | "String" | "Unit";
+/** A Kotlin type as Kotlin writes it: `Int`, `MutableList<Int>`. The runtime prints values by it. */
+export type TypeName = string;
 
 export type IrProgram = { kind: "Program"; body: IrStmt[]; span: Span };
 
@@ -24,6 +25,9 @@ export type IrStmt =
       body: IrStmt[];
       span: Span;
     }
+  /** `for (x in list)` or `for (c in text)`. */
+  | { kind: "ForEach"; name: string; over: IrExpr; of: "list" | "string"; body: IrStmt[]; span: Span }
+  | { kind: "SetIndex"; object: IrExpr; index: IrExpr; value: IrExpr; span: Span }
   | { kind: "Break" | "Continue"; span: Span }
   /** Statements in a scope of their own, such as a `when` together with the subject it worked out first. */
   | { kind: "Block"; body: IrStmt[]; span: Span }
@@ -48,6 +52,8 @@ export type IrExpr =
   | { kind: "IntNeg"; operand: IrExpr; type: "Int"; span: Span }
   | { kind: "DoubleNeg"; operand: IrExpr; type: "Double"; span: Span }
   | { kind: CompareOp; left: IrExpr; right: IrExpr; type: "Boolean"; span: Span }
+  /** `==` between collections, which compares what they hold. */
+  | { kind: "Equals" | "NotEquals"; left: IrExpr; right: IrExpr; type: "Boolean"; span: Span }
   | { kind: "And" | "Or"; left: IrExpr; right: IrExpr; type: "Boolean"; span: Span }
   | { kind: "Not"; operand: IrExpr; type: "Boolean"; span: Span }
   | { kind: "IfValue"; cond: IrExpr; then: IrBranch; otherwise: IrBranch; type: TypeName; span: Span }
@@ -55,6 +61,12 @@ export type IrExpr =
   | { kind: "Concat"; parts: ConcatPart[]; type: "String"; span: Span }
   | { kind: "CallBuiltin"; name: "println" | "print"; args: IrExpr[]; type: TypeName; span: Span }
   | { kind: "CallFunction"; name: string; args: IrExpr[]; type: TypeName; span: Span }
+  /** listOf, mutableListOf and ArrayDeque() all make the runtime's one list. */
+  | { kind: "NewList"; items: IrExpr[]; type: TypeName; span: Span }
+  | { kind: "MaxOf" | "MinOf"; left: IrExpr; right: IrExpr; type: TypeName; span: Span }
+  | { kind: "GetIndex"; object: IrExpr; index: IrExpr; of: "list" | "string"; type: TypeName; span: Span }
+  /** A member of a standard type, property or method: `list.size`, `deque.removeFirst()`. */
+  | { kind: "Method"; of: "list" | "string"; name: string; receiver: IrExpr; args: IrExpr[]; type: TypeName; span: Span }
   /** `body` with `name` standing for `value`, worked out once (the subject of a value `when`). */
   | { kind: "Let"; name: string; value: IrExpr; body: IrExpr; type: TypeName; span: Span };
 

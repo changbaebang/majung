@@ -20,7 +20,7 @@ export type VarDecl = {
 
 export type AssignOp = "=" | "+=" | "-=" | "*=" | "/=" | "%=";
 
-export type Assign = { kind: "Assign"; target: Name; op: AssignOp; value: Expr; span: Span };
+export type Assign = { kind: "Assign"; target: Name | Index; op: AssignOp; value: Expr; span: Span };
 
 export type ExprStmt = { kind: "ExprStmt"; expr: Expr; span: Span };
 
@@ -54,7 +54,9 @@ export type Expr =
   | Call
   | If
   | When
-  | Range;
+  | Range
+  | Member
+  | Index;
 
 export type IntLit = { kind: "IntLit"; value: number; span: Span };
 export type DoubleLit = { kind: "DoubleLit"; value: number; span: Span };
@@ -75,7 +77,14 @@ export type Binary = { kind: "Binary"; op: BinaryOp; left: Expr; right: Expr; sp
 
 export type Unary = { kind: "Unary"; op: "-" | "!"; operand: Expr; span: Span };
 
-export type Call = { kind: "Call"; callee: Name; args: Expr[]; span: Span };
+/** `f(x)`, `f<Int>()`, or a method `list.add(x)`. */
+export type Call = { kind: "Call"; callee: Name | Member; typeArgs: TypeRef[]; args: Expr[]; span: Span };
+
+/** `object.name`: a property such as `list.size`, or the method of a Call. */
+export type Member = { kind: "Member"; object: Expr; name: Ident; span: Span };
+
+/** `object[index]`. */
+export type Index = { kind: "Index"; object: Expr; index: Expr; span: Span };
 
 /** `if` is an expression in Kotlin. Used as a statement, it sits in an ExprStmt. */
 export type If = { kind: "If"; cond: Expr; then: Block; otherwise: Block | null; span: Span };

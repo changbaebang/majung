@@ -1,12 +1,23 @@
-import type { Assign, Block, Call, Expr, For, FunDecl, If, Program, Range, Stmt, TypeRef, VarDecl, When } from "./ast.ts";
+import type { Assign, Block, Call, Expr, For, FunDecl, If, Index, Program, Range, Stmt, TypeRef, VarDecl, When } from "./ast.ts";
 import { MajungError } from "./errors.ts";
 import type { Span } from "./span.ts";
 import { apiLevel, featureLevel, levelDef, type Feature } from "./levels.ts";
 import {
   BUILTIN_FUNCTIONS,
+  COLLECTION_MAKERS,
+  COLLECTIONS,
   DOUBLE,
   INT,
+  INT_RANGE,
+  NUMBER_PAIRS,
+  collection,
+  findMember,
+  isCollection,
+  isCollectionName,
   isNumber,
+  isOrdered,
+  isSubtype,
+  MEMBERS,
   sameType,
   STRING,
   typeNamed,
@@ -14,6 +25,7 @@ import {
   BOOLEAN,
   CHAR,
   UNIT,
+  type Member,
   type Type,
 } from "./types.ts";
 
@@ -30,6 +42,8 @@ export type CheckResult = {
   variables: Map<Expr | VarDecl | Assign | For, Variable>;
   /** The function a call calls; a call that is not here calls the standard library. */
   calls: Map<Call, FunInfo>;
+  /** The standard member behind `x.name` and `x.name(...)`. */
+  members: Map<Expr, Member>;
 };
 
 /**
@@ -45,6 +59,8 @@ class Checker {
   private readonly scopes: Map<string, Variable>[] = [new Map()];
   /** Loops around the statement being checked, counted from the nearest value `if`. */
   private loops = 0;
+  /** Set while checking what a `for` goes over, the one place `list.indices` may stand. */
+  private rangeAllowed = false;
   /** Inside a branch of an `if` or `when` that gives a value, where a jump cannot leave the branch. */
   private inValueIf = false;
   private readonly functions = new Map<string, FunInfo>();
@@ -54,7 +70,7 @@ class Checker {
   private current: { fun: FunInfo; outside: Map<string, Variable>[] } | null = null;
 
   constructor(private readonly level: number) {
-    this.result = { level, types: new Map(), variables: new Map(), calls: new Map() };
+    this.result = { level, types: new Map(), variables: new Map(), calls: new Map(), members: new Map() };
   }
 
   private fail(span: Span, code: string, detail: string): never {
@@ -303,8 +319,8 @@ class Checker {
     if (returns.kind === "Unit") {
       this.fail(stmt.value.span, "M-FUN-003", "값을 돌려주지 않는 함수예요. return 뒤에 값을 쓰지 않아요. 값을 돌려주려면 fun f(): Int처럼 타입을 적어요.");
     }
-    const type = this.expr(stmt.value);
-    if (!sameType(returns, type)) {
+    const type = this.expr(stmt.value, returns);
+    if (!isSubtype(type, returns)) {
       this.fail(stmt.value.span, "M-TYPE-011", `이 함수는 ${typeNameKo(returns)}을(를) 돌려줘야 하는데 ${typeNameKo(type)}이(가) 왔어요.`);
     }
   }
@@ -325,13 +341,26 @@ class Checker {
 
   private forStmt(stmt: For): void {
     this.need("for", stmt.span, "for");
-    if (stmt.range.kind !== "Range") {
+    let element: Type;
+    if (stmt.range.kind === "Range") {
+      this.range(stmt.range);
+      element = INT;
+    } else {
       this.need("forCollection", stmt.range.span, "목록이나 문자열을 for로 도는 것");
-      this.fail(stmt.range.span, "M-TYPE-006", "for는 아직 범위(1..10 같은 것)만 돌 수 있어요.");
+      this.rangeAllowed = true;
+      let over: Type;
+      try {
+        over = this.expr(stmt.range);
+      } finally {
+        this.rangeAllowed = false;
+      }
+      if (over.kind === "IntRange") element = INT;
+      else if (over.kind === "String") element = CHAR;
+      else if (isCollection(over)) element = over.elem;
+      else this.fail(stmt.range.span, "M-TYPE-020", `for로 돌 수 있는 것은 범위, 목록, 문자열이에요. 지금은 ${typeNameKo(over)}이에요.`);
     }
-    this.range(stmt.range);
     this.inScope(() => {
-      const variable: Variable = { name: stmt.variable.text, type: INT, mutable: false, span: stmt.variable.span, loop: true };
+      const variable: Variable = { name: stmt.variable.text, type: element, mutable: false, span: stmt.variable.span, loop: true };
       this.scopes.at(-1)!.set(variable.name, variable);
       this.result.variables.set(stmt, variable);
       this.loopBody(stmt.body);
@@ -363,8 +392,9 @@ class Checker {
         `이 레벨에서는 변수에 타입을 적어요. 예: ${decl.mutable ? "var" : "val"} ${name}: Int = 3`,
       );
     }
-    const initType = this.expr(decl.init);
-    const declared = decl.type ? this.typeRef(decl.type) : initType;
+    const written = decl.type ? this.typeRef(decl.type) : undefined;
+    const initType = this.expr(decl.init, written);
+    const declared = written ?? initType;
     this.assignable(declared, initType, decl.init.span, name);
     const variable: Variable = { name, type: declared, mutable: decl.mutable, span: decl.name.span };
     scope.set(name, variable);
@@ -373,6 +403,7 @@ class Checker {
 
   private assign(stmt: Assign): void {
     if (stmt.op !== "=") this.need("compoundAssign", stmt.span, stmt.op);
+    if (stmt.target.kind === "Index") return this.assignIndex(stmt, stmt.target);
     const variable = this.variable(stmt.target.name, stmt.target.span);
     this.result.variables.set(stmt, variable);
     this.result.variables.set(stmt.target, variable);
@@ -390,7 +421,7 @@ class Checker {
         `${variable.name}은(는) val이라 한 번 정하면 바꿀 수 없어요. 바꾸려면 처음 만들 때 var로 만들어요.`,
       );
     }
-    const valueType = this.expr(stmt.value);
+    const valueType = this.expr(stmt.value, variable.type);
     if (stmt.op === "=") {
       this.assignable(variable.type, valueType, stmt.value.span, variable.name);
     } else {
@@ -398,6 +429,42 @@ class Checker {
       const result = this.arithmetic(op, variable.type, valueType, stmt.span);
       this.assignable(variable.type, result, stmt.value.span, variable.name);
     }
+  }
+
+  /** `list[i] = x` and `list[i] += x`: only a MutableList (or ArrayDeque) can change. */
+  private assignIndex(stmt: Assign, target: Index): void {
+    const element = this.index(target);
+    const owner = this.result.types.get(target.object)!;
+    if (owner.kind === "String") {
+      this.fail(target.span, "M-TYPE-015", "문자열 안의 글자는 바꿀 수 없어요. 새 문자열을 만들어 주세요.");
+    }
+    if (owner.kind === "List") {
+      this.fail(target.span, "M-MEMBER-005", "List(목록)는 바꿀 수 없어요. 바꾸려면 mutableListOf로 만들어요.");
+    }
+    const valueType = this.expr(stmt.value, element);
+    const name = "이 칸";
+    if (stmt.op === "=") {
+      this.assignable(element, valueType, stmt.value.span, name);
+    } else {
+      const op = stmt.op.slice(0, 1) as "+" | "-" | "*" | "/" | "%";
+      this.assignable(element, this.arithmetic(op, element, valueType, stmt.span), stmt.value.span, name);
+    }
+  }
+
+  /** `object[index]`: a Char of a String or an element of a list. */
+  private index(node: Index): Type {
+    this.need("index", node.span, "[ ]");
+    const owner = this.expr(node.object);
+    const indexType = this.expr(node.index);
+    let element: Type;
+    if (owner.kind === "String") element = CHAR;
+    else if (isCollection(owner)) element = owner.elem;
+    else this.fail(node.span, "M-TYPE-016", `[ ]는 목록과 문자열에만 써요. 지금은 ${typeNameKo(owner)}이에요.`);
+    if (indexType.kind !== "Int") {
+      this.fail(node.index.span, "M-TYPE-017", `[ ] 안에는 Int(정수) 칸 번호를 써요. 지금은 ${typeNameKo(indexType)}이에요.`);
+    }
+    this.result.types.set(node, element);
+    return element;
   }
 
   private variable(name: string, span: Span): Variable {
@@ -410,7 +477,7 @@ class Checker {
   }
 
   private assignable(target: Type, value: Type, span: Span, name: string): void {
-    if (!sameType(target, value)) {
+    if (!isSubtype(value, target)) {
       this.fail(span, "M-TYPE-001", `${name}에는 ${typeNameKo(target)}을(를) 담아야 하는데 ${typeNameKo(value)}이(가) 왔어요.`);
     }
   }
@@ -418,21 +485,32 @@ class Checker {
   private typeRef(ref: TypeRef): Type {
     if (ref.args.length > 0) this.need("typeArgs", ref.span, "< > 안에 타입을 쓰는 것");
     if (ref.nullable) this.need("nullable", ref.span, "?가 붙은 타입");
+    const withCollections = featureLevel("typeArgs") <= this.level;
+    const known = withCollections ? "Int, Double, Boolean, Char, String, List, MutableList, ArrayDeque" : "Int, Double, Boolean, Char, String";
+    if (!ref.nullable && withCollections && isCollectionName(ref.name)) {
+      if (ref.args.length !== 1) {
+        this.fail(ref.span, "M-TYPE-003", `${ref.name}에는 안에 담을 타입을 하나 적어요. 예: ${ref.name}<Int>`);
+      }
+      return collection(ref.name, this.typeRef(ref.args[0]!));
+    }
     const type = typeNamed(ref.name);
     if (!type || ref.args.length > 0 || ref.nullable) {
-      this.fail(ref.span, "M-TYPE-003", `${ref.name}이라는 타입을 찾을 수 없어요. Int, Double, Boolean, Char, String 중에서 골라 보세요.`);
+      this.fail(ref.span, "M-TYPE-003", `${ref.name}이라는 타입을 찾을 수 없어요. ${known} 중에서 골라 보세요.`);
     }
     return type;
   }
 
-  /** An expression whose value is used. */
-  private expr(expr: Expr): Type {
-    const type = this.exprType(expr);
+  /**
+   * An expression whose value is used. `expected` is the type the place wants, which an empty
+   * `mutableListOf()` or `ArrayDeque()` needs to know what it holds.
+   */
+  private expr(expr: Expr, expected?: Type): Type {
+    const type = this.exprType(expr, expected);
     this.result.types.set(expr, type);
     return type;
   }
 
-  private exprType(expr: Expr): Type {
+  private exprType(expr: Expr, expected: Type | undefined): Type {
     switch (expr.kind) {
       case "IntLit":
         return INT;
@@ -484,7 +562,11 @@ class Checker {
         }
       }
       case "Call":
-        return this.call(expr);
+        return expr.callee.kind === "Member" ? this.methodCall(expr, expr.callee) : this.call(expr, expected);
+      case "Member":
+        return this.property(expr);
+      case "Index":
+        return this.index(expr);
       case "If":
         return this.ifValue(expr);
       case "When":
@@ -520,7 +602,8 @@ class Checker {
       (isNumber(left) && isNumber(right)) ||
       (left.kind === "Char" && right.kind === "Char") ||
       (left.kind === "String" && right.kind === "String");
-    const ok = op === "==" || op === "!=" ? sameType(left, right) && left.kind !== "Unit" : ordered;
+    const comparable = (isSubtype(left, right) || isSubtype(right, left)) && left.kind !== "Unit" && left.kind !== "IntRange";
+    const ok = op === "==" || op === "!=" ? comparable : ordered;
     if (!ok) {
       this.fail(span, "M-TYPE-002", `${typeNameKo(left)}와(과) ${typeNameKo(right)}은(는) ${op}로 비교할 수 없어요.`);
     }
@@ -539,10 +622,18 @@ class Checker {
     if (type.kind === "Unit") this.fail(span, "M-TYPE-004", "값이 없는 것(Unit)은 출력하거나 문자열에 넣을 수 없어요.");
   }
 
-  private call(call: Call): Type {
-    const name = call.callee.name;
+  private call(call: Call, expected: Type | undefined): Type {
+    const name = (call.callee as Extract<Call["callee"], { kind: "Name" }>).name;
     const fun = this.functions.get(name);
+    if (call.typeArgs.length > 0) {
+      this.need("typeArgs", call.span, "< > 안에 타입을 쓰는 것");
+      if (fun || !Object.hasOwn(COLLECTION_MAKERS, name)) {
+        this.fail(call.callee.span, "M-CALL-004", "< >로 타입을 적는 것은 listOf, mutableListOf, ArrayDeque에만 써요.");
+      }
+    }
     if (fun) return this.callFunction(call, fun);
+    if (Object.hasOwn(COLLECTION_MAKERS, name)) return this.makeCollection(call, name, expected);
+    if (NUMBER_PAIRS.has(name)) return this.numberPair(call, name);
     const builtin = Object.hasOwn(BUILTIN_FUNCTIONS, name) ? BUILTIN_FUNCTIONS[name] : undefined;
     if (!builtin) {
       if (this.declaredLater.has(name)) {
@@ -563,6 +654,130 @@ class Checker {
     return builtin.returns;
   }
 
+  private apiOpen(key: string, span: Span, what: string): void {
+    const opens = apiLevel(key);
+    if (opens === undefined || opens > this.level) {
+      this.fail(span, "M-LEVEL-003", `${what}은(는) 레벨 ${opens}에서 배워요. 이 파일은 레벨 ${this.level}이에요.`);
+    }
+  }
+
+  /** `listOf(...)`, `mutableListOf<Int>()`, `ArrayDeque()`. The element type comes from <>, the values or the place. */
+  private makeCollection(call: Call, name: string, expected: Type | undefined): Type {
+    const kind = COLLECTION_MAKERS[name]!;
+    this.apiOpen(name, call.callee.span, name);
+    if (kind === "ArrayDeque" && call.args.length > 0) {
+      this.fail(call.span, "M-CALL-001", "ArrayDeque()에는 값을 넣지 않아요. 만든 다음에 addLast로 넣어요.");
+    }
+    const wanted = call.typeArgs.length > 0 ? this.typeRef(call.typeArgs[0]!) : expected && isCollection(expected) ? expected.elem : undefined;
+    if (call.typeArgs.length > 1) this.fail(call.span, "M-CALL-004", `${name}에는 < > 안에 타입을 하나만 적어요.`);
+    const types = call.args.map((arg) => this.expr(arg, wanted));
+    let elem = wanted;
+    if (!elem || (call.typeArgs.length === 0 && !types.every((type) => isSubtype(type, elem!)))) elem = types[0];
+    if (!elem) {
+      this.fail(call.span, "M-TYPE-014", `빈 ${name}()은 안에 담을 타입을 알려 줘야 해요. 예: ${name}<Int>() 또는 val xs: ${kind}<Int> = ${name}()`);
+    }
+    call.args.forEach((arg, index) => {
+      if (!isSubtype(types[index]!, elem!)) {
+        this.fail(arg.span, "M-TYPE-019", `목록에 넣는 값들은 타입이 같아야 해요. ${typeNameKo(elem!)} 목록에 ${typeNameKo(types[index]!)}이(가) 왔어요.`);
+      }
+    });
+    return collection(kind, elem);
+  }
+
+  /** maxOf and minOf: two numbers of one type. */
+  private numberPair(call: Call, name: string): Type {
+    this.apiOpen(name, call.callee.span, name);
+    if (call.args.length !== 2) this.fail(call.span, "M-CALL-001", `${name}에는 값을 2개 넣어요. 지금은 ${call.args.length}개예요.`);
+    const [a, b] = call.args.map((arg) => this.expr(arg));
+    if (!isNumber(a!) || !sameType(a!, b!)) {
+      this.fail(call.span, "M-TYPE-002", `${name}에는 같은 타입의 수 2개를 넣어요. 지금은 ${typeNameKo(a!)}와(과) ${typeNameKo(b!)}이에요.`);
+    }
+    return a!;
+  }
+
+  /** The member `name` of a value, with errors that say where it does live. */
+  private member(owner: Type, name: Member["name"], span: Span): Member {
+    this.need("member", span, ". 뒤에 이름을 쓰는 것");
+    const found = findMember(owner, name);
+    if (found) {
+      this.apiOpen(`${found.owner}.${found.name}`, span, name);
+      return found;
+    }
+    if (isCollection(owner)) {
+      const elsewhere = MEMBERS.find((m) => m.owner !== "String" && m.name === name);
+      if (elsewhere && owner.kind === "List" && elsewhere.owner === "MutableList") {
+        this.fail(span, "M-MEMBER-005", `List(목록)는 바꿀 수 없어서 ${name}이(가) 없어요. 바꾸려면 mutableListOf로 만들어요.`);
+      }
+      if (elsewhere?.owner === "ArrayDeque") {
+        const hint = name === "removeLast" ? " MutableList에서는 removeAt(list.size - 1)처럼 써요." : name === "removeFirst" ? " MutableList에서는 removeAt(0)처럼 써요." : "";
+        this.fail(span, "M-MEMBER-002", `${name}은(는) ArrayDeque에 있어요.${hint}`);
+      }
+    }
+    return this.fail(span, "M-MEMBER-001", `${typeNameKo(owner)}에는 ${name}이(가) 없어요.`);
+  }
+
+  /** The type a member gives back, with E standing for the element type. */
+  private memberType(member: Member, owner: Type): Type {
+    const elem = isCollection(owner) ? owner.elem : CHAR;
+    switch (member.returns) {
+      case "E":
+        return elem;
+      case "Int":
+        return INT;
+      case "Boolean":
+        return BOOLEAN;
+      case "Unit":
+        return UNIT;
+      case "IntRange":
+        return INT_RANGE;
+      case "ListOfString":
+        return collection("List", STRING);
+      case "ListOfE":
+        return collection("List", elem);
+    }
+  }
+
+  /** `list.size`, `text.length`, `list.indices`. */
+  private property(node: Extract<Expr, { kind: "Member" }>): Type {
+    const owner = this.expr(node.object);
+    const member = this.member(owner, node.name.text, node.name.span);
+    if (!member.property) {
+      this.fail(node.name.span, "M-MEMBER-004", `${member.name}은(는) ${member.name}()처럼 ( )를 붙여 불러요.`);
+    }
+    this.result.members.set(node, member);
+    const type = this.memberType(member, owner);
+    if (type.kind === "IntRange" && !this.rangeAllowed) {
+      this.fail(node.span, "M-TYPE-006", `${member.name}은(는) for (i in list.${member.name})처럼 for 안에서만 써요.`);
+    }
+    return type;
+  }
+
+  /** `list.add(x)`, `deque.removeFirst()`, `text.split(",")`. */
+  private methodCall(call: Call, callee: Extract<Expr, { kind: "Member" }>): Type {
+    if (call.typeArgs.length > 0) this.fail(call.span, "M-CALL-004", "< >로 타입을 적는 것은 listOf, mutableListOf, ArrayDeque에만 써요.");
+    const owner = this.expr(callee.object);
+    const member = this.member(owner, callee.name.text, callee.name.span);
+    if (member.property) {
+      this.fail(callee.name.span, "M-MEMBER-003", `${member.name}은(는) ( ) 없이 써요. 예: x.${member.name}`);
+    }
+    this.result.members.set(call, member);
+    if (call.args.length !== member.params.length) {
+      this.fail(call.span, "M-CALL-001", `${member.name}에는 값을 ${member.params.length}개 넣어요. 지금은 ${call.args.length}개예요.`);
+    }
+    const elem = isCollection(owner) ? owner.elem : CHAR;
+    call.args.forEach((arg, index) => {
+      const want = member.params[index] === "E" ? elem : member.params[index] === "Int" ? INT : STRING;
+      const type = this.expr(arg, want);
+      if (!isSubtype(type, want)) {
+        this.fail(arg.span, "M-TYPE-012", `${member.name}에는 ${typeNameKo(want)}을(를) 넣어야 하는데 ${typeNameKo(type)}이(가) 왔어요.`);
+      }
+    });
+    if (member.returns === "ListOfE" && !isOrdered(elem)) {
+      this.fail(callee.name.span, "M-TYPE-018", `${typeNameKo(elem)}은(는) 크기 순서가 없어서 ${member.name}()할 수 없어요.`);
+    }
+    return this.memberType(member, owner);
+  }
+
   private callFunction(call: Call, fun: FunInfo): Type {
     this.result.calls.set(call, fun);
     if (call.args.length !== fun.params.length) {
@@ -570,8 +785,8 @@ class Checker {
     }
     call.args.forEach((arg, index) => {
       const param = fun.params[index]!;
-      const type = this.expr(arg);
-      if (!sameType(param.type, type)) {
+      const type = this.expr(arg, param.type);
+      if (!isSubtype(type, param.type)) {
         this.fail(arg.span, "M-TYPE-012", `${fun.name}의 ${param.name}에는 ${typeNameKo(param.type)}을(를) 넣어야 하는데 ${typeNameKo(type)}이(가) 왔어요.`);
       }
     });

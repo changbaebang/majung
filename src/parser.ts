@@ -1,5 +1,5 @@
 import { lex, Positions, type Token, type TokenKind } from "./lexer.ts";
-import type { AssignOp, BinaryOp, Block, Expr, Ident, Name, Param, Program, Stmt, Template, TemplatePart, TypeRef, WhenEntry } from "./ast.ts";
+import type { AssignOp, BinaryOp, Block, Expr, Ident, Member, Name, Param, Program, Stmt, Template, TemplatePart, TypeRef, WhenEntry } from "./ast.ts";
 import { MajungError } from "./errors.ts";
 import { join, formatTree, type Span } from "./span.ts";
 import { featureLevel, IMPLEMENTED_LEVEL, TOKEN_FEATURES } from "./levels.ts";
@@ -109,14 +109,16 @@ class Parser {
         return { kind: "Return", value, span: value ? join(token.span, value.span) : token.span };
       }
     }
-    if (token.kind === "IDENT" && ASSIGN_OPS.has(this.peek(1).kind)) {
-      const target = this.name();
+    const expr = this.expr();
+    if (ASSIGN_OPS.has(this.peek().kind)) {
+      if (expr.kind !== "Name" && expr.kind !== "Index") {
+        throw new MajungError("parse", this.peek().span, "M-PARSE-009", "= 왼쪽에는 변수 이름이나 목록[칸]이 와야 해요.");
+      }
       const op = this.next().kind as AssignOp;
       this.skipNewlines();
       const value = this.expr();
-      return { kind: "Assign", target, op, value, span: join(target.span, value.span) };
+      return { kind: "Assign", target: expr, op, value, span: join(expr.span, value.span) };
     }
-    const expr = this.expr();
     return { kind: "ExprStmt", expr, span: expr.span };
   }
 
@@ -371,21 +373,69 @@ class Parser {
   }
 
   private postfix(): Expr {
-    const expr = this.primary();
-    if (expr.kind === "Name" && this.at("(")) {
-      this.next();
-      const args: Expr[] = [];
-      if (!this.at(")")) {
-        args.push(this.expr());
-        while (this.at(",")) {
-          this.next();
-          args.push(this.expr());
-        }
+    let expr = this.primary();
+    for (;;) {
+      // A `.` at the start of the next line goes on with the expression (D-24).
+      if (this.at("NEWLINE")) {
+        let ahead = 0;
+        while (this.peek(ahead).kind === "NEWLINE") ahead++;
+        if (this.peek(ahead).kind === ".") this.skipNewlines();
       }
-      const close = this.expect(")", ") ");
-      return { kind: "Call", callee: expr, args, span: join(expr.span, close.span) };
+      if (this.at(".")) {
+        this.next();
+        const nameToken = this.expect("IDENT", ". 뒤의 이름");
+        const name: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
+        expr = { kind: "Member", object: expr, name, span: join(expr.span, nameToken.span) };
+      } else if (this.at("[")) {
+        this.next();
+        const index = this.expr();
+        const close = this.expect("]", "] ");
+        expr = { kind: "Index", object: expr, index, span: join(expr.span, close.span) };
+      } else if ((expr.kind === "Name" || expr.kind === "Member") && this.at("(")) {
+        expr = this.call(expr, []);
+      } else if (expr.kind === "Name" && this.at("<")) {
+        const typeArgs = this.tryTypeArgs();
+        if (!typeArgs) return expr;
+        expr = this.call(expr, typeArgs);
+      } else {
+        return expr;
+      }
     }
-    return expr;
+  }
+
+  /** `<Int>` right before `(`, as in `mutableListOf<Int>()`. Anything else was a `<` comparison. */
+  private tryTypeArgs(): TypeRef[] | null {
+    const saved = this.pos;
+    try {
+      this.next();
+      const args = [this.typeRef()];
+      while (this.at(",")) {
+        this.next();
+        args.push(this.typeRef());
+      }
+      if (this.at(">") && this.peek(1).kind === "(") {
+        this.next();
+        return args;
+      }
+    } catch (error) {
+      if (!(error instanceof MajungError)) throw error;
+    }
+    this.pos = saved;
+    return null;
+  }
+
+  private call(callee: Name | Member, typeArgs: TypeRef[]): Expr {
+    this.expect("(", "(");
+    const args: Expr[] = [];
+    if (!this.at(")")) {
+      args.push(this.expr());
+      while (this.at(",")) {
+        this.next();
+        args.push(this.expr());
+      }
+    }
+    const close = this.expect(")", ") ");
+    return { kind: "Call", callee, typeArgs, args, span: join(callee.span, close.span) };
   }
 
   private name(): Name {
