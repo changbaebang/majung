@@ -16,6 +16,14 @@
 | [b05_stack_queue.kts](basics/b05_stack_queue.kts) | 4 | `ArrayDeque`로 스택과 큐 |
 | [b06_class.kt](basics/b06_class.kt) | 5 | `fun main()`, 클래스, 컴포지션으로 만든 스택 |
 
+## 규칙 확인 (`semantics/`)
+
+수업용이 아니라, 마중이 Kotlin과 같은 결과를 내는지 확인하는 예제입니다.
+
+| 파일 | 레벨 | 확인하는 것 |
+|---|---|---|
+| [s01_numbers.kts](semantics/s01_numbers.kts) | 1 | Int 넘침, 음수 나눗셈과 나머지, Double 출력 형식(`1.0E7`, `-0.0`), Char, 템플릿, `print` |
+
 ## 자료구조 (`data-structures/`)
 
 | 파일 | 레벨 | 자료구조 | 객체지향 포인트 |
@@ -47,7 +55,7 @@
 
 ## 예제 쓰는 규칙
 
-1. 파일 맨 위에 주제와 레벨을 적습니다. 문제라면 비슷한 유형과 "생각해 보기"도 적습니다.
+1. 파일 맨 위 주석에 `레벨 N`을 적습니다(마중이 이것으로 레벨을 정합니다). 문제라면 비슷한 유형과 "생각해 보기"도 적습니다.
 2. 그 레벨까지 열린 문법만 씁니다. ([docs/SYNTAX.md](../docs/SYNTAX.md))
 3. 파일 끝에 `// 출력:` 줄을 두고, 그 아래에 실행 결과를 한 줄씩 `// `를 붙여 적습니다.
 4. `bash scripts/check-examples.sh`로 확인합니다. (`kotlinc`와 `java`가 필요합니다.)
