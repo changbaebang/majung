@@ -10,10 +10,28 @@ export type IrProgram = { kind: "Program"; body: IrStmt[]; span: Span };
 export type IrStmt =
   | { kind: "Declare"; name: string; mutable: boolean; type: TypeName; value: IrExpr; span: Span }
   | { kind: "Assign"; name: string; value: IrExpr; span: Span }
-  | { kind: "Eval"; expr: IrExpr; span: Span };
+  | { kind: "Eval"; expr: IrExpr; span: Span }
+  | { kind: "If"; cond: IrExpr; then: IrStmt[]; otherwise: IrStmt[] | null; span: Span }
+  | { kind: "While"; cond: IrExpr; body: IrStmt[]; span: Span }
+  /** `for (name in start..end step step)`: start, end and step are worked out once, before the loop. */
+  | {
+      kind: "ForRange";
+      name: string;
+      direction: "up" | "upUntil" | "down";
+      start: IrExpr;
+      end: IrExpr;
+      step: IrExpr | null;
+      body: IrStmt[];
+      span: Span;
+    }
+  | { kind: "Break" | "Continue"; span: Span };
 
 export type IntOp = "IntAdd" | "IntSub" | "IntMul" | "IntDiv" | "IntRem";
 export type DoubleOp = "DoubleAdd" | "DoubleSub" | "DoubleMul" | "DoubleDiv" | "DoubleRem";
+export type CompareOp = "Eq" | "Ne" | "Lt" | "Le" | "Gt" | "Ge";
+
+/** A branch of a value `if`: statements to run, then the value. */
+export type IrBranch = { body: IrStmt[]; value: IrExpr };
 
 export type IrExpr =
   | { kind: "Int"; value: number; type: "Int"; span: Span }
@@ -25,6 +43,10 @@ export type IrExpr =
   | { kind: DoubleOp; left: IrExpr; right: IrExpr; type: "Double"; span: Span }
   | { kind: "IntNeg"; operand: IrExpr; type: "Int"; span: Span }
   | { kind: "DoubleNeg"; operand: IrExpr; type: "Double"; span: Span }
+  | { kind: CompareOp; left: IrExpr; right: IrExpr; type: "Boolean"; span: Span }
+  | { kind: "And" | "Or"; left: IrExpr; right: IrExpr; type: "Boolean"; span: Span }
+  | { kind: "Not"; operand: IrExpr; type: "Boolean"; span: Span }
+  | { kind: "IfValue"; cond: IrExpr; then: IrBranch; otherwise: IrBranch; type: TypeName; span: Span }
   /** Text joined from parts. A part that is not a String is turned into text the way Kotlin prints it. */
   | { kind: "Concat"; parts: ConcatPart[]; type: "String"; span: Span }
   | { kind: "CallBuiltin"; name: "println" | "print"; args: IrExpr[]; type: TypeName; span: Span };

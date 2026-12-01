@@ -47,6 +47,11 @@ export const RUNTIME = String.raw`const __mj = (() => {
       if (b === 0) fail(line, column, "ArithmeticException", "0으로 나눌 수 없어요.");
       return (a / b) | 0;
     },
+    /** A range's step must be positive, as Kotlin requires. */
+    step(value, line, column) {
+      if (value <= 0) fail(line, column, "IllegalArgumentException", "step은 0보다 커야 해요. 지금은 " + value + "이에요.");
+      return value;
+    },
     irem(a, b, line, column) {
       if (b === 0) fail(line, column, "ArithmeticException", "0으로 나눈 나머지는 구할 수 없어요.");
       return (a % b) | 0;

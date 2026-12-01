@@ -1,0 +1,641 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "Declare",
+      "name": "score",
+      "mutable": false,
+      "type": "Int",
+      "value": {
+        "kind": "Int",
+        "value": 72,
+        "type": "Int",
+        "span": "2:18 25-27"
+      },
+      "span": "2:1 8-27"
+    },
+    {
+      "kind": "If",
+      "cond": {
+        "kind": "Ge",
+        "left": {
+          "kind": "Local",
+          "name": "score",
+          "type": "Int",
+          "span": "3:5 32-37"
+        },
+        "right": {
+          "kind": "Int",
+          "value": 90,
+          "type": "Int",
+          "span": "3:14 41-43"
+        },
+        "type": "Boolean",
+        "span": "3:5 32-43"
+      },
+      "then": [
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Text",
+                    "value": "A",
+                    "span": "4:14 60-61"
+                  }
+                ],
+                "type": "String",
+                "span": "4:13 59-62"
+              }
+            ],
+            "type": "Unit",
+            "span": "4:5 51-63"
+          },
+          "span": "4:5 51-63"
+        }
+      ],
+      "otherwise": [
+        {
+          "kind": "If",
+          "cond": {
+            "kind": "And",
+            "left": {
+              "kind": "Ge",
+              "left": {
+                "kind": "Local",
+                "name": "score",
+                "type": "Int",
+                "span": "5:12 75-80"
+              },
+              "right": {
+                "kind": "Int",
+                "value": 70,
+                "type": "Int",
+                "span": "5:21 84-86"
+              },
+              "type": "Boolean",
+              "span": "5:12 75-86"
+            },
+            "right": {
+              "kind": "Lt",
+              "left": {
+                "kind": "Local",
+                "name": "score",
+                "type": "Int",
+                "span": "6:8 94-99"
+              },
+              "right": {
+                "kind": "Int",
+                "value": 80,
+                "type": "Int",
+                "span": "6:16 102-104"
+              },
+              "type": "Boolean",
+              "span": "6:8 94-104"
+            },
+            "type": "Boolean",
+            "span": "5:12 75-104"
+          },
+          "then": [
+            {
+              "kind": "Eval",
+              "expr": {
+                "kind": "CallBuiltin",
+                "name": "println",
+                "args": [
+                  {
+                    "kind": "Concat",
+                    "parts": [
+                      {
+                        "kind": "Text",
+                        "value": "C",
+                        "span": "7:14 121-122"
+                      }
+                    ],
+                    "type": "String",
+                    "span": "7:13 120-123"
+                  }
+                ],
+                "type": "Unit",
+                "span": "7:5 112-124"
+              },
+              "span": "7:5 112-124"
+            }
+          ],
+          "otherwise": [
+            {
+              "kind": "Eval",
+              "expr": {
+                "kind": "CallBuiltin",
+                "name": "println",
+                "args": [
+                  {
+                    "kind": "Concat",
+                    "parts": [
+                      {
+                        "kind": "Text",
+                        "value": "F",
+                        "span": "10:14 147-148"
+                      }
+                    ],
+                    "type": "String",
+                    "span": "10:13 146-149"
+                  }
+                ],
+                "type": "Unit",
+                "span": "10:5 138-150"
+              },
+              "span": "10:5 138-150"
+            }
+          ],
+          "span": "5:8 71-152"
+        }
+      ],
+      "span": "3:1 28-152"
+    },
+    {
+      "kind": "Declare",
+      "name": "total",
+      "mutable": true,
+      "type": "Int",
+      "value": {
+        "kind": "Int",
+        "value": 0,
+        "type": "Int",
+        "span": "13:18 171-172"
+      },
+      "span": "13:1 154-172"
+    },
+    {
+      "kind": "Declare",
+      "name": "n",
+      "mutable": true,
+      "type": "Int",
+      "value": {
+        "kind": "Int",
+        "value": 0,
+        "type": "Int",
+        "span": "14:14 186-187"
+      },
+      "span": "14:1 173-187"
+    },
+    {
+      "kind": "While",
+      "cond": {
+        "kind": "Lt",
+        "left": {
+          "kind": "Local",
+          "name": "n",
+          "type": "Int",
+          "span": "15:8 195-196"
+        },
+        "right": {
+          "kind": "Int",
+          "value": 20,
+          "type": "Int",
+          "span": "15:12 199-201"
+        },
+        "type": "Boolean",
+        "span": "15:8 195-201"
+      },
+      "body": [
+        {
+          "kind": "Assign",
+          "name": "n",
+          "value": {
+            "kind": "IntAdd",
+            "left": {
+              "kind": "Local",
+              "name": "n",
+              "type": "Int",
+              "span": "16:5 209-210"
+            },
+            "right": {
+              "kind": "Int",
+              "value": 1,
+              "type": "Int",
+              "span": "16:10 214-215"
+            },
+            "type": "Int",
+            "span": "16:5 209-215"
+          },
+          "span": "16:5 209-215"
+        },
+        {
+          "kind": "If",
+          "cond": {
+            "kind": "Eq",
+            "left": {
+              "kind": "IntRem",
+              "left": {
+                "kind": "Local",
+                "name": "n",
+                "type": "Int",
+                "span": "17:9 224-225"
+              },
+              "right": {
+                "kind": "Int",
+                "value": 3,
+                "type": "Int",
+                "span": "17:13 228-229"
+              },
+              "type": "Int",
+              "span": "17:9 224-229"
+            },
+            "right": {
+              "kind": "Int",
+              "value": 0,
+              "type": "Int",
+              "span": "17:18 233-234"
+            },
+            "type": "Boolean",
+            "span": "17:9 224-234"
+          },
+          "then": [
+            {
+              "kind": "Continue",
+              "span": "17:21 236-244"
+            }
+          ],
+          "otherwise": null,
+          "span": "17:5 220-244"
+        },
+        {
+          "kind": "If",
+          "cond": {
+            "kind": "Or",
+            "left": {
+              "kind": "Gt",
+              "left": {
+                "kind": "Local",
+                "name": "n",
+                "type": "Int",
+                "span": "18:9 253-254"
+              },
+              "right": {
+                "kind": "Int",
+                "value": 10,
+                "type": "Int",
+                "span": "18:13 257-259"
+              },
+              "type": "Boolean",
+              "span": "18:9 253-259"
+            },
+            "right": {
+              "kind": "Not",
+              "operand": {
+                "kind": "Lt",
+                "left": {
+                  "kind": "Local",
+                  "name": "total",
+                  "type": "Int",
+                  "span": "18:21 265-270"
+                },
+                "right": {
+                  "kind": "Int",
+                  "value": 100,
+                  "type": "Int",
+                  "span": "18:29 273-276"
+                },
+                "type": "Boolean",
+                "span": "18:21 265-276"
+              },
+              "type": "Boolean",
+              "span": "18:19 263-276"
+            },
+            "type": "Boolean",
+            "span": "18:9 253-276"
+          },
+          "then": [
+            {
+              "kind": "Break",
+              "span": "18:35 279-284"
+            }
+          ],
+          "otherwise": null,
+          "span": "18:5 249-284"
+        },
+        {
+          "kind": "Assign",
+          "name": "total",
+          "value": {
+            "kind": "IntAdd",
+            "left": {
+              "kind": "Local",
+              "name": "total",
+              "type": "Int",
+              "span": "19:5 289-294"
+            },
+            "right": {
+              "kind": "Local",
+              "name": "n",
+              "type": "Int",
+              "span": "19:14 298-299"
+            },
+            "type": "Int",
+            "span": "19:5 289-299"
+          },
+          "span": "19:5 289-299"
+        }
+      ],
+      "span": "15:1 188-301"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [
+          {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Value",
+                "value": {
+                  "kind": "Local",
+                  "name": "n",
+                  "type": "Int",
+                  "span": "21:11 312-313"
+                },
+                "span": "21:10 311-313"
+              },
+              {
+                "kind": "Text",
+                "value": " ",
+                "span": "21:12 313-314"
+              },
+              {
+                "kind": "Value",
+                "value": {
+                  "kind": "Local",
+                  "name": "total",
+                  "type": "Int",
+                  "span": "21:14 315-320"
+                },
+                "span": "21:13 314-320"
+              }
+            ],
+            "type": "String",
+            "span": "21:9 310-321"
+          }
+        ],
+        "type": "Unit",
+        "span": "21:1 302-322"
+      },
+      "span": "21:1 302-322"
+    },
+    {
+      "kind": "ForRange",
+      "name": "i",
+      "direction": "up",
+      "start": {
+        "kind": "Int",
+        "value": 1,
+        "type": "Int",
+        "span": "23:11 334-335"
+      },
+      "end": {
+        "kind": "Int",
+        "value": 3,
+        "type": "Int",
+        "span": "23:14 337-338"
+      },
+      "step": null,
+      "body": [
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "print",
+            "args": [
+              {
+                "kind": "Local",
+                "name": "i",
+                "type": "Int",
+                "span": "23:23 346-347"
+              }
+            ],
+            "type": "Unit",
+            "span": "23:17 340-348"
+          },
+          "span": "23:17 340-348"
+        }
+      ],
+      "span": "23:1 324-348"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [],
+        "type": "Unit",
+        "span": "24:1 349-358"
+      },
+      "span": "24:1 349-358"
+    },
+    {
+      "kind": "ForRange",
+      "name": "i",
+      "direction": "down",
+      "start": {
+        "kind": "Int",
+        "value": 6,
+        "type": "Int",
+        "span": "25:11 369-370"
+      },
+      "end": {
+        "kind": "Int",
+        "value": 0,
+        "type": "Int",
+        "span": "25:20 378-379"
+      },
+      "step": {
+        "kind": "Int",
+        "value": 2,
+        "type": "Int",
+        "span": "25:27 385-386"
+      },
+      "body": [
+        {
+          "kind": "Declare",
+          "name": "half",
+          "mutable": false,
+          "type": "Int",
+          "value": {
+            "kind": "IntDiv",
+            "left": {
+              "kind": "Local",
+              "name": "i",
+              "type": "Int",
+              "span": "26:21 410-411"
+            },
+            "right": {
+              "kind": "Int",
+              "value": 2,
+              "type": "Int",
+              "span": "26:25 414-415"
+            },
+            "type": "Int",
+            "span": "26:21 410-415"
+          },
+          "span": "26:5 394-415"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "print",
+            "args": [
+              {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "Local",
+                      "name": "half",
+                      "type": "Int",
+                      "span": "27:13 428-432"
+                    },
+                    "span": "27:12 427-432"
+                  },
+                  {
+                    "kind": "Text",
+                    "value": " ",
+                    "span": "27:17 432-433"
+                  }
+                ],
+                "type": "String",
+                "span": "27:11 426-434"
+              }
+            ],
+            "type": "Unit",
+            "span": "27:5 420-435"
+          },
+          "span": "27:5 420-435"
+        }
+      ],
+      "span": "25:1 359-437"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [],
+        "type": "Unit",
+        "span": "29:1 438-447"
+      },
+      "span": "29:1 438-447"
+    },
+    {
+      "kind": "Declare",
+      "name": "big",
+      "mutable": false,
+      "type": "String",
+      "value": {
+        "kind": "IfValue",
+        "cond": {
+          "kind": "Gt",
+          "left": {
+            "kind": "Local",
+            "name": "total",
+            "type": "Int",
+            "span": "31:23 471-476"
+          },
+          "right": {
+            "kind": "Int",
+            "value": 30,
+            "type": "Int",
+            "span": "31:31 479-481"
+          },
+          "type": "Boolean",
+          "span": "31:23 471-481"
+        },
+        "then": {
+          "body": [],
+          "value": {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": "크다",
+                "span": "31:36 484-486"
+              }
+            ],
+            "type": "String",
+            "span": "31:35 483-487"
+          }
+        },
+        "otherwise": {
+          "body": [
+            {
+              "kind": "Eval",
+              "expr": {
+                "kind": "CallBuiltin",
+                "name": "println",
+                "args": [
+                  {
+                    "kind": "Concat",
+                    "parts": [
+                      {
+                        "kind": "Text",
+                        "value": "작은 쪽",
+                        "span": "32:14 508-512"
+                      }
+                    ],
+                    "type": "String",
+                    "span": "32:13 507-513"
+                  }
+                ],
+                "type": "Unit",
+                "span": "32:5 499-514"
+              },
+              "span": "32:5 499-514"
+            }
+          ],
+          "value": {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": "작다",
+                "span": "33:6 520-522"
+              }
+            ],
+            "type": "String",
+            "span": "33:5 519-523"
+          }
+        },
+        "type": "String",
+        "span": "31:19 467-525"
+      },
+      "span": "31:1 449-525"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [
+          {
+            "kind": "Local",
+            "name": "big",
+            "type": "String",
+            "span": "35:9 534-537"
+          }
+        ],
+        "type": "Unit",
+        "span": "35:1 526-538"
+      },
+      "span": "35:1 526-538"
+    }
+  ],
+  "span": "2:1 8-539"
+}

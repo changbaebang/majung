@@ -7,7 +7,7 @@ export type Program = { kind: "Program"; body: Stmt[]; span: Span };
 
 export type TypeRef = { kind: "TypeRef"; name: string; args: TypeRef[]; nullable: boolean; span: Span };
 
-export type Stmt = VarDecl | Assign | ExprStmt;
+export type Stmt = VarDecl | Assign | ExprStmt | While | For | Jump;
 
 export type VarDecl = {
   kind: "VarDecl";
@@ -24,9 +24,29 @@ export type Assign = { kind: "Assign"; target: Name; op: AssignOp; value: Expr; 
 
 export type ExprStmt = { kind: "ExprStmt"; expr: Expr; span: Span };
 
+/** `{ ... }`, or a single statement written where a block could be. */
+export type Block = { kind: "Block"; body: Stmt[]; braces: boolean; span: Span };
+
+export type While = { kind: "While"; cond: Expr; body: Block; span: Span };
+
+export type For = { kind: "For"; variable: Ident; range: Expr; body: Block; span: Span };
+
+export type Jump = { kind: "Break" | "Continue"; span: Span };
+
 export type Ident = { kind: "Ident"; text: string; span: Span };
 
-export type Expr = IntLit | DoubleLit | BoolLit | CharLit | Template | Name | Binary | Unary | Call;
+export type Expr =
+  | IntLit
+  | DoubleLit
+  | BoolLit
+  | CharLit
+  | Template
+  | Name
+  | Binary
+  | Unary
+  | Call
+  | If
+  | Range;
 
 export type IntLit = { kind: "IntLit"; value: number; span: Span };
 export type DoubleLit = { kind: "DoubleLit"; value: number; span: Span };
@@ -39,9 +59,18 @@ export type TemplatePart = { kind: "Text"; value: string; span: Span } | { kind:
 
 export type Name = { kind: "Name"; name: string; span: Span };
 
-export type BinaryOp = "+" | "-" | "*" | "/" | "%";
+export type ArithmeticOp = "+" | "-" | "*" | "/" | "%";
+export type CompareOp = "==" | "!=" | "<" | "<=" | ">" | ">=";
+export type LogicOp = "&&" | "||";
+export type BinaryOp = ArithmeticOp | CompareOp | LogicOp;
 export type Binary = { kind: "Binary"; op: BinaryOp; left: Expr; right: Expr; span: Span };
 
-export type Unary = { kind: "Unary"; op: "-"; operand: Expr; span: Span };
+export type Unary = { kind: "Unary"; op: "-" | "!"; operand: Expr; span: Span };
 
 export type Call = { kind: "Call"; callee: Name; args: Expr[]; span: Span };
+
+/** `if` is an expression in Kotlin. Used as a statement, it sits in an ExprStmt. */
+export type If = { kind: "If"; cond: Expr; then: Block; otherwise: Block | null; span: Span };
+
+/** `a..b`, `a until b`, `a downTo b`, each with an optional `step s`. */
+export type Range = { kind: "Range"; op: ".." | "until" | "downTo"; start: Expr; end: Expr; step: Expr | null; span: Span };
