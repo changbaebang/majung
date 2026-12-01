@@ -1,5 +1,5 @@
 import { lex, Positions, type Token, type TokenKind } from "./lexer.ts";
-import type { AssignOp, BinaryOp, Expr, Ident, Name, Program, Stmt, Template, TemplatePart, TypeRef } from "./ast.ts";
+import type { AssignOp, BinaryOp, Block, Expr, Ident, Name, Program, Stmt, Template, TemplatePart, TypeRef } from "./ast.ts";
 import { MajungError } from "./errors.ts";
 import { join, formatTree, type Span } from "./span.ts";
 import { featureLevel, IMPLEMENTED_LEVEL, TOKEN_FEATURES } from "./levels.ts";
@@ -79,15 +79,28 @@ class Parser {
     return { kind: "Program", body, span: join(first, this.peek().span) };
   }
 
+  /** A statement ends at a newline, or right before the } that closes its block. */
   private endOfStatement(): void {
-    if (this.at("EOF")) return;
+    if (this.at("EOF") || this.at("}")) return;
     this.expect("NEWLINE", "줄 끝");
     this.skipNewlines();
   }
 
   private statement(): Stmt {
     const token = this.peek();
-    if (token.kind === "val" || token.kind === "var") return this.varDecl();
+    switch (token.kind) {
+      case "val":
+      case "var":
+        return this.varDecl();
+      case "while":
+        return this.whileStmt();
+      case "for":
+        return this.forStmt();
+      case "break":
+      case "continue":
+        this.next();
+        return { kind: token.kind === "break" ? "Break" : "Continue", span: token.span };
+    }
     if (token.kind === "IDENT" && ASSIGN_OPS.has(this.peek(1).kind)) {
       const target = this.name();
       const op = this.next().kind as AssignOp;
@@ -97,6 +110,70 @@ class Parser {
     }
     const expr = this.expr();
     return { kind: "ExprStmt", expr, span: expr.span };
+  }
+
+  /** `{ ... }`, or one statement on its own (`if (x) break`). */
+  private body(): Block {
+    this.skipNewlines();
+    if (this.at("{")) {
+      const open = this.next();
+      this.skipNewlines();
+      const body: Stmt[] = [];
+      while (!this.at("}")) {
+        if (this.at("EOF")) this.unexpected("}");
+        body.push(this.statement());
+        this.endOfStatement();
+      }
+      const close = this.next();
+      return { kind: "Block", body, braces: true, span: join(open.span, close.span) };
+    }
+    const stmt = this.statement();
+    if (stmt.kind === "VarDecl") {
+      throw new MajungError("parse", stmt.span, "M-PARSE-005", "여기에서 변수를 만들려면 { }로 감싸 주세요.");
+    }
+    return { kind: "Block", body: [stmt], braces: false, span: stmt.span };
+  }
+
+  private condition(): Expr {
+    this.expect("(", "(");
+    const cond = this.expr();
+    this.expect(")", ") ");
+    return cond;
+  }
+
+  private whileStmt(): Stmt {
+    const keyword = this.next();
+    const cond = this.condition();
+    const body = this.body();
+    return { kind: "While", cond, body, span: join(keyword.span, body.span) };
+  }
+
+  private forStmt(): Stmt {
+    const keyword = this.next();
+    this.expect("(", "(");
+    const nameToken = this.expect("IDENT", "반복 변수 이름");
+    this.expect("in", "in");
+    const range = this.expr();
+    this.expect(")", ") ");
+    const body = this.body();
+    const variable: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
+    return { kind: "For", variable, range, body, span: join(keyword.span, body.span) };
+  }
+
+  private ifExpr(): Expr {
+    const keyword = this.next();
+    const cond = this.condition();
+    const then = this.body();
+    let otherwise: Block | null = null;
+    // `else` may start the next line.
+    let ahead = 0;
+    while (this.peek(ahead).kind === "NEWLINE") ahead++;
+    if (this.peek(ahead).kind === "else") {
+      this.skipNewlines();
+      this.next();
+      otherwise = this.body();
+    }
+    return { kind: "If", cond, then, otherwise, span: join(keyword.span, (otherwise ?? then).span) };
   }
 
   private varDecl(): Stmt {
@@ -136,19 +213,73 @@ class Parser {
   }
 
   private expr(): Expr {
-    return this.additive();
+    return this.disjunction();
   }
 
-  private binaryLevel(ops: BinaryOp[], operand: () => Expr): Expr {
+  /**
+   * One level of left-associative binary operators. An operator at the end of a line carries the
+   * expression on; with `leading`, so does one at the start of the next line (D-24).
+   */
+  private binaryLevel(ops: BinaryOp[], operand: () => Expr, leading = false): Expr {
     let left = operand();
-    while ((ops as string[]).includes(this.peek().kind)) {
+    for (;;) {
+      if (leading && this.at("NEWLINE")) {
+        let ahead = 0;
+        while (this.peek(ahead).kind === "NEWLINE") ahead++;
+        if ((ops as string[]).includes(this.peek(ahead).kind)) this.skipNewlines();
+      }
+      if (!(ops as string[]).includes(this.peek().kind)) return left;
       const op = this.next().kind as BinaryOp;
-      // An operator at the end of a line carries the expression on to the next line (D-24).
       this.skipNewlines();
       const right = operand();
       left = { kind: "Binary", op, left, right, span: join(left.span, right.span) };
     }
-    return left;
+  }
+
+  private disjunction(): Expr {
+    return this.binaryLevel(["||"], () => this.conjunction(), true);
+  }
+
+  private conjunction(): Expr {
+    return this.binaryLevel(["&&"], () => this.equality(), true);
+  }
+
+  private equality(): Expr {
+    return this.binaryLevel(["==", "!="], () => this.comparison());
+  }
+
+  private comparison(): Expr {
+    return this.binaryLevel(["<", "<=", ">", ">="], () => this.infix());
+  }
+
+  /** `until`, `downTo` and `step` are names in Kotlin, used here as infix operators. */
+  private infix(): Expr {
+    let left = this.rangeTo();
+    for (;;) {
+      const token = this.peek();
+      if (token.kind !== "IDENT" || !["until", "downTo", "step"].includes(token.text)) return left;
+      this.next();
+      this.skipNewlines();
+      const right = this.rangeTo();
+      if (token.text === "step") {
+        if (left.kind !== "Range" || left.step !== null) {
+          throw new MajungError("parse", token.span, "M-PARSE-006", "step은 1..10 step 2처럼 범위 바로 뒤에 써요.");
+        }
+        left = { ...left, step: right, span: join(left.span, right.span) };
+      } else {
+        const op = token.text as "until" | "downTo";
+        left = { kind: "Range", op, start: left, end: right, step: null, span: join(left.span, right.span) };
+      }
+    }
+  }
+
+  private rangeTo(): Expr {
+    const start = this.additive();
+    if (!this.at("..")) return start;
+    this.next();
+    this.skipNewlines();
+    const end = this.additive();
+    return { kind: "Range", op: "..", start, end, step: null, span: join(start.span, end.span) };
   }
 
   private additive(): Expr {
@@ -160,10 +291,10 @@ class Parser {
   }
 
   private prefix(): Expr {
-    if (this.at("-")) {
-      const minus = this.next();
+    if (this.at("-") || this.at("!")) {
+      const sign = this.next();
       const operand = this.prefix();
-      return { kind: "Unary", op: "-", operand, span: join(minus.span, operand.span) };
+      return { kind: "Unary", op: sign.kind as "-" | "!", operand, span: join(sign.span, operand.span) };
     }
     return this.postfix();
   }
@@ -212,6 +343,8 @@ class Parser {
         return this.template(token);
       case "IDENT":
         return this.name();
+      case "if":
+        return this.ifExpr();
       case "(": {
         this.next();
         const inner = this.expr();

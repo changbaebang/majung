@@ -23,6 +23,7 @@ export type Feature =
   | "typeArgs"
   | "index"
   | "member"
+  | "forCollection"
   // 5
   | "main"
   | "class"
@@ -84,7 +85,7 @@ export const LEVELS: LevelDef[] = [
     title: "목록과 덱",
     script: true,
     requireVarTypes: true,
-    syntax: ["typeArgs", "index", "member"],
+    syntax: ["typeArgs", "index", "member", "forCollection"],
     api: ["listOf", "mutableListOf", "ArrayDeque", "maxOf", "minOf"],
   },
   {
@@ -131,7 +132,7 @@ export const LEVELS: LevelDef[] = [
 ];
 
 /** The highest level the compiler can handle so far (D-28). Each level's PR raises it. */
-export const IMPLEMENTED_LEVEL = 1;
+export const IMPLEMENTED_LEVEL = 2;
 
 export const LOWEST_LEVEL = 1;
 export const HIGHEST_LEVEL = LEVELS.length;
