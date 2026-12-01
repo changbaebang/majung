@@ -119,3 +119,7 @@ ELOS의 파이프라인(TypeScript, Bun, 골든 테스트)을 바탕으로 다�
 kotlinc -script examples/basics/b01_values.kts                  # 레벨 1–4 (main 없음)
 kotlinc examples/data-structures/d01_sum_stack.kt -include-runtime -d app.jar && java -jar app.jar
 ```
+
+## 라이선스
+
+[MIT](LICENSE). [ELOS](https://github.com/changbaebang/elos-rebuild)와 같은 라이선스입니다.
