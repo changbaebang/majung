@@ -81,6 +81,16 @@ fun main() {
     println(box.log)
     println(box.area)
 
+    // 서로 다른 자식 클래스를 함께 담으면 공통 부모의 목록이 돼요. if도 마찬가지예요.
+    val counters = listOf(Counter(0), FastCounter(0))
+    for (counter in counters) {
+        counter.tick()
+        println(counter.count)
+    }
+    val picked: Counter = if (box.area > 5) FastCounter(1) else Counter(1)
+    picked.tick()
+    println(picked.count)
+
     // .kt 파일에서는 아래쪽에서 만든 함수도 부를 수 있어요.
     println(helper(5))
 }
@@ -102,4 +112,7 @@ fun helper(n: Int): Int {
 // [(1, 2), (3, 4)]
 // 넓이 9, +1, +2
 // 9
+// 1
+// 12
+// 22
 // 10
