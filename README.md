@@ -113,9 +113,21 @@ ELOS의 파이프라인(TypeScript, Bun, 골든 테스트)을 바탕으로 다�
 
 ## 지금 상태
 
-**설계 단계**입니다. 컴파일러와 웹 플레이그라운드는 아직 없습니다. 예제는 모두 진짜 Kotlin 코드이고, CI에서 `kotlinc`로 실행해 파일 끝의 기대 출력과 비교합니다. 나중에 마중 컴파일러가 생기면 같은 예제가 마중 실행 결과와 Kotlin 실행 결과가 같은지 확인하는 골든 테스트가 됩니다.
+**레벨 1까지 실행할 수 있습니다.** 컴파일러가 `val`/`var`, 계산, 문자열 템플릿, `println`/`print`를 Kotlin과 같은 결과로 실행합니다. 레벨 2부터는 PR 하나에 레벨 하나씩 더합니다([docs/DESIGN.md](docs/DESIGN.md) 12절). 웹 플레이그라운드는 아직 없습니다.
 
-예제를 직접 돌려 보려면:
+```sh
+bun run majung run examples/basics/b01_values.kts       # 실행
+bun run majung compile examples/basics/b01_values.kts   # 만든 JavaScript 보기
+bun run majung dump examples/basics/b01_values.kts      # 토큰, AST, IR 보기
+bun test                                                # 테스트
+```
+
+예제는 모두 진짜 Kotlin 코드입니다. CI가 두 가지를 확인합니다.
+
+- `kotlinc`로 모든 예제를 실행해 파일 끝의 `// 출력:`과 같은지 ([scripts/check-examples.sh](scripts/check-examples.sh))
+- 마중으로 구현한 레벨까지의 예제를 실행해 같은 `// 출력:`과 같은지 (`bun test`)
+
+둘 다 통과하면 마중의 결과가 Kotlin과 같습니다. 예제를 진짜 Kotlin으로 돌려 보려면:
 
 ```sh
 kotlinc -script examples/basics/b01_values.kts                  # 레벨 1–4 (main 없음)
