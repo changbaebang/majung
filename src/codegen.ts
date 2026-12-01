@@ -27,6 +27,7 @@ export function generate(program: IrProgram): Generated {
   const lines: string[] = ['"use strict";', ...RUNTIME.trimEnd().split("\n"), "(function () {"];
   const lineMap: LineMapEntry[] = [];
   new Writer(lines, lineMap).statements(program.body, "  ");
+  if (program.entry) lines.push(`  ${funName(program.entry)}();`);
   lines.push("})();", "__mj.end();", "");
   return { js: lines.join("\n"), lineMap };
 }
@@ -81,6 +82,23 @@ class Writer {
         this.statements(stmt.body, inner);
         return this.line(`${indent}}`);
       }
+      case "SetField":
+        return this.line(`${indent}${this.operand(stmt.object)}.${stmt.field} = ${this.expr(stmt.value)};`, at);
+      case "Class": {
+        const name = jsName(stmt.name);
+        this.line(`${indent}class ${name}${stmt.parent ? ` extends ${jsName(stmt.parent)}` : ""} {`, at);
+        this.line(`${inner}constructor(${stmt.params.map(jsName).join(", ")}) {`);
+        // The parent's constructor first, then this class's properties from top to bottom, as Kotlin does.
+        if (stmt.parent) this.line(`${inner}  super(${stmt.superArgs.map((arg) => this.expr(arg)).join(", ")});`);
+        for (const field of stmt.fields) this.line(`${inner}  this.${field.field} = ${this.expr(field.value)};`, field.span.line);
+        this.line(`${inner}}`);
+        for (const method of stmt.methods) {
+          this.line(`${inner}${method.js}(${method.params.map(jsName).join(", ")}) {`, method.span.line);
+          this.body(method.label, method.span, method.body, inner + "  ");
+          this.line(`${inner}}`);
+        }
+        return this.line(`${indent}}`);
+      }
       case "Block":
         this.line(`${indent}{`, at);
         this.statements(stmt.body, inner);
@@ -89,16 +107,8 @@ class Writer {
         return this.line(`${indent}return${stmt.value ? ` ${this.expr(stmt.value)}` : ""};`, at);
       case "Function": {
         // Counting calls lets a recursion that never stops end as StackOverflowError with a place.
-        const name = JSON.stringify(stmt.name);
         this.line(`${indent}function ${funName(stmt.name)}(${stmt.params.map(jsName).join(", ")}) {`, at);
-        this.line(`${inner}__mj.enter(${name}, ${stmt.span.line}, ${stmt.span.column});`);
-        this.line(`${inner}try {`);
-        const loops = this.loops;
-        this.statements(stmt.body, inner + "  ");
-        this.loops = loops;
-        this.line(`${inner}} finally {`);
-        this.line(`${inner}  __mj.leave();`);
-        this.line(`${inner}}`);
+        this.body(stmt.name, stmt.span, stmt.body, inner);
         return this.line(`${indent}}`);
       }
       case "While":
@@ -137,6 +147,16 @@ class Writer {
         return this.line(`${indent}}`);
       }
     }
+  }
+
+  /** A function or method body, counted so a recursion that never stops ends as StackOverflowError. */
+  private body(label: string, span: IrStmt["span"], body: IrStmt[], indent: string): void {
+    this.line(`${indent}__mj.enter(${JSON.stringify(label)}, ${span.line}, ${span.column});`);
+    this.line(`${indent}try {`);
+    this.statements(body, indent + "  ");
+    this.line(`${indent}} finally {`);
+    this.line(`${indent}  __mj.leave();`);
+    this.line(`${indent}}`);
   }
 
   /** A value `if` with nothing to run in its branches is `?:`; otherwise a function called on the spot. */
@@ -229,6 +249,16 @@ class Writer {
         return this.concat(e.parts);
       case "CallFunction":
         return `${funName(e.name)}(${e.args.map((arg) => this.expr(arg)).join(", ")})`;
+      case "This":
+        return "this";
+      case "GetField":
+        return `${this.operand(e.object)}.${e.field}`;
+      case "CallMethod":
+        return `${this.operand(e.receiver)}.${e.method}(${e.args.map((arg) => this.expr(arg)).join(", ")})`;
+      case "CallSuper":
+        return `super.${e.method}(${e.args.map((arg) => this.expr(arg)).join(", ")})`;
+      case "New":
+        return `new ${jsName(e.className)}(${e.args.map((arg) => this.expr(arg)).join(", ")})`;
       case "Equals":
         return `__mj.eq(${this.expr(e.left)}, ${this.expr(e.right)})`;
       case "NotEquals":
@@ -270,5 +300,5 @@ class Writer {
 
 const ATOMS = new Set([
   "Int", "Double", "Boolean", "Char", "Local", "CallBuiltin", "CallFunction", "Let", "IntMul", "IntDiv", "IntRem", "Concat",
-  "Equals", "NewList", "MaxOf", "MinOf", "GetIndex", "Method",
+  "Equals", "NewList", "MaxOf", "MinOf", "GetIndex", "Method", "This", "GetField", "CallMethod", "CallSuper", "New",
 ]);

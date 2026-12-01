@@ -26,6 +26,7 @@
 | [s02_conditions.kts](semantics/s02_conditions.kts) | 2 | Int와 Double 비교, 문자·문자열 순서, `&&`/`||`의 짧은 계산, 범위와 `step`, 범위는 한 번만 계산, 값을 내는 `if`, 줄 맨 앞 `&&`와 다음 줄 `else` |
 | [s03_functions.kts](semantics/s03_functions.kts) | 3 | 반환 타입 없는 함수, 모든 갈래의 `return`, 반복문 안 `return`, 재귀 1000번, 이름이 같은 변수와 함수, `when`의 대상은 한 번만 계산, 문장 `when`은 `else` 없이 |
 | [s04_collections.kts](semantics/s04_collections.kts) | 4 | 목록 출력과 `add`/`removeAt`의 반환값, 빈 목록의 타입, 정렬(`-0.0`, 대소문자), 목록끼리 `==`, `ArrayDeque`, `split`, `toInt`, 문자열과 목록 `for`, `indices`, 반복 중 변경의 특이한 끝, `maxOf`/`minOf` |
+| [s05_classes.kt](semantics/s05_classes.kt) | 6 | 생성자 매개변수로 처음 값 정하기, 부모 메서드가 자식의 재정의를 부르기, `super`, 부모와 자식의 같은 이름 `private`, `toString`, 객체 `==`, 프로퍼티가 만들어지는 차례, 공통 부모 목록과 `if`, 아래쪽 함수 부르기 |
 
 ## 자료구조 (`data-structures/`)
 

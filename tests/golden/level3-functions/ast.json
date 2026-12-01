@@ -3,6 +3,13 @@
   "body": [
     {
       "kind": "FunDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
       "name": {
         "kind": "Ident",
         "text": "gcd",
@@ -136,6 +143,13 @@
     },
     {
       "kind": "FunDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
       "name": {
         "kind": "Ident",
         "text": "grade",
@@ -304,6 +318,13 @@
     },
     {
       "kind": "FunDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
       "name": {
         "kind": "Ident",
         "text": "report",
@@ -692,6 +713,13 @@
               "body": [
                 {
                   "kind": "VarDecl",
+                  "modifiers": {
+                    "visibility": null,
+                    "open": false,
+                    "override": false,
+                    "abstract": false,
+                    "span": null
+                  },
                   "mutable": false,
                   "name": {
                     "kind": "Ident",

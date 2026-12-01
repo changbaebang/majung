@@ -1,6 +1,6 @@
-import type { Assign, Block, Expr, Index, Program, Stmt, When } from "./ast.ts";
+import type { Assign, Block, ClassDecl, Expr, Index, Member, Program, Stmt, When } from "./ast.ts";
 import type { CheckResult } from "./check.ts";
-import type { CompareOp, ConcatPart, DoubleOp, IntOp, IrBranch, IrExpr, IrProgram, IrStmt, TypeName } from "./ir.ts";
+import type { CompareOp, ConcatPart, DoubleOp, IntOp, IrBranch, IrClass, IrExpr, IrProgram, IrStmt, TypeName } from "./ir.ts";
 import { join, formatTree } from "./span.ts";
 import { isCollection, typeName } from "./types.ts";
 
@@ -50,8 +50,15 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         return { kind: "Boolean", value: node.value, type: "Boolean", span };
       case "CharLit":
         return { kind: "Char", value: node.value, type: "Char", span };
-      case "Name":
+      case "Name": {
+        const prop = checked.fields.get(node);
+        if (prop) return { kind: "GetField", object: { kind: "This", type: prop.owner.name, span }, field: prop.field, type: typeOf(node), span };
         return { kind: "Local", name: node.name, type: typeOf(node), span };
+      }
+      case "This":
+        return { kind: "This", type: typeOf(node), span };
+      case "Super":
+        throw new Error("check lets super stand only in front of a method call");
       case "Template":
         return {
           kind: "Concat",
@@ -82,6 +89,16 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
       }
       case "Call": {
         const callee = node.callee;
+        const method = checked.methods.get(node);
+        if (method) {
+          const args = node.args.map(expr);
+          if (method.via === "super") return { kind: "CallSuper", method: method.method.js, args, type: typeOf(node), span };
+          const receiver: IrExpr =
+            method.via === "this" ? { kind: "This", type: method.method.owner.name, span: callee.span } : expr((callee as Member).object);
+          return { kind: "CallMethod", receiver, method: method.method.js, args, type: typeOf(node), span };
+        }
+        const made = checked.constructs.get(node);
+        if (made) return { kind: "New", className: made.name, args: node.args.map(expr), type: typeOf(node), span };
         if (callee.kind === "Member") {
           const member = checked.members.get(node)!;
           return { kind: "Method", of: ofWhat(callee.object), name: member.name, receiver: expr(callee.object), args: node.args.map(expr), type: typeOf(node), span };
@@ -105,6 +122,8 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         };
       }
       case "Member": {
+        const prop = checked.fields.get(node);
+        if (prop) return { kind: "GetField", object: expr(node.object), field: prop.field, type: typeOf(node), span };
         const member = checked.members.get(node)!;
         return { kind: "Method", of: ofWhat(node.object), name: member.name, receiver: expr(node.object), args: [], type: typeOf(node), span };
       }
@@ -202,6 +221,20 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
     return { kind: "Local", name, type: value.type, span: value.span };
   };
 
+  /** `obj.p = v`, `p += v` on `this`, with the object worked out once for `+=`. */
+  const assignField = (node: Assign, field: string, type: TypeName): IrStmt => {
+    const target = node.target;
+    const objectOf = (): IrExpr =>
+      target.kind === "Member" ? expr(target.object) : { kind: "This", type: "", span: target.span };
+    if (node.op === "=") return { kind: "SetField", object: objectOf(), field, value: expr(node.value), span: node.span };
+    const setup: IrStmt[] = [];
+    const object = target.kind === "Member" ? once(objectOf(), setup) : objectOf();
+    const current: IrExpr = { kind: "GetField", object, field, type, span: target.span };
+    const combined = arithmetic(node.op[0]!, current, expr(node.value), type, join(target.span, node.value.span));
+    const set: IrStmt = { kind: "SetField", object, field, value: combined, span: node.span };
+    return setup.length === 0 ? set : { kind: "Block", body: [...setup, set], span: node.span };
+  };
+
   /** `xs[i] = v`, and `xs[i] += v` as `xs[i] = xs[i] + v` with xs and i worked out once. */
   const assignIndex = (node: Assign & { target: Index }): IrStmt => {
     const target = node.target;
@@ -226,6 +259,8 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
       }
       case "Assign": {
         if (node.target.kind === "Index") return assignIndex(node as Assign & { target: Index });
+        const prop = checked.fields.get(node);
+        if (prop) return assignField(node, prop.field, typeName(prop.type!));
         const variable = checked.variables.get(node)!;
         if (node.op === "=") return { kind: "Assign", name: variable.name, value: expr(node.value), span: node.span };
         // x += y is x = x + y, with the operation the checker settled.
@@ -271,12 +306,49 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         return { kind: node.kind, span: node.span };
       case "FunDecl":
         return { kind: "Function", name: node.name.text, params: node.params.map((param) => param.name.text), body: block(node.body), span: node.span };
+      case "ClassDecl":
+        return classDecl(node);
       case "Return":
         return { kind: "Return", value: node.value ? expr(node.value) : null, span: node.span };
     }
   };
 
-  return { kind: "Program", body: program.body.map(statement), span: program.span };
+  const classDecl = (node: ClassDecl): IrClass => {
+    const info = checked.classes.get(node)!;
+    const fields: IrClass["fields"] = [];
+    for (const param of node.params) {
+      if (!param.property) continue;
+      const prop = info.props.get(param.name.text)!;
+      fields.push({ field: prop.field, value: { kind: "Local", name: param.name.text, type: typeName(prop.type!), span: param.name.span }, span: param.span });
+    }
+    for (const member of node.members) {
+      if (member.kind === "VarDecl") fields.push({ field: info.props.get(member.name.text)!.field, value: expr(member.init), span: member.span });
+    }
+    const methods = node.members
+      .filter((member) => member.kind === "FunDecl")
+      .map((member) => {
+        const method = info.methods.get(member.name.text)!;
+        return { js: method.js, label: `${info.name}.${method.name}`, params: member.params.map((p) => p.name.text), body: block(member.body), span: member.span };
+      });
+    return {
+      kind: "Class",
+      name: info.name,
+      parent: info.parent?.name ?? null,
+      params: node.params.map((param) => param.name.text),
+      superArgs: node.parent ? node.parent.args.map(expr) : [],
+      fields,
+      methods,
+      span: node.span,
+    };
+  };
+
+  if (checked.entry) {
+    // Classes first, parents before children, as JavaScript needs; then the functions.
+    const classes = checked.classOrder.map(classDecl);
+    const funs = program.body.filter((stmt) => stmt.kind === "FunDecl").map(statement);
+    return { kind: "Program", body: [...classes, ...funs], entry: "main", span: program.span };
+  }
+  return { kind: "Program", body: program.body.map(statement), entry: null, span: program.span };
 }
 
 export function formatIr(program: IrProgram): string {

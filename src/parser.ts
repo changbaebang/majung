@@ -1,10 +1,14 @@
 import { lex, Positions, type Token, type TokenKind } from "./lexer.ts";
-import type { AssignOp, BinaryOp, Block, Expr, Ident, Member, Name, Param, Program, Stmt, Template, TemplatePart, TypeRef, WhenEntry } from "./ast.ts";
+import type { AssignOp, BinaryOp, Block, ClassDecl, CtorParam, Expr, FunDecl, Ident, Member, Modifiers, Name, Param, Program, Stmt, SuperCall, Template, TemplatePart, TypeRef, VarDecl, WhenEntry } from "./ast.ts";
 import { MajungError } from "./errors.ts";
 import { join, formatTree, type Span } from "./span.ts";
 import { featureLevel, IMPLEMENTED_LEVEL, TOKEN_FEATURES } from "./levels.ts";
 
 const ASSIGN_OPS = new Set<string>(["=", "+=", "-=", "*=", "/=", "%="]);
+/** Kotlin's modifiers are ordinary names except in front of a declaration. */
+const MODIFIERS = new Set(["private", "protected", "open", "override", "abstract"]);
+const DECLARATIONS = new Set<string>(["fun", "class", "val", "var"]);
+const NO_MODIFIERS: Modifiers = { visibility: null, open: false, override: false, abstract: false, span: null };
 
 const describe = (token: Token): string => {
   if (token.kind === "EOF") return "파일 끝";
@@ -86,12 +90,48 @@ class Parser {
     this.skipNewlines();
   }
 
+  /** Whether the modifiers here are followed by a declaration (otherwise `open` is just a name). */
+  private modifiersAhead(): boolean {
+    let ahead = 0;
+    while (this.peek(ahead).kind === "IDENT" && MODIFIERS.has(this.peek(ahead).text)) ahead++;
+    return ahead > 0 && DECLARATIONS.has(this.peek(ahead).kind);
+  }
+
+  private modifiers(): Modifiers {
+    if (!this.modifiersAhead()) return NO_MODIFIERS;
+    const mods: Modifiers = { ...NO_MODIFIERS };
+    const seen = new Set<string>();
+    while (this.at("IDENT") && MODIFIERS.has(this.peek().text)) {
+      const token = this.next();
+      if (seen.has(token.text)) {
+        throw new MajungError("parse", token.span, "M-PARSE-011", `${token.text}을(를) 두 번 썼어요.`);
+      }
+      seen.add(token.text);
+      if (token.text === "private" || token.text === "protected") {
+        if (mods.visibility) throw new MajungError("parse", token.span, "M-PARSE-011", "private과 protected는 함께 쓰지 않아요.");
+        mods.visibility = token.text;
+      } else if (token.text === "open") mods.open = true;
+      else if (token.text === "override") mods.override = true;
+      else mods.abstract = true;
+      mods.span = mods.span ? join(mods.span, token.span) : token.span;
+    }
+    return mods;
+  }
+
   private statement(): Stmt {
+    const mods = this.modifiers();
     const token = this.peek();
+    if (mods !== NO_MODIFIERS) {
+      if (token.kind === "class") return this.classDecl(mods);
+      if (token.kind === "fun") return this.funDecl(mods);
+      return this.varDecl(mods);
+    }
     switch (token.kind) {
+      case "class":
+        return this.classDecl(NO_MODIFIERS);
       case "val":
       case "var":
-        return this.varDecl();
+        return this.varDecl(NO_MODIFIERS);
       case "while":
         return this.whileStmt();
       case "for":
@@ -101,7 +141,7 @@ class Parser {
         this.next();
         return { kind: token.kind === "break" ? "Break" : "Continue", span: token.span };
       case "fun":
-        return this.funDecl();
+        return this.funDecl(NO_MODIFIERS);
       case "return": {
         this.next();
         const ends = ["NEWLINE", "}", "EOF"].includes(this.peek().kind);
@@ -111,8 +151,8 @@ class Parser {
     }
     const expr = this.expr();
     if (ASSIGN_OPS.has(this.peek().kind)) {
-      if (expr.kind !== "Name" && expr.kind !== "Index") {
-        throw new MajungError("parse", this.peek().span, "M-PARSE-009", "= 왼쪽에는 변수 이름이나 목록[칸]이 와야 해요.");
+      if (expr.kind !== "Name" && expr.kind !== "Index" && expr.kind !== "Member") {
+        throw new MajungError("parse", this.peek().span, "M-PARSE-009", "= 왼쪽에는 변수 이름, 목록[칸], 객체.프로퍼티가 와야 해요.");
       }
       const op = this.next().kind as AssignOp;
       this.skipNewlines();
@@ -170,7 +210,7 @@ class Parser {
     return { kind: "For", variable, range, body, span: join(keyword.span, body.span) };
   }
 
-  private funDecl(): Stmt {
+  private funDecl(modifiers: Modifiers): FunDecl {
     const keyword = this.next();
     const nameToken = this.expect("IDENT", "함수 이름");
     this.expect("(", "(");
@@ -195,7 +235,67 @@ class Parser {
     if (!this.at("{")) this.unexpected("{");
     const body = this.body();
     const name: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
-    return { kind: "FunDecl", name, params, returns, body, span: join(keyword.span, body.span) };
+    return { kind: "FunDecl", modifiers, name, params, returns, body, span: join(modifiers.span ?? keyword.span, body.span) };
+  }
+
+  private classDecl(modifiers: Modifiers): ClassDecl {
+    const keyword = this.next();
+    const nameToken = this.expect("IDENT", "클래스 이름");
+    const name: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
+    let last: Span = nameToken.span;
+    const params: CtorParam[] = [];
+    if (this.at("(")) {
+      this.next();
+      while (!this.at(")")) {
+        const first = this.peek();
+        let mods = NO_MODIFIERS;
+        if (this.at("IDENT") && (this.peek().text === "private" || this.peek().text === "protected") && this.peek(1).kind !== ":") {
+          const token = this.next();
+          mods = { ...NO_MODIFIERS, visibility: token.text as "private" | "protected", span: token.span };
+        }
+        let property: CtorParam["property"] = null;
+        if (this.at("val") || this.at("var")) property = this.next().kind as "val" | "var";
+        const paramToken = this.expect("IDENT", "생성자 매개변수 이름");
+        this.expect(":", ": 과 매개변수 타입");
+        const type = this.typeRef();
+        const paramName: Ident = { kind: "Ident", text: paramToken.text, span: paramToken.span };
+        params.push({ kind: "CtorParam", modifiers: mods, property, name: paramName, type, span: join(first.span, type.span) });
+        if (!this.at(")")) this.expect(",", ", 나 )");
+      }
+      last = this.next().span;
+    }
+    let parent: SuperCall | null = null;
+    if (this.at(":")) {
+      this.next();
+      const parentToken = this.expect("IDENT", "부모 클래스 이름");
+      if (!this.at("(")) {
+        throw new MajungError("parse", parentToken.span, "M-PARSE-010", `부모 클래스 이름 뒤에 ( )를 붙여요. 예: : ${parentToken.text}()`);
+      }
+      this.next();
+      const args: Expr[] = [];
+      while (!this.at(")")) {
+        args.push(this.expr());
+        if (!this.at(")")) this.expect(",", ", 나 )");
+      }
+      last = this.next().span;
+      const parentName: Ident = { kind: "Ident", text: parentToken.text, span: parentToken.span };
+      parent = { kind: "SuperCall", name: parentName, args, span: join(parentToken.span, last) };
+    }
+    const members: (VarDecl | FunDecl)[] = [];
+    if (this.at("{")) {
+      this.next();
+      this.skipNewlines();
+      while (!this.at("}")) {
+        if (this.at("EOF")) this.unexpected("}");
+        const mods = this.modifiers();
+        if (this.at("fun")) members.push(this.funDecl(mods));
+        else if (this.at("val") || this.at("var")) members.push(this.varDecl(mods));
+        else this.unexpected("프로퍼티(val, var)나 메서드(fun)");
+        this.endOfStatement();
+      }
+      last = this.next().span;
+    }
+    return { kind: "ClassDecl", modifiers, name, params, parent, members, span: join(modifiers.span ?? keyword.span, last) };
   }
 
   private whenExpr(): Expr {
@@ -249,7 +349,7 @@ class Parser {
     return { kind: "If", cond, then, otherwise, span: join(keyword.span, (otherwise ?? then).span) };
   }
 
-  private varDecl(): Stmt {
+  private varDecl(modifiers: Modifiers): VarDecl {
     const keyword = this.next();
     const nameToken = this.expect("IDENT", "변수 이름");
     const name: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
@@ -261,7 +361,7 @@ class Parser {
     this.expect("=", "= 과 처음 값");
     this.skipNewlines();
     const init = this.expr();
-    return { kind: "VarDecl", mutable: keyword.kind === "var", name, type, init, span: join(keyword.span, init.span) };
+    return { kind: "VarDecl", modifiers, mutable: keyword.kind === "var", name, type, init, span: join(modifiers.span ?? keyword.span, init.span) };
   }
 
   private typeRef(): TypeRef {
@@ -464,6 +564,12 @@ class Parser {
         return this.template(token);
       case "IDENT":
         return this.name();
+      case "this":
+        this.next();
+        return { kind: "This", span: token.span };
+      case "super":
+        this.next();
+        return { kind: "Super", span: token.span };
       case "if":
         return this.ifExpr();
       case "when":

@@ -1,0 +1,865 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "ClassDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": true,
+        "override": false,
+        "abstract": false,
+        "span": "2:1 8-12"
+      },
+      "name": {
+        "kind": "Ident",
+        "text": "Shape",
+        "span": "2:12 19-24"
+      },
+      "params": [
+        {
+          "kind": "CtorParam",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": null
+          },
+          "property": "val",
+          "name": {
+            "kind": "Ident",
+            "text": "name",
+            "span": "2:22 29-33"
+          },
+          "type": {
+            "kind": "TypeRef",
+            "name": "String",
+            "args": [],
+            "nullable": false,
+            "span": "2:28 35-41"
+          },
+          "span": "2:18 25-41"
+        }
+      ],
+      "parent": null,
+      "members": [
+        {
+          "kind": "VarDecl",
+          "modifiers": {
+            "visibility": "protected",
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": "3:5 49-58"
+          },
+          "mutable": true,
+          "name": {
+            "kind": "Ident",
+            "text": "drawn",
+            "span": "3:19 63-68"
+          },
+          "type": null,
+          "init": {
+            "kind": "IntLit",
+            "value": 0,
+            "span": "3:27 71-72"
+          },
+          "span": "3:5 49-72"
+        },
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": true,
+            "override": false,
+            "abstract": false,
+            "span": "5:5 78-82"
+          },
+          "name": {
+            "kind": "Ident",
+            "text": "area",
+            "span": "5:14 87-91"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "Double",
+            "args": [],
+            "nullable": false,
+            "span": "5:22 95-101"
+          },
+          "body": {
+            "kind": "Block",
+            "body": [
+              {
+                "kind": "Return",
+                "value": {
+                  "kind": "DoubleLit",
+                  "value": 0,
+                  "span": "6:16 119-122"
+                },
+                "span": "6:9 112-122"
+              }
+            ],
+            "braces": true,
+            "span": "5:29 102-128"
+          },
+          "span": "5:5 78-128"
+        },
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": null
+          },
+          "name": {
+            "kind": "Ident",
+            "text": "draw",
+            "span": "9:9 138-142"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "String",
+            "args": [],
+            "nullable": false,
+            "span": "9:17 146-152"
+          },
+          "body": {
+            "kind": "Block",
+            "body": [
+              {
+                "kind": "Assign",
+                "target": {
+                  "kind": "Name",
+                  "name": "drawn",
+                  "span": "10:9 163-168"
+                },
+                "op": "+=",
+                "value": {
+                  "kind": "IntLit",
+                  "value": 1,
+                  "span": "10:18 172-173"
+                },
+                "span": "10:9 163-173"
+              },
+              {
+                "kind": "Return",
+                "value": {
+                  "kind": "Template",
+                  "parts": [
+                    {
+                      "kind": "Insert",
+                      "expr": {
+                        "kind": "Name",
+                        "name": "name",
+                        "span": "11:18 191-195"
+                      },
+                      "span": "11:17 190-195"
+                    },
+                    {
+                      "kind": "Text",
+                      "value": " ",
+                      "span": "11:22 195-196"
+                    },
+                    {
+                      "kind": "Insert",
+                      "expr": {
+                        "kind": "Call",
+                        "callee": {
+                          "kind": "Name",
+                          "name": "area",
+                          "span": "11:25 198-202"
+                        },
+                        "typeArgs": [],
+                        "args": [],
+                        "span": "11:25 198-204"
+                      },
+                      "span": "11:23 196-205"
+                    }
+                  ],
+                  "span": "11:16 189-206"
+                },
+                "span": "11:9 182-206"
+              }
+            ],
+            "braces": true,
+            "span": "9:24 153-212"
+          },
+          "span": "9:5 134-212"
+        },
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": true,
+            "abstract": false,
+            "span": "14:5 218-226"
+          },
+          "name": {
+            "kind": "Ident",
+            "text": "toString",
+            "span": "14:18 231-239"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "String",
+            "args": [],
+            "nullable": false,
+            "span": "14:30 243-249"
+          },
+          "body": {
+            "kind": "Block",
+            "body": [
+              {
+                "kind": "Return",
+                "value": {
+                  "kind": "Template",
+                  "parts": [
+                    {
+                      "kind": "Insert",
+                      "expr": {
+                        "kind": "Name",
+                        "name": "name",
+                        "span": "15:18 269-273"
+                      },
+                      "span": "15:17 268-273"
+                    },
+                    {
+                      "kind": "Text",
+                      "value": "(",
+                      "span": "15:22 273-274"
+                    },
+                    {
+                      "kind": "Insert",
+                      "expr": {
+                        "kind": "Name",
+                        "name": "drawn",
+                        "span": "15:25 276-281"
+                      },
+                      "span": "15:23 274-282"
+                    },
+                    {
+                      "kind": "Text",
+                      "value": "번 그림)",
+                      "span": "15:31 282-287"
+                    }
+                  ],
+                  "span": "15:16 267-288"
+                },
+                "span": "15:9 260-288"
+              }
+            ],
+            "braces": true,
+            "span": "14:37 250-294"
+          },
+          "span": "14:5 218-294"
+        }
+      ],
+      "span": "2:1 8-296"
+    },
+    {
+      "kind": "ClassDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
+      "name": {
+        "kind": "Ident",
+        "text": "Square",
+        "span": "19:7 304-310"
+      },
+      "params": [
+        {
+          "kind": "CtorParam",
+          "modifiers": {
+            "visibility": "private",
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": "19:14 311-318"
+          },
+          "property": "val",
+          "name": {
+            "kind": "Ident",
+            "text": "side",
+            "span": "19:26 323-327"
+          },
+          "type": {
+            "kind": "TypeRef",
+            "name": "Double",
+            "args": [],
+            "nullable": false,
+            "span": "19:32 329-335"
+          },
+          "span": "19:14 311-335"
+        }
+      ],
+      "parent": {
+        "kind": "SuperCall",
+        "name": {
+          "kind": "Ident",
+          "text": "Shape",
+          "span": "19:42 339-344"
+        },
+        "args": [
+          {
+            "kind": "Template",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": "정사각형",
+                "span": "19:49 346-350"
+              }
+            ],
+            "span": "19:48 345-351"
+          }
+        ],
+        "span": "19:42 339-352"
+      },
+      "members": [
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": true,
+            "abstract": false,
+            "span": "20:5 359-367"
+          },
+          "name": {
+            "kind": "Ident",
+            "text": "area",
+            "span": "20:18 372-376"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "Double",
+            "args": [],
+            "nullable": false,
+            "span": "20:26 380-386"
+          },
+          "body": {
+            "kind": "Block",
+            "body": [
+              {
+                "kind": "Return",
+                "value": {
+                  "kind": "Binary",
+                  "op": "*",
+                  "left": {
+                    "kind": "Name",
+                    "name": "side",
+                    "span": "21:16 404-408"
+                  },
+                  "right": {
+                    "kind": "Name",
+                    "name": "side",
+                    "span": "21:23 411-415"
+                  },
+                  "span": "21:16 404-415"
+                },
+                "span": "21:9 397-415"
+              }
+            ],
+            "braces": true,
+            "span": "20:33 387-421"
+          },
+          "span": "20:5 359-421"
+        }
+      ],
+      "span": "19:1 298-423"
+    },
+    {
+      "kind": "ClassDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
+      "name": {
+        "kind": "Ident",
+        "text": "Circle",
+        "span": "25:7 431-437"
+      },
+      "params": [
+        {
+          "kind": "CtorParam",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": null
+          },
+          "property": null,
+          "name": {
+            "kind": "Ident",
+            "text": "r",
+            "span": "25:14 438-439"
+          },
+          "type": {
+            "kind": "TypeRef",
+            "name": "Double",
+            "args": [],
+            "nullable": false,
+            "span": "25:17 441-447"
+          },
+          "span": "25:14 438-447"
+        }
+      ],
+      "parent": {
+        "kind": "SuperCall",
+        "name": {
+          "kind": "Ident",
+          "text": "Shape",
+          "span": "25:27 451-456"
+        },
+        "args": [
+          {
+            "kind": "Template",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": "원",
+                "span": "25:34 458-459"
+              }
+            ],
+            "span": "25:33 457-460"
+          }
+        ],
+        "span": "25:27 451-461"
+      },
+      "members": [
+        {
+          "kind": "VarDecl",
+          "modifiers": {
+            "visibility": "private",
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": "26:5 468-475"
+          },
+          "mutable": false,
+          "name": {
+            "kind": "Ident",
+            "text": "radius",
+            "span": "26:17 480-486"
+          },
+          "type": null,
+          "init": {
+            "kind": "Name",
+            "name": "r",
+            "span": "26:26 489-490"
+          },
+          "span": "26:5 468-490"
+        },
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": true,
+            "abstract": false,
+            "span": "28:5 496-504"
+          },
+          "name": {
+            "kind": "Ident",
+            "text": "area",
+            "span": "28:18 509-513"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "Double",
+            "args": [],
+            "nullable": false,
+            "span": "28:26 517-523"
+          },
+          "body": {
+            "kind": "Block",
+            "body": [
+              {
+                "kind": "Return",
+                "value": {
+                  "kind": "Binary",
+                  "op": "*",
+                  "left": {
+                    "kind": "Binary",
+                    "op": "*",
+                    "left": {
+                      "kind": "DoubleLit",
+                      "value": 3,
+                      "span": "29:16 541-544"
+                    },
+                    "right": {
+                      "kind": "Name",
+                      "name": "radius",
+                      "span": "29:22 547-553"
+                    },
+                    "span": "29:16 541-553"
+                  },
+                  "right": {
+                    "kind": "Name",
+                    "name": "radius",
+                    "span": "29:31 556-562"
+                  },
+                  "span": "29:16 541-562"
+                },
+                "span": "29:9 534-562"
+              }
+            ],
+            "braces": true,
+            "span": "28:33 524-568"
+          },
+          "span": "28:5 496-568"
+        },
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": null
+          },
+          "name": {
+            "kind": "Ident",
+            "text": "twice",
+            "span": "32:9 578-583"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "String",
+            "args": [],
+            "nullable": false,
+            "span": "32:18 587-593"
+          },
+          "body": {
+            "kind": "Block",
+            "body": [
+              {
+                "kind": "Return",
+                "value": {
+                  "kind": "Binary",
+                  "op": "+",
+                  "left": {
+                    "kind": "Binary",
+                    "op": "+",
+                    "left": {
+                      "kind": "Call",
+                      "callee": {
+                        "kind": "Member",
+                        "object": {
+                          "kind": "Super",
+                          "span": "33:16 611-616"
+                        },
+                        "name": {
+                          "kind": "Ident",
+                          "text": "toString",
+                          "span": "33:22 617-625"
+                        },
+                        "span": "33:16 611-625"
+                      },
+                      "typeArgs": [],
+                      "args": [],
+                      "span": "33:16 611-627"
+                    },
+                    "right": {
+                      "kind": "Template",
+                      "parts": [
+                        {
+                          "kind": "Text",
+                          "value": "/",
+                          "span": "33:36 631-632"
+                        }
+                      ],
+                      "span": "33:35 630-633"
+                    },
+                    "span": "33:16 611-633"
+                  },
+                  "right": {
+                    "kind": "Call",
+                    "callee": {
+                      "kind": "Member",
+                      "object": {
+                        "kind": "This",
+                        "span": "33:41 636-640"
+                      },
+                      "name": {
+                        "kind": "Ident",
+                        "text": "draw",
+                        "span": "33:46 641-645"
+                      },
+                      "span": "33:41 636-645"
+                    },
+                    "typeArgs": [],
+                    "args": [],
+                    "span": "33:41 636-647"
+                  },
+                  "span": "33:16 611-647"
+                },
+                "span": "33:9 604-647"
+              }
+            ],
+            "braces": true,
+            "span": "32:25 594-653"
+          },
+          "span": "32:5 574-653"
+        }
+      ],
+      "span": "25:1 425-655"
+    },
+    {
+      "kind": "FunDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
+      "name": {
+        "kind": "Ident",
+        "text": "main",
+        "span": "37:5 661-665"
+      },
+      "params": [],
+      "returns": null,
+      "body": {
+        "kind": "Block",
+        "body": [
+          {
+            "kind": "VarDecl",
+            "modifiers": {
+              "visibility": null,
+              "open": false,
+              "override": false,
+              "abstract": false,
+              "span": null
+            },
+            "mutable": false,
+            "name": {
+              "kind": "Ident",
+              "text": "shapes",
+              "span": "38:9 678-684"
+            },
+            "type": null,
+            "init": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "listOf",
+                "span": "38:18 687-693"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "Call",
+                  "callee": {
+                    "kind": "Name",
+                    "name": "Square",
+                    "span": "38:25 694-700"
+                  },
+                  "typeArgs": [],
+                  "args": [
+                    {
+                      "kind": "DoubleLit",
+                      "value": 2,
+                      "span": "38:32 701-704"
+                    }
+                  ],
+                  "span": "38:25 694-705"
+                },
+                {
+                  "kind": "Call",
+                  "callee": {
+                    "kind": "Name",
+                    "name": "Circle",
+                    "span": "38:38 707-713"
+                  },
+                  "typeArgs": [],
+                  "args": [
+                    {
+                      "kind": "DoubleLit",
+                      "value": 1,
+                      "span": "38:45 714-717"
+                    }
+                  ],
+                  "span": "38:38 707-718"
+                }
+              ],
+              "span": "38:18 687-719"
+            },
+            "span": "38:5 674-719"
+          },
+          {
+            "kind": "For",
+            "variable": {
+              "kind": "Ident",
+              "text": "s",
+              "span": "39:10 729-730"
+            },
+            "range": {
+              "kind": "Name",
+              "name": "shapes",
+              "span": "39:15 734-740"
+            },
+            "body": {
+              "kind": "Block",
+              "body": [
+                {
+                  "kind": "ExprStmt",
+                  "expr": {
+                    "kind": "Call",
+                    "callee": {
+                      "kind": "Name",
+                      "name": "println",
+                      "span": "40:9 752-759"
+                    },
+                    "typeArgs": [],
+                    "args": [
+                      {
+                        "kind": "Call",
+                        "callee": {
+                          "kind": "Member",
+                          "object": {
+                            "kind": "Name",
+                            "name": "s",
+                            "span": "40:17 760-761"
+                          },
+                          "name": {
+                            "kind": "Ident",
+                            "text": "draw",
+                            "span": "40:19 762-766"
+                          },
+                          "span": "40:17 760-766"
+                        },
+                        "typeArgs": [],
+                        "args": [],
+                        "span": "40:17 760-768"
+                      }
+                    ],
+                    "span": "40:9 752-769"
+                  },
+                  "span": "40:9 752-769"
+                }
+              ],
+              "braces": true,
+              "span": "39:23 742-775"
+            },
+            "span": "39:5 724-775"
+          },
+          {
+            "kind": "VarDecl",
+            "modifiers": {
+              "visibility": null,
+              "open": false,
+              "override": false,
+              "abstract": false,
+              "span": null
+            },
+            "mutable": false,
+            "name": {
+              "kind": "Ident",
+              "text": "c",
+              "span": "42:9 784-785"
+            },
+            "type": null,
+            "init": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "Circle",
+                "span": "42:13 788-794"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "DoubleLit",
+                  "value": 2,
+                  "span": "42:20 795-798"
+                }
+              ],
+              "span": "42:13 788-799"
+            },
+            "span": "42:5 780-799"
+          },
+          {
+            "kind": "ExprStmt",
+            "expr": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "println",
+                "span": "43:5 804-811"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "Call",
+                  "callee": {
+                    "kind": "Member",
+                    "object": {
+                      "kind": "Name",
+                      "name": "c",
+                      "span": "43:13 812-813"
+                    },
+                    "name": {
+                      "kind": "Ident",
+                      "text": "twice",
+                      "span": "43:15 814-819"
+                    },
+                    "span": "43:13 812-819"
+                  },
+                  "typeArgs": [],
+                  "args": [],
+                  "span": "43:13 812-821"
+                }
+              ],
+              "span": "43:5 804-822"
+            },
+            "span": "43:5 804-822"
+          },
+          {
+            "kind": "ExprStmt",
+            "expr": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "println",
+                "span": "44:5 827-834"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "Name",
+                  "name": "shapes",
+                  "span": "44:13 835-841"
+                }
+              ],
+              "span": "44:5 827-842"
+            },
+            "span": "44:5 827-842"
+          }
+        ],
+        "braces": true,
+        "span": "37:12 668-844"
+      },
+      "span": "37:1 657-844"
+    }
+  ],
+  "span": "2:1 8-845"
+}

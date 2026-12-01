@@ -6,7 +6,20 @@ import type { Span } from "./span.ts";
 /** A Kotlin type as Kotlin writes it: `Int`, `MutableList<Int>`. The runtime prints values by it. */
 export type TypeName = string;
 
-export type IrProgram = { kind: "Program"; body: IrStmt[]; span: Span };
+/** `entry`: the function the program starts at (`main` from level 5), or null for a script. */
+export type IrProgram = { kind: "Program"; body: IrStmt[]; entry: string | null; span: Span };
+
+/** A class: its constructor sets the fields in order, after the parent's constructor. */
+export type IrClass = {
+  kind: "Class";
+  name: string;
+  parent: string | null;
+  params: string[];
+  superArgs: IrExpr[];
+  fields: { field: string; value: IrExpr; span: Span }[];
+  methods: { js: string; label: string; params: string[]; body: IrStmt[]; span: Span }[];
+  span: Span;
+};
 
 export type IrStmt =
   | { kind: "Declare"; name: string; mutable: boolean; type: TypeName; value: IrExpr; span: Span }
@@ -32,6 +45,8 @@ export type IrStmt =
   /** Statements in a scope of their own, such as a `when` together with the subject it worked out first. */
   | { kind: "Block"; body: IrStmt[]; span: Span }
   | { kind: "Function"; name: string; params: string[]; body: IrStmt[]; span: Span }
+  | IrClass
+  | { kind: "SetField"; object: IrExpr; field: string; value: IrExpr; span: Span }
   | { kind: "Return"; value: IrExpr | null; span: Span };
 
 export type IntOp = "IntAdd" | "IntSub" | "IntMul" | "IntDiv" | "IntRem";
@@ -61,6 +76,12 @@ export type IrExpr =
   | { kind: "Concat"; parts: ConcatPart[]; type: "String"; span: Span }
   | { kind: "CallBuiltin"; name: "println" | "print"; args: IrExpr[]; type: TypeName; span: Span }
   | { kind: "CallFunction"; name: string; args: IrExpr[]; type: TypeName; span: Span }
+  | { kind: "This"; type: TypeName; span: Span }
+  | { kind: "GetField"; object: IrExpr; field: string; type: TypeName; span: Span }
+  | { kind: "CallMethod"; receiver: IrExpr; method: string; args: IrExpr[]; type: TypeName; span: Span }
+  /** `super.method(...)`: the parent's method, whatever the object's own class overrides. */
+  | { kind: "CallSuper"; method: string; args: IrExpr[]; type: TypeName; span: Span }
+  | { kind: "New"; className: string; args: IrExpr[]; type: TypeName; span: Span }
   /** listOf, mutableListOf and ArrayDeque() all make the runtime's one list. */
   | { kind: "NewList"; items: IrExpr[]; type: TypeName; span: Span }
   | { kind: "MaxOf" | "MinOf"; left: IrExpr; right: IrExpr; type: TypeName; span: Span }

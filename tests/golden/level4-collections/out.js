@@ -25,8 +25,8 @@
   __mj.println(__mj.list.removeFirst(queue, 18, 12) + " 차례, 남은 사람 " + __mj.str(queue.a.length, "Int") + "명");
   const scores = __mj.list([70, 85]);
   __mj.set(scores, 0, (__mj.get(scores, 0, 21, 1) + 5) | 0, 21, 1);
-  for (let $i1 = 0, $end1 = scores.a.length; $i1 < $end1; $i1++) {
-    const i = $i1;
+  for (let $i2 = 0, $end2 = scores.a.length; $i2 < $end2; $i2++) {
+    const i = $i2;
     __mj.println(__mj.str(i, "Int") + ": " + __mj.str(__mj.get(scores, i, 23, 20), "Int"));
   }
   const words = __mj.text.split("c a b", " ", 25, 27);

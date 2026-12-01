@@ -72,6 +72,14 @@
 | D-54 | 목록의 런타임 모양 | DESIGN 7절 | 정함 | AI가 정해 보고함. `List`, `MutableList`, `ArrayDeque` 모두 JavaScript 배열 하나를 품은 같은 객체다. `removeFirst`는 배열 앞에서 빼므로 아주 큰 큐에서는 느릴 수 있다. 필요해지면 진짜 덱으로 바꾼다 |
 | D-55 | 목록끼리 `==`와 `contains` | 설계에 없음 | 정함 | AI가 정해 보고함. Kotlin의 `equals`처럼 안에 든 값을 비교하고, `Double`은 상자에 든 값처럼 비교한다(`listOf(0.0) == listOf(-0.0)`은 `false`, kotlinc로 확인) |
 | D-56 | 목록과 문자열의 실행 오류 | DESIGN 7절 | 정함 | AI가 정해 보고함. Kotlin 예외 이름(`IndexOutOfBoundsException`, `StringIndexOutOfBoundsException`, `NoSuchElementException`, `NumberFormatException`, `ConcurrentModificationException`)과 칸 번호가 들어간 한국어 설명 |
+| D-57 | 레벨 5부터 파일의 모양 | D-5, SYNTAX 레벨 5 | 정함 | AI가 정해 보고함. 파일 맨 바깥에는 클래스와 함수만 두고(`M-STMT-005`), `fun main()`이 꼭 있어야 한다(`M-FUN-005`, `M-FUN-006`). 클래스와 함수는 Kotlin `.kt` 파일처럼 순서와 상관없이 서로 부를 수 있다. D-43의 "위쪽에서 먼저"는 레벨 1–4 스크립트에만 남는다 |
+| D-58 | 클래스로 쓸 수 있는 것 | SYNTAX 레벨 5 | 정함 | AI가 정해 보고함. 기본 생성자(`val`/`var`/`private`/`protected` 매개변수), 본문의 프로퍼티(타입 생략 가능, 위에서부터 만들어지며 아래쪽 프로퍼티는 쓸 수 없음 `M-NAME-005`), 메서드, `this`, `this.` 없이 쓰는 멤버. `init` 블록, 부 생성자, 매개변수 기본값, getter/setter, 프로퍼티 재정의는 아직 없다 |
+| D-59 | 상속 규칙 | SYNTAX 레벨 6 | 정함 | AI가 정해 보고함. `open class`만 상속할 수 있고(`M-OVERRIDE-006`), 부모 이름 뒤에 `( )`를 꼭 쓴다(`M-PARSE-010`, 인터페이스는 레벨 7). `override`는 부모의 `open`(또는 `override`) 메서드에만, 매개변수와 반환 타입이 같아야 한다. `toString`은 Kotlin의 `Any`에서 온 것으로 본다. 부모의 (private이 아닌) 프로퍼티와 같은 이름은 쓸 수 없다. `private override`는 막는다. 부모 생성자에 넘기는 값에는 생성자 매개변수만 쓴다(`M-NAME-007`) |
+| D-60 | `val`/`var` 없는 생성자 매개변수 | 설계에 없음 | 정함 | AI가 정해 보고함. Kotlin처럼 프로퍼티의 처음 값에만 쓸 수 있고 메서드에서는 못 쓴다. 메서드에서 쓰면 `val`을 붙이라고 안내한다(`M-NAME-008`) |
+| D-61 | 클래스와 같은 이름의 변수 | 설계에 없음 | 정함 | AI가 정해 보고함. 막는다(`M-NAME-006`). Kotlin은 허락하지만 읽기 헷갈리고, 만든 JavaScript에서 변수가 클래스를 가리게 된다 |
+| D-62 | 객체끼리 `==`와 객체 출력 | D-29 | 정함 | AI가 정해 보고함. `==`는 Kotlin의 기본 `equals`처럼 같은 객체인지 본다. `toString`이 없는 객체(또는 그런 객체의 목록)를 출력하면 `M-TYPE-021`(D-29 그대로) |
+| D-63 | 클래스의 JavaScript 모양 | D-22 | 정함 | AI가 정해 보고함. Kotlin 클래스는 JS `class`, 프로퍼티는 `$이름`, `private`은 `$클래스$이름`(D-22). `private` 메서드는 `m$클래스$이름`, JS 객체에 원래 있는 이름(`constructor` 등)과 겹치는 메서드는 `이름$`. 클래스는 부모가 먼저 오도록 차례를 바꾸고, 맨 끝에서 `main$fun()`을 부른다 |
+| D-64 | 서로 다른 자식 클래스를 함께 담기 | D-37, D-51은 같은 타입만 | 정함 | AI가 정해 보고함. `listOf(Square(), Circle())`와 값을 내는 `if`/`when`은 Kotlin처럼 가장 가까운 공통 부모 타입(`List<Shape>`)이 된다(kotlinc로 확인). 다형성 수업에 꼭 필요하다. 기본 타입끼리 섞는 것(`listOf(1, "a")`)은 여전히 오류 |
 
 ## 기록
 
@@ -94,6 +102,7 @@
 - 2026-12-01 D-37~D-42: 레벨 2를 만들며 AI가 정하고 PR에서 보고했다. 줄 맨 앞의 `&&`와 다음 줄의 `else`가 Kotlin에서도 받아들여지는지는 `examples/semantics/s02_conditions.kts`로 kotlinc에서 확인한다.
 - 2026-12-01 D-43~D-49: 레벨 3을 만들며 AI가 정하고 PR에서 보고했다. 변수와 함수가 같은 이름을 쓸 수 있는지, `when`이 대상을 한 번만 계산하는지는 `examples/semantics/s03_functions.kts`로 kotlinc에서 확인한다.
 - 2026-12-01 D-50~D-56: 레벨 4를 만들며 AI가 정하고 PR에서 보고했다. 목록 출력, 정렬 순서(-0.0), 상자 비교, `"+7".toInt()`, 반복 중 변경의 특이한 끝은 `examples/semantics/s04_collections.kts`로 kotlinc에서 확인한다.
+- 2026-12-01 D-57~D-64: 레벨 5–6을 만들며 AI가 정하고 PR에서 보고했다. D-64는 D-37과 D-51을 넓힌다. 부모 메서드가 자식의 재정의를 부르는 것, 부모와 자식의 같은 이름 `private`, 프로퍼티가 만들어지는 차례, 객체 `==`, 아래쪽 함수 부르기, 공통 부모 목록은 `examples/semantics/s05_classes.kt`로 kotlinc에서 확인한다.
 
 ## 따르지 않은 AI 제안
 
