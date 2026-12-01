@@ -24,6 +24,7 @@
 |---|---|---|
 | [s01_numbers.kts](semantics/s01_numbers.kts) | 1 | Int 넘침, 음수 나눗셈과 나머지, Double 출력 형식(`1.0E7`, `-0.0`), Char, 템플릿, `print` |
 | [s02_conditions.kts](semantics/s02_conditions.kts) | 2 | Int와 Double 비교, 문자·문자열 순서, `&&`/`||`의 짧은 계산, 범위와 `step`, 범위는 한 번만 계산, 값을 내는 `if`, 줄 맨 앞 `&&`와 다음 줄 `else` |
+| [s03_functions.kts](semantics/s03_functions.kts) | 3 | 반환 타입 없는 함수, 모든 갈래의 `return`, 반복문 안 `return`, 재귀 1000번, 이름이 같은 변수와 함수, `when`의 대상은 한 번만 계산, 문장 `when`은 `else` 없이 |
 
 ## 자료구조 (`data-structures/`)
 

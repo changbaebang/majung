@@ -113,7 +113,7 @@ ELOS의 파이프라인(TypeScript, Bun, 골든 테스트)을 바탕으로 다�
 
 ## 지금 상태
 
-**레벨 2까지 실행할 수 있습니다.** `val`/`var`, 계산, 문자열 템플릿, `println`/`print`(레벨 1)와 `if`, `while`, `for`와 범위, `break`/`continue`, 비교·논리 연산(레벨 2)을 Kotlin과 같은 결과로 실행합니다. 레벨 3부터는 PR 하나에 레벨 하나씩 더합니다([docs/DESIGN.md](docs/DESIGN.md) 12절). 웹 플레이그라운드는 아직 없습니다.
+**레벨 3까지 실행할 수 있습니다.** `val`/`var`, 계산, 문자열 템플릿, `println`/`print`(레벨 1), `if`, `while`, `for`와 범위, `break`/`continue`, 비교·논리 연산(레벨 2), 함수, `return`, 재귀, `when`(레벨 3)을 Kotlin과 같은 결과로 실행합니다. 레벨 4부터는 PR 하나에 레벨 하나씩 더합니다([docs/DESIGN.md](docs/DESIGN.md) 12절). 웹 플레이그라운드는 아직 없습니다.
 
 ```sh
 bun run majung run examples/basics/b01_values.kts       # 실행
