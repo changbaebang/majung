@@ -10,6 +10,7 @@
         "abstract": false,
         "span": null
       },
+      "typeParams": [],
       "name": {
         "kind": "Ident",
         "text": "gcd",
@@ -150,6 +151,7 @@
         "abstract": false,
         "span": null
       },
+      "typeParams": [],
       "name": {
         "kind": "Ident",
         "text": "grade",
@@ -325,6 +327,7 @@
         "abstract": false,
         "span": null
       },
+      "typeParams": [],
       "name": {
         "kind": "Ident",
         "text": "report",

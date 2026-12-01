@@ -46,7 +46,7 @@ function levelOf(source: string, option: number | undefined): number {
       "level",
       START,
       "M-LEVEL-002",
-      `레벨 ${level}은 아직 만들고 있어요. 지금 마중은 레벨 ${IMPLEMENTED_LEVEL}까지 실행할 수 있어요.`,
+      `레벨 ${level}${topic(level)} 아직 만들고 있어요. 지금 마중은 레벨 ${IMPLEMENTED_LEVEL}까지 실행할 수 있어요.`,
     );
   }
   return level;
@@ -83,4 +83,10 @@ export function run(js: string): RunResult {
     return { output, error: error instanceof Error ? error.message : String(error) };
   }
   return { output, error: null };
+}
+
+/** 은 or 는 after a number as Korean reads it: 일, 삼, 육, 칠, 팔, 십 end in a consonant. */
+function topic(n: number): string {
+  const last = n % 10 === 0 ? 0 : n % 10;
+  return [0, 1, 3, 6, 7, 8].includes(last) ? "은" : "는";
 }

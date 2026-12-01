@@ -1,0 +1,753 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "Class",
+      "name": "Animal",
+      "parent": null,
+      "params": [
+        "legs"
+      ],
+      "superArgs": [],
+      "fields": [
+        {
+          "field": "$legs",
+          "value": {
+            "kind": "Local",
+            "name": "legs",
+            "type": "Int",
+            "span": "6:27 78-82"
+          },
+          "span": "6:23 74-87"
+        }
+      ],
+      "methods": [],
+      "span": "6:1 52-133"
+    },
+    {
+      "kind": "Class",
+      "name": "Cat",
+      "parent": "Animal",
+      "params": [],
+      "superArgs": [
+        {
+          "kind": "Int",
+          "value": 4,
+          "type": "Int",
+          "span": "10:20 154-155"
+        }
+      ],
+      "fields": [],
+      "methods": [
+        {
+          "js": "name",
+          "label": "Cat.name",
+          "params": [],
+          "body": [
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Text",
+                    "value": "고양이",
+                    "span": "12:17 209-212"
+                  }
+                ],
+                "type": "String",
+                "span": "12:16 208-213"
+              },
+              "span": "12:9 201-213"
+            }
+          ],
+          "span": "11:5 163-219"
+        },
+        {
+          "js": "sound",
+          "label": "Cat.sound",
+          "params": [],
+          "body": [
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Text",
+                    "value": "야옹",
+                    "span": "16:17 272-274"
+                  }
+                ],
+                "type": "String",
+                "span": "16:16 271-275"
+              },
+              "span": "16:9 264-275"
+            }
+          ],
+          "span": "15:5 225-281"
+        }
+      ],
+      "span": "10:1 135-283"
+    },
+    {
+      "kind": "Class",
+      "name": "Box",
+      "parent": null,
+      "params": [
+        "item"
+      ],
+      "superArgs": [],
+      "fields": [
+        {
+          "field": "$Box$item",
+          "value": {
+            "kind": "Local",
+            "name": "item",
+            "type": "T",
+            "span": "20:26 310-314"
+          },
+          "span": "20:14 298-317"
+        }
+      ],
+      "methods": [
+        {
+          "js": "get",
+          "label": "Box.get",
+          "params": [],
+          "body": [
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "GetField",
+                "object": {
+                  "kind": "This",
+                  "type": "Box",
+                  "span": "22:16 355-359"
+                },
+                "field": "$Box$item",
+                "type": "T",
+                "span": "22:16 355-359"
+              },
+              "span": "22:9 348-359"
+            }
+          ],
+          "span": "21:5 325-365"
+        }
+      ],
+      "span": "20:1 285-367"
+    },
+    {
+      "kind": "Function",
+      "name": "firstOf",
+      "params": [
+        "xs"
+      ],
+      "body": [
+        {
+          "kind": "Return",
+          "value": {
+            "kind": "GetIndex",
+            "object": {
+              "kind": "Local",
+              "name": "xs",
+              "type": "List<T>",
+              "span": "27:12 414-416"
+            },
+            "index": {
+              "kind": "Int",
+              "value": 0,
+              "type": "Int",
+              "span": "27:15 417-418"
+            },
+            "of": "list",
+            "type": "T",
+            "span": "27:12 414-419"
+          },
+          "span": "27:5 407-419"
+        }
+      ],
+      "span": "26:1 369-421"
+    },
+    {
+      "kind": "Function",
+      "name": "main",
+      "params": [],
+      "body": [
+        {
+          "kind": "Declare",
+          "name": "a",
+          "mutable": false,
+          "type": "Animal",
+          "value": {
+            "kind": "New",
+            "className": "Cat",
+            "args": [],
+            "type": "Cat",
+            "span": "31:21 456-461"
+          },
+          "span": "31:5 440-461"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "CallMethod",
+                      "receiver": {
+                        "kind": "Local",
+                        "name": "a",
+                        "type": "Animal",
+                        "span": "32:13 474-475"
+                      },
+                      "method": "name",
+                      "args": [],
+                      "type": "String",
+                      "span": "32:13 474-482"
+                    },
+                    "span": "32:13 474-482"
+                  },
+                  {
+                    "kind": "Text",
+                    "value": " ",
+                    "span": "32:25 486-487"
+                  },
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "CallMethod",
+                      "receiver": {
+                        "kind": "Local",
+                        "name": "a",
+                        "type": "Animal",
+                        "span": "32:30 491-492"
+                      },
+                      "method": "sound",
+                      "args": [],
+                      "type": "String",
+                      "span": "32:30 491-500"
+                    },
+                    "span": "32:30 491-500"
+                  },
+                  {
+                    "kind": "Text",
+                    "value": " ",
+                    "span": "32:43 504-505"
+                  },
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "GetField",
+                      "object": {
+                        "kind": "Local",
+                        "name": "a",
+                        "type": "Animal",
+                        "span": "32:48 509-510"
+                      },
+                      "field": "$legs",
+                      "type": "Int",
+                      "span": "32:48 509-515"
+                    },
+                    "span": "32:48 509-515"
+                  }
+                ],
+                "type": "String",
+                "span": "32:13 474-515"
+              }
+            ],
+            "type": "Unit",
+            "span": "32:5 466-516"
+          },
+          "span": "32:5 466-516"
+        },
+        {
+          "kind": "Declare",
+          "name": "b",
+          "mutable": false,
+          "type": "Box<Double>",
+          "value": {
+            "kind": "New",
+            "className": "Box",
+            "args": [
+              {
+                "kind": "Double",
+                "value": 2,
+                "type": "Double",
+                "span": "33:17 533-536"
+              }
+            ],
+            "type": "Box<Double>",
+            "span": "33:13 529-537"
+          },
+          "span": "33:5 521-537"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "CallMethod",
+                "receiver": {
+                  "kind": "Local",
+                  "name": "b",
+                  "type": "Box<Double>",
+                  "span": "34:13 550-551"
+                },
+                "method": "get",
+                "args": [],
+                "type": "Double",
+                "span": "34:13 550-557"
+              }
+            ],
+            "type": "Unit",
+            "span": "34:5 542-558"
+          },
+          "span": "34:5 542-558"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "CallFunction",
+                "name": "firstOf",
+                "args": [
+                  {
+                    "kind": "NewList",
+                    "items": [
+                      {
+                        "kind": "Concat",
+                        "parts": [
+                          {
+                            "kind": "Text",
+                            "value": "가",
+                            "span": "35:29 587-588"
+                          }
+                        ],
+                        "type": "String",
+                        "span": "35:28 586-589"
+                      },
+                      {
+                        "kind": "Concat",
+                        "parts": [
+                          {
+                            "kind": "Text",
+                            "value": "나",
+                            "span": "35:34 592-593"
+                          }
+                        ],
+                        "type": "String",
+                        "span": "35:33 591-594"
+                      }
+                    ],
+                    "type": "List<String>",
+                    "span": "35:21 579-595"
+                  }
+                ],
+                "type": "String",
+                "span": "35:13 571-596"
+              }
+            ],
+            "type": "Unit",
+            "span": "35:5 563-597"
+          },
+          "span": "35:5 563-597"
+        },
+        {
+          "kind": "Declare",
+          "name": "count",
+          "mutable": false,
+          "type": "MutableMap<Char, Int>",
+          "value": {
+            "kind": "NewMap",
+            "type": "MutableMap<Char, Int>",
+            "span": "36:17 614-639"
+          },
+          "span": "36:5 602-639"
+        },
+        {
+          "kind": "ForEach",
+          "name": "c",
+          "over": {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": "banana",
+                "span": "37:16 655-661"
+              }
+            ],
+            "type": "String",
+            "span": "37:15 654-662"
+          },
+          "of": "string",
+          "body": [
+            {
+              "kind": "SetIndex",
+              "object": {
+                "kind": "Local",
+                "name": "count",
+                "type": "MutableMap<Char, Int>",
+                "span": "38:9 674-679"
+              },
+              "index": {
+                "kind": "Local",
+                "name": "c",
+                "type": "Char",
+                "span": "38:15 680-681"
+              },
+              "value": {
+                "kind": "IntAdd",
+                "left": {
+                  "kind": "Method",
+                  "of": "map",
+                  "name": "getOrDefault",
+                  "receiver": {
+                    "kind": "Local",
+                    "name": "count",
+                    "type": "MutableMap<Char, Int>",
+                    "span": "38:20 685-690"
+                  },
+                  "args": [
+                    {
+                      "kind": "Local",
+                      "name": "c",
+                      "type": "Char",
+                      "span": "38:39 704-705"
+                    },
+                    {
+                      "kind": "Int",
+                      "value": 0,
+                      "type": "Int",
+                      "span": "38:42 707-708"
+                    }
+                  ],
+                  "type": "Int",
+                  "span": "38:20 685-709"
+                },
+                "right": {
+                  "kind": "Int",
+                  "value": 1,
+                  "type": "Int",
+                  "span": "38:47 712-713"
+                },
+                "type": "Int",
+                "span": "38:20 685-713"
+              },
+              "of": "map",
+              "span": "38:9 674-713"
+            }
+          ],
+          "span": "37:5 644-719"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Local",
+                "name": "count",
+                "type": "MutableMap<Char, Int>",
+                "span": "40:13 732-737"
+              }
+            ],
+            "type": "Unit",
+            "span": "40:5 724-738"
+          },
+          "span": "40:5 724-738"
+        },
+        {
+          "kind": "Declare",
+          "name": "seen",
+          "mutable": false,
+          "type": "MutableSet<Int>",
+          "value": {
+            "kind": "NewSet",
+            "items": [
+              {
+                "kind": "Int",
+                "value": 1,
+                "type": "Int",
+                "span": "41:29 767-768"
+              },
+              {
+                "kind": "Int",
+                "value": 2,
+                "type": "Int",
+                "span": "41:32 770-771"
+              }
+            ],
+            "type": "MutableSet<Int>",
+            "span": "41:16 754-772"
+          },
+          "span": "41:5 743-772"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Or",
+                "left": {
+                  "kind": "In",
+                  "element": {
+                    "kind": "Int",
+                    "value": 3,
+                    "type": "Int",
+                    "span": "42:13 785-786"
+                  },
+                  "container": {
+                    "kind": "Local",
+                    "name": "seen",
+                    "type": "MutableSet<Int>",
+                    "span": "42:18 790-794"
+                  },
+                  "of": "set",
+                  "type": "Boolean",
+                  "span": "42:13 785-794"
+                },
+                "right": {
+                  "kind": "In",
+                  "element": {
+                    "kind": "Char",
+                    "value": "n",
+                    "type": "Char",
+                    "span": "42:26 798-801"
+                  },
+                  "container": {
+                    "kind": "Local",
+                    "name": "count",
+                    "type": "MutableMap<Char, Int>",
+                    "span": "42:33 805-810"
+                  },
+                  "of": "map",
+                  "type": "Boolean",
+                  "span": "42:26 798-810"
+                },
+                "type": "Boolean",
+                "span": "42:13 785-810"
+              }
+            ],
+            "type": "Unit",
+            "span": "42:5 777-811"
+          },
+          "span": "42:5 777-811"
+        },
+        {
+          "kind": "Block",
+          "body": [
+            {
+              "kind": "Declare",
+              "name": "$when1",
+              "mutable": false,
+              "type": "Int",
+              "value": {
+                "kind": "GetField",
+                "object": {
+                  "kind": "Local",
+                  "name": "a",
+                  "type": "Animal",
+                  "span": "43:11 822-823"
+                },
+                "field": "$legs",
+                "type": "Int",
+                "span": "43:11 822-828"
+              },
+              "span": "43:11 822-828"
+            },
+            {
+              "kind": "If",
+              "cond": {
+                "kind": "And",
+                "left": {
+                  "kind": "Le",
+                  "left": {
+                    "kind": "Int",
+                    "value": 0,
+                    "type": "Int",
+                    "span": "44:12 843-844"
+                  },
+                  "right": {
+                    "kind": "Local",
+                    "name": "$when1",
+                    "type": "Int",
+                    "span": "43:11 822-828"
+                  },
+                  "type": "Boolean",
+                  "span": "43:11 822-847"
+                },
+                "right": {
+                  "kind": "Le",
+                  "left": {
+                    "kind": "Local",
+                    "name": "$when1",
+                    "type": "Int",
+                    "span": "43:11 822-828"
+                  },
+                  "right": {
+                    "kind": "Int",
+                    "value": 2,
+                    "type": "Int",
+                    "span": "44:15 846-847"
+                  },
+                  "type": "Boolean",
+                  "span": "43:11 822-847"
+                },
+                "type": "Boolean",
+                "span": "43:11 822-847"
+              },
+              "then": [
+                {
+                  "kind": "Eval",
+                  "expr": {
+                    "kind": "CallBuiltin",
+                    "name": "println",
+                    "args": [
+                      {
+                        "kind": "Concat",
+                        "parts": [
+                          {
+                            "kind": "Text",
+                            "value": "두 발",
+                            "span": "44:29 860-863"
+                          }
+                        ],
+                        "type": "String",
+                        "span": "44:28 859-864"
+                      }
+                    ],
+                    "type": "Unit",
+                    "span": "44:20 851-865"
+                  },
+                  "span": "44:20 851-865"
+                }
+              ],
+              "otherwise": [
+                {
+                  "kind": "If",
+                  "cond": {
+                    "kind": "Not",
+                    "operand": {
+                      "kind": "And",
+                      "left": {
+                        "kind": "Le",
+                        "left": {
+                          "kind": "Int",
+                          "value": 0,
+                          "type": "Int",
+                          "span": "45:13 878-879"
+                        },
+                        "right": {
+                          "kind": "Local",
+                          "name": "$when1",
+                          "type": "Int",
+                          "span": "43:11 822-828"
+                        },
+                        "type": "Boolean",
+                        "span": "43:11 822-882"
+                      },
+                      "right": {
+                        "kind": "Le",
+                        "left": {
+                          "kind": "Local",
+                          "name": "$when1",
+                          "type": "Int",
+                          "span": "43:11 822-828"
+                        },
+                        "right": {
+                          "kind": "Int",
+                          "value": 4,
+                          "type": "Int",
+                          "span": "45:16 881-882"
+                        },
+                        "type": "Boolean",
+                        "span": "43:11 822-882"
+                      },
+                      "type": "Boolean",
+                      "span": "43:11 822-882"
+                    },
+                    "type": "Boolean",
+                    "span": "43:11 822-882"
+                  },
+                  "then": [
+                    {
+                      "kind": "Eval",
+                      "expr": {
+                        "kind": "CallBuiltin",
+                        "name": "println",
+                        "args": [
+                          {
+                            "kind": "Concat",
+                            "parts": [
+                              {
+                                "kind": "Text",
+                                "value": "많은 발",
+                                "span": "45:30 895-899"
+                              }
+                            ],
+                            "type": "String",
+                            "span": "45:29 894-900"
+                          }
+                        ],
+                        "type": "Unit",
+                        "span": "45:21 886-901"
+                      },
+                      "span": "45:21 886-901"
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "kind": "Eval",
+                      "expr": {
+                        "kind": "CallBuiltin",
+                        "name": "println",
+                        "args": [
+                          {
+                            "kind": "Concat",
+                            "parts": [
+                              {
+                                "kind": "Text",
+                                "value": "네 발",
+                                "span": "46:26 927-930"
+                              }
+                            ],
+                            "type": "String",
+                            "span": "46:25 926-931"
+                          }
+                        ],
+                        "type": "Unit",
+                        "span": "46:17 918-932"
+                      },
+                      "span": "46:17 918-932"
+                    }
+                  ],
+                  "span": "43:5 816-938"
+                }
+              ],
+              "span": "43:5 816-938"
+            }
+          ],
+          "span": "43:5 816-938"
+        }
+      ],
+      "span": "30:1 423-940"
+    }
+  ],
+  "entry": "main",
+  "span": "2:1 8-941"
+}

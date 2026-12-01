@@ -38,9 +38,10 @@ export type IrStmt =
       body: IrStmt[];
       span: Span;
     }
-  /** `for (x in list)` or `for (c in text)`. */
-  | { kind: "ForEach"; name: string; over: IrExpr; of: "list" | "string"; body: IrStmt[]; span: Span }
-  | { kind: "SetIndex"; object: IrExpr; index: IrExpr; value: IrExpr; span: Span }
+  /** `for (x in list)`, `for (c in text)`, `for (k in m.keys)`, or over a Collection of any of them. */
+  | { kind: "ForEach"; name: string; over: IrExpr; of: "list" | "string" | "set" | "coll"; body: IrStmt[]; span: Span }
+  /** `xs[i] = v` or `m[k] = v`. */
+  | { kind: "SetIndex"; object: IrExpr; index: IrExpr; value: IrExpr; of: "list" | "map"; span: Span }
   | { kind: "Break" | "Continue"; span: Span }
   /** Statements in a scope of their own, such as a `when` together with the subject it worked out first. */
   | { kind: "Block"; body: IrStmt[]; span: Span }
@@ -84,11 +85,20 @@ export type IrExpr =
   | { kind: "New"; className: string; args: IrExpr[]; type: TypeName; span: Span }
   /** listOf, mutableListOf and ArrayDeque() all make the runtime's one list. */
   | { kind: "NewList"; items: IrExpr[]; type: TypeName; span: Span }
+  /** mutableSetOf(...): a set that keeps the order things went in. */
+  | { kind: "NewSet"; items: IrExpr[]; type: TypeName; span: Span }
+  /** mutableMapOf(): an empty map that keeps the order keys went in. */
+  | { kind: "NewMap"; type: TypeName; span: Span }
+  /** `x in xs`: `contains` of a list, set or Collection, `containsKey` of a map. */
+  | { kind: "In"; element: IrExpr; container: IrExpr; of: Owner; type: "Boolean"; span: Span }
   | { kind: "MaxOf" | "MinOf"; left: IrExpr; right: IrExpr; type: TypeName; span: Span }
   | { kind: "GetIndex"; object: IrExpr; index: IrExpr; of: "list" | "string"; type: TypeName; span: Span }
   /** A member of a standard type, property or method: `list.size`, `deque.removeFirst()`. */
-  | { kind: "Method"; of: "list" | "string"; name: string; receiver: IrExpr; args: IrExpr[]; type: TypeName; span: Span }
+  | { kind: "Method"; of: Owner; name: string; receiver: IrExpr; args: IrExpr[]; type: TypeName; span: Span }
   /** `body` with `name` standing for `value`, worked out once (the subject of a value `when`). */
   | { kind: "Let"; name: string; value: IrExpr; body: IrExpr; type: TypeName; span: Span };
+
+/** Which runtime value a standard member works on; `coll` is a Collection, which may be any of the others. */
+export type Owner = "list" | "string" | "set" | "map" | "coll";
 
 export type ConcatPart = { kind: "Text"; value: string; span: Span } | { kind: "Value"; value: IrExpr; span: Span };

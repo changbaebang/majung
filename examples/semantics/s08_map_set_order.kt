@@ -12,7 +12,7 @@ fun listSay(): List<Int> {
 }
 
 fun main() {
-    // in 양쪽의 값은 어떤 순서로 계산할까요?
+    // in은 오른쪽(범위, 목록)을 먼저 계산하고, 왼쪽 값을 그다음에 계산해요.
     println(say("값", 1) in say("시작", 0)..say("끝", 2))
     println(say("값", 5) !in say("시작", 0) until say("끝", 2))
     println(say("값", 1) in listSay())
@@ -60,16 +60,16 @@ fun main() {
 }
 
 // 출력:
-// 값
 // 시작
 // 끝
-// true
 // 값
+// true
 // 시작
 // 끝
-// true
 // 값
+// true
 // 목록
+// 값
 // true
 // [a, b, c]
 // {a=10, b=20, c=30}

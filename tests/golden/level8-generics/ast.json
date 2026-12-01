@@ -1,0 +1,1185 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "ClassDecl",
+      "isInterface": true,
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
+      "name": {
+        "kind": "Ident",
+        "text": "Named",
+        "span": "2:11 18-23"
+      },
+      "typeParams": [],
+      "params": [],
+      "supers": [],
+      "members": [
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": null
+          },
+          "typeParams": [],
+          "name": {
+            "kind": "Ident",
+            "text": "name",
+            "span": "3:9 34-38"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "String",
+            "args": [],
+            "nullable": false,
+            "span": "3:17 42-48"
+          },
+          "body": null,
+          "span": "3:5 30-48"
+        }
+      ],
+      "span": "2:1 8-50"
+    },
+    {
+      "kind": "ClassDecl",
+      "isInterface": false,
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": true,
+        "span": "6:1 52-60"
+      },
+      "name": {
+        "kind": "Ident",
+        "text": "Animal",
+        "span": "6:16 67-73"
+      },
+      "typeParams": [],
+      "params": [
+        {
+          "kind": "CtorParam",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": null
+          },
+          "property": "val",
+          "name": {
+            "kind": "Ident",
+            "text": "legs",
+            "span": "6:27 78-82"
+          },
+          "type": {
+            "kind": "TypeRef",
+            "name": "Int",
+            "args": [],
+            "nullable": false,
+            "span": "6:33 84-87"
+          },
+          "span": "6:23 74-87"
+        }
+      ],
+      "supers": [
+        {
+          "kind": "SuperCall",
+          "name": {
+            "kind": "Ident",
+            "text": "Named",
+            "span": "6:40 91-96"
+          },
+          "typeArgs": [],
+          "args": null,
+          "span": "6:40 91-96"
+        }
+      ],
+      "members": [
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": false,
+            "abstract": true,
+            "span": "7:5 103-111"
+          },
+          "typeParams": [],
+          "name": {
+            "kind": "Ident",
+            "text": "sound",
+            "span": "7:18 116-121"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "String",
+            "args": [],
+            "nullable": false,
+            "span": "7:27 125-131"
+          },
+          "body": null,
+          "span": "7:5 103-131"
+        }
+      ],
+      "span": "6:1 52-133"
+    },
+    {
+      "kind": "ClassDecl",
+      "isInterface": false,
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
+      "name": {
+        "kind": "Ident",
+        "text": "Cat",
+        "span": "10:7 141-144"
+      },
+      "typeParams": [],
+      "params": [],
+      "supers": [
+        {
+          "kind": "SuperCall",
+          "name": {
+            "kind": "Ident",
+            "text": "Animal",
+            "span": "10:13 147-153"
+          },
+          "typeArgs": [],
+          "args": [
+            {
+              "kind": "IntLit",
+              "value": 4,
+              "span": "10:20 154-155"
+            }
+          ],
+          "span": "10:13 147-156"
+        }
+      ],
+      "members": [
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": true,
+            "abstract": false,
+            "span": "11:5 163-171"
+          },
+          "typeParams": [],
+          "name": {
+            "kind": "Ident",
+            "text": "name",
+            "span": "11:18 176-180"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "String",
+            "args": [],
+            "nullable": false,
+            "span": "11:26 184-190"
+          },
+          "body": {
+            "kind": "Block",
+            "body": [
+              {
+                "kind": "Return",
+                "value": {
+                  "kind": "Template",
+                  "parts": [
+                    {
+                      "kind": "Text",
+                      "value": "고양이",
+                      "span": "12:17 209-212"
+                    }
+                  ],
+                  "span": "12:16 208-213"
+                },
+                "span": "12:9 201-213"
+              }
+            ],
+            "braces": true,
+            "span": "11:33 191-219"
+          },
+          "span": "11:5 163-219"
+        },
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": true,
+            "abstract": false,
+            "span": "15:5 225-233"
+          },
+          "typeParams": [],
+          "name": {
+            "kind": "Ident",
+            "text": "sound",
+            "span": "15:18 238-243"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "String",
+            "args": [],
+            "nullable": false,
+            "span": "15:27 247-253"
+          },
+          "body": {
+            "kind": "Block",
+            "body": [
+              {
+                "kind": "Return",
+                "value": {
+                  "kind": "Template",
+                  "parts": [
+                    {
+                      "kind": "Text",
+                      "value": "야옹",
+                      "span": "16:17 272-274"
+                    }
+                  ],
+                  "span": "16:16 271-275"
+                },
+                "span": "16:9 264-275"
+              }
+            ],
+            "braces": true,
+            "span": "15:34 254-281"
+          },
+          "span": "15:5 225-281"
+        }
+      ],
+      "span": "10:1 135-283"
+    },
+    {
+      "kind": "ClassDecl",
+      "isInterface": false,
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
+      "name": {
+        "kind": "Ident",
+        "text": "Box",
+        "span": "20:7 291-294"
+      },
+      "typeParams": [
+        {
+          "kind": "Ident",
+          "text": "T",
+          "span": "20:11 295-296"
+        }
+      ],
+      "params": [
+        {
+          "kind": "CtorParam",
+          "modifiers": {
+            "visibility": "private",
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": "20:14 298-305"
+          },
+          "property": "var",
+          "name": {
+            "kind": "Ident",
+            "text": "item",
+            "span": "20:26 310-314"
+          },
+          "type": {
+            "kind": "TypeRef",
+            "name": "T",
+            "args": [],
+            "nullable": false,
+            "span": "20:32 316-317"
+          },
+          "span": "20:14 298-317"
+        }
+      ],
+      "supers": [],
+      "members": [
+        {
+          "kind": "FunDecl",
+          "modifiers": {
+            "visibility": null,
+            "open": false,
+            "override": false,
+            "abstract": false,
+            "span": null
+          },
+          "typeParams": [],
+          "name": {
+            "kind": "Ident",
+            "text": "get",
+            "span": "21:9 329-332"
+          },
+          "params": [],
+          "returns": {
+            "kind": "TypeRef",
+            "name": "T",
+            "args": [],
+            "nullable": false,
+            "span": "21:16 336-337"
+          },
+          "body": {
+            "kind": "Block",
+            "body": [
+              {
+                "kind": "Return",
+                "value": {
+                  "kind": "Name",
+                  "name": "item",
+                  "span": "22:16 355-359"
+                },
+                "span": "22:9 348-359"
+              }
+            ],
+            "braces": true,
+            "span": "21:18 338-365"
+          },
+          "span": "21:5 325-365"
+        }
+      ],
+      "span": "20:1 285-367"
+    },
+    {
+      "kind": "FunDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
+      "typeParams": [
+        {
+          "kind": "Ident",
+          "text": "T",
+          "span": "26:6 374-375"
+        }
+      ],
+      "name": {
+        "kind": "Ident",
+        "text": "firstOf",
+        "span": "26:9 377-384"
+      },
+      "params": [
+        {
+          "kind": "Param",
+          "name": {
+            "kind": "Ident",
+            "text": "xs",
+            "span": "26:17 385-387"
+          },
+          "type": {
+            "kind": "TypeRef",
+            "name": "List",
+            "args": [
+              {
+                "kind": "TypeRef",
+                "name": "T",
+                "args": [],
+                "nullable": false,
+                "span": "26:26 394-395"
+              }
+            ],
+            "nullable": false,
+            "span": "26:21 389-396"
+          },
+          "span": "26:17 385-396"
+        }
+      ],
+      "returns": {
+        "kind": "TypeRef",
+        "name": "T",
+        "args": [],
+        "nullable": false,
+        "span": "26:31 399-400"
+      },
+      "body": {
+        "kind": "Block",
+        "body": [
+          {
+            "kind": "Return",
+            "value": {
+              "kind": "Index",
+              "object": {
+                "kind": "Name",
+                "name": "xs",
+                "span": "27:12 414-416"
+              },
+              "index": {
+                "kind": "IntLit",
+                "value": 0,
+                "span": "27:15 417-418"
+              },
+              "span": "27:12 414-419"
+            },
+            "span": "27:5 407-419"
+          }
+        ],
+        "braces": true,
+        "span": "26:33 401-421"
+      },
+      "span": "26:1 369-421"
+    },
+    {
+      "kind": "FunDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
+      "typeParams": [],
+      "name": {
+        "kind": "Ident",
+        "text": "main",
+        "span": "30:5 427-431"
+      },
+      "params": [],
+      "returns": null,
+      "body": {
+        "kind": "Block",
+        "body": [
+          {
+            "kind": "VarDecl",
+            "modifiers": {
+              "visibility": null,
+              "open": false,
+              "override": false,
+              "abstract": false,
+              "span": null
+            },
+            "mutable": false,
+            "name": {
+              "kind": "Ident",
+              "text": "a",
+              "span": "31:9 444-445"
+            },
+            "type": {
+              "kind": "TypeRef",
+              "name": "Animal",
+              "args": [],
+              "nullable": false,
+              "span": "31:12 447-453"
+            },
+            "init": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "Cat",
+                "span": "31:21 456-459"
+              },
+              "typeArgs": [],
+              "args": [],
+              "span": "31:21 456-461"
+            },
+            "span": "31:5 440-461"
+          },
+          {
+            "kind": "ExprStmt",
+            "expr": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "println",
+                "span": "32:5 466-473"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "Binary",
+                  "op": "+",
+                  "left": {
+                    "kind": "Binary",
+                    "op": "+",
+                    "left": {
+                      "kind": "Binary",
+                      "op": "+",
+                      "left": {
+                        "kind": "Binary",
+                        "op": "+",
+                        "left": {
+                          "kind": "Call",
+                          "callee": {
+                            "kind": "Member",
+                            "object": {
+                              "kind": "Name",
+                              "name": "a",
+                              "span": "32:13 474-475"
+                            },
+                            "name": {
+                              "kind": "Ident",
+                              "text": "name",
+                              "span": "32:15 476-480"
+                            },
+                            "span": "32:13 474-480"
+                          },
+                          "typeArgs": [],
+                          "args": [],
+                          "span": "32:13 474-482"
+                        },
+                        "right": {
+                          "kind": "Template",
+                          "parts": [
+                            {
+                              "kind": "Text",
+                              "value": " ",
+                              "span": "32:25 486-487"
+                            }
+                          ],
+                          "span": "32:24 485-488"
+                        },
+                        "span": "32:13 474-488"
+                      },
+                      "right": {
+                        "kind": "Call",
+                        "callee": {
+                          "kind": "Member",
+                          "object": {
+                            "kind": "Name",
+                            "name": "a",
+                            "span": "32:30 491-492"
+                          },
+                          "name": {
+                            "kind": "Ident",
+                            "text": "sound",
+                            "span": "32:32 493-498"
+                          },
+                          "span": "32:30 491-498"
+                        },
+                        "typeArgs": [],
+                        "args": [],
+                        "span": "32:30 491-500"
+                      },
+                      "span": "32:13 474-500"
+                    },
+                    "right": {
+                      "kind": "Template",
+                      "parts": [
+                        {
+                          "kind": "Text",
+                          "value": " ",
+                          "span": "32:43 504-505"
+                        }
+                      ],
+                      "span": "32:42 503-506"
+                    },
+                    "span": "32:13 474-506"
+                  },
+                  "right": {
+                    "kind": "Member",
+                    "object": {
+                      "kind": "Name",
+                      "name": "a",
+                      "span": "32:48 509-510"
+                    },
+                    "name": {
+                      "kind": "Ident",
+                      "text": "legs",
+                      "span": "32:50 511-515"
+                    },
+                    "span": "32:48 509-515"
+                  },
+                  "span": "32:13 474-515"
+                }
+              ],
+              "span": "32:5 466-516"
+            },
+            "span": "32:5 466-516"
+          },
+          {
+            "kind": "VarDecl",
+            "modifiers": {
+              "visibility": null,
+              "open": false,
+              "override": false,
+              "abstract": false,
+              "span": null
+            },
+            "mutable": false,
+            "name": {
+              "kind": "Ident",
+              "text": "b",
+              "span": "33:9 525-526"
+            },
+            "type": null,
+            "init": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "Box",
+                "span": "33:13 529-532"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "DoubleLit",
+                  "value": 2,
+                  "span": "33:17 533-536"
+                }
+              ],
+              "span": "33:13 529-537"
+            },
+            "span": "33:5 521-537"
+          },
+          {
+            "kind": "ExprStmt",
+            "expr": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "println",
+                "span": "34:5 542-549"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "Call",
+                  "callee": {
+                    "kind": "Member",
+                    "object": {
+                      "kind": "Name",
+                      "name": "b",
+                      "span": "34:13 550-551"
+                    },
+                    "name": {
+                      "kind": "Ident",
+                      "text": "get",
+                      "span": "34:15 552-555"
+                    },
+                    "span": "34:13 550-555"
+                  },
+                  "typeArgs": [],
+                  "args": [],
+                  "span": "34:13 550-557"
+                }
+              ],
+              "span": "34:5 542-558"
+            },
+            "span": "34:5 542-558"
+          },
+          {
+            "kind": "ExprStmt",
+            "expr": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "println",
+                "span": "35:5 563-570"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "Call",
+                  "callee": {
+                    "kind": "Name",
+                    "name": "firstOf",
+                    "span": "35:13 571-578"
+                  },
+                  "typeArgs": [],
+                  "args": [
+                    {
+                      "kind": "Call",
+                      "callee": {
+                        "kind": "Name",
+                        "name": "listOf",
+                        "span": "35:21 579-585"
+                      },
+                      "typeArgs": [],
+                      "args": [
+                        {
+                          "kind": "Template",
+                          "parts": [
+                            {
+                              "kind": "Text",
+                              "value": "가",
+                              "span": "35:29 587-588"
+                            }
+                          ],
+                          "span": "35:28 586-589"
+                        },
+                        {
+                          "kind": "Template",
+                          "parts": [
+                            {
+                              "kind": "Text",
+                              "value": "나",
+                              "span": "35:34 592-593"
+                            }
+                          ],
+                          "span": "35:33 591-594"
+                        }
+                      ],
+                      "span": "35:21 579-595"
+                    }
+                  ],
+                  "span": "35:13 571-596"
+                }
+              ],
+              "span": "35:5 563-597"
+            },
+            "span": "35:5 563-597"
+          },
+          {
+            "kind": "VarDecl",
+            "modifiers": {
+              "visibility": null,
+              "open": false,
+              "override": false,
+              "abstract": false,
+              "span": null
+            },
+            "mutable": false,
+            "name": {
+              "kind": "Ident",
+              "text": "count",
+              "span": "36:9 606-611"
+            },
+            "type": null,
+            "init": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "mutableMapOf",
+                "span": "36:17 614-626"
+              },
+              "typeArgs": [
+                {
+                  "kind": "TypeRef",
+                  "name": "Char",
+                  "args": [],
+                  "nullable": false,
+                  "span": "36:30 627-631"
+                },
+                {
+                  "kind": "TypeRef",
+                  "name": "Int",
+                  "args": [],
+                  "nullable": false,
+                  "span": "36:36 633-636"
+                }
+              ],
+              "args": [],
+              "span": "36:17 614-639"
+            },
+            "span": "36:5 602-639"
+          },
+          {
+            "kind": "For",
+            "variable": {
+              "kind": "Ident",
+              "text": "c",
+              "span": "37:10 649-650"
+            },
+            "range": {
+              "kind": "Template",
+              "parts": [
+                {
+                  "kind": "Text",
+                  "value": "banana",
+                  "span": "37:16 655-661"
+                }
+              ],
+              "span": "37:15 654-662"
+            },
+            "body": {
+              "kind": "Block",
+              "body": [
+                {
+                  "kind": "Assign",
+                  "target": {
+                    "kind": "Index",
+                    "object": {
+                      "kind": "Name",
+                      "name": "count",
+                      "span": "38:9 674-679"
+                    },
+                    "index": {
+                      "kind": "Name",
+                      "name": "c",
+                      "span": "38:15 680-681"
+                    },
+                    "span": "38:9 674-682"
+                  },
+                  "op": "=",
+                  "value": {
+                    "kind": "Binary",
+                    "op": "+",
+                    "left": {
+                      "kind": "Call",
+                      "callee": {
+                        "kind": "Member",
+                        "object": {
+                          "kind": "Name",
+                          "name": "count",
+                          "span": "38:20 685-690"
+                        },
+                        "name": {
+                          "kind": "Ident",
+                          "text": "getOrDefault",
+                          "span": "38:26 691-703"
+                        },
+                        "span": "38:20 685-703"
+                      },
+                      "typeArgs": [],
+                      "args": [
+                        {
+                          "kind": "Name",
+                          "name": "c",
+                          "span": "38:39 704-705"
+                        },
+                        {
+                          "kind": "IntLit",
+                          "value": 0,
+                          "span": "38:42 707-708"
+                        }
+                      ],
+                      "span": "38:20 685-709"
+                    },
+                    "right": {
+                      "kind": "IntLit",
+                      "value": 1,
+                      "span": "38:47 712-713"
+                    },
+                    "span": "38:20 685-713"
+                  },
+                  "span": "38:9 674-713"
+                }
+              ],
+              "braces": true,
+              "span": "37:25 664-719"
+            },
+            "span": "37:5 644-719"
+          },
+          {
+            "kind": "ExprStmt",
+            "expr": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "println",
+                "span": "40:5 724-731"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "Name",
+                  "name": "count",
+                  "span": "40:13 732-737"
+                }
+              ],
+              "span": "40:5 724-738"
+            },
+            "span": "40:5 724-738"
+          },
+          {
+            "kind": "VarDecl",
+            "modifiers": {
+              "visibility": null,
+              "open": false,
+              "override": false,
+              "abstract": false,
+              "span": null
+            },
+            "mutable": false,
+            "name": {
+              "kind": "Ident",
+              "text": "seen",
+              "span": "41:9 747-751"
+            },
+            "type": null,
+            "init": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "mutableSetOf",
+                "span": "41:16 754-766"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "IntLit",
+                  "value": 1,
+                  "span": "41:29 767-768"
+                },
+                {
+                  "kind": "IntLit",
+                  "value": 2,
+                  "span": "41:32 770-771"
+                }
+              ],
+              "span": "41:16 754-772"
+            },
+            "span": "41:5 743-772"
+          },
+          {
+            "kind": "ExprStmt",
+            "expr": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Name",
+                "name": "println",
+                "span": "42:5 777-784"
+              },
+              "typeArgs": [],
+              "args": [
+                {
+                  "kind": "Binary",
+                  "op": "||",
+                  "left": {
+                    "kind": "Binary",
+                    "op": "in",
+                    "left": {
+                      "kind": "IntLit",
+                      "value": 3,
+                      "span": "42:13 785-786"
+                    },
+                    "right": {
+                      "kind": "Name",
+                      "name": "seen",
+                      "span": "42:18 790-794"
+                    },
+                    "span": "42:13 785-794"
+                  },
+                  "right": {
+                    "kind": "Binary",
+                    "op": "in",
+                    "left": {
+                      "kind": "CharLit",
+                      "value": "n",
+                      "span": "42:26 798-801"
+                    },
+                    "right": {
+                      "kind": "Name",
+                      "name": "count",
+                      "span": "42:33 805-810"
+                    },
+                    "span": "42:26 798-810"
+                  },
+                  "span": "42:13 785-810"
+                }
+              ],
+              "span": "42:5 777-811"
+            },
+            "span": "42:5 777-811"
+          },
+          {
+            "kind": "ExprStmt",
+            "expr": {
+              "kind": "When",
+              "subject": {
+                "kind": "Member",
+                "object": {
+                  "kind": "Name",
+                  "name": "a",
+                  "span": "43:11 822-823"
+                },
+                "name": {
+                  "kind": "Ident",
+                  "text": "legs",
+                  "span": "43:13 824-828"
+                },
+                "span": "43:11 822-828"
+              },
+              "entries": [
+                {
+                  "kind": "WhenEntry",
+                  "conditions": [
+                    {
+                      "kind": "InCheck",
+                      "negated": false,
+                      "right": {
+                        "kind": "Range",
+                        "op": "..",
+                        "start": {
+                          "kind": "IntLit",
+                          "value": 0,
+                          "span": "44:12 843-844"
+                        },
+                        "end": {
+                          "kind": "IntLit",
+                          "value": 2,
+                          "span": "44:15 846-847"
+                        },
+                        "step": null,
+                        "span": "44:12 843-847"
+                      },
+                      "span": "44:9 840-847"
+                    }
+                  ],
+                  "isElse": false,
+                  "body": {
+                    "kind": "Block",
+                    "body": [
+                      {
+                        "kind": "ExprStmt",
+                        "expr": {
+                          "kind": "Call",
+                          "callee": {
+                            "kind": "Name",
+                            "name": "println",
+                            "span": "44:20 851-858"
+                          },
+                          "typeArgs": [],
+                          "args": [
+                            {
+                              "kind": "Template",
+                              "parts": [
+                                {
+                                  "kind": "Text",
+                                  "value": "두 발",
+                                  "span": "44:29 860-863"
+                                }
+                              ],
+                              "span": "44:28 859-864"
+                            }
+                          ],
+                          "span": "44:20 851-865"
+                        },
+                        "span": "44:20 851-865"
+                      }
+                    ],
+                    "braces": false,
+                    "span": "44:20 851-865"
+                  },
+                  "span": "44:9 840-865"
+                },
+                {
+                  "kind": "WhenEntry",
+                  "conditions": [
+                    {
+                      "kind": "InCheck",
+                      "negated": true,
+                      "right": {
+                        "kind": "Range",
+                        "op": "..",
+                        "start": {
+                          "kind": "IntLit",
+                          "value": 0,
+                          "span": "45:13 878-879"
+                        },
+                        "end": {
+                          "kind": "IntLit",
+                          "value": 4,
+                          "span": "45:16 881-882"
+                        },
+                        "step": null,
+                        "span": "45:13 878-882"
+                      },
+                      "span": "45:9 874-882"
+                    }
+                  ],
+                  "isElse": false,
+                  "body": {
+                    "kind": "Block",
+                    "body": [
+                      {
+                        "kind": "ExprStmt",
+                        "expr": {
+                          "kind": "Call",
+                          "callee": {
+                            "kind": "Name",
+                            "name": "println",
+                            "span": "45:21 886-893"
+                          },
+                          "typeArgs": [],
+                          "args": [
+                            {
+                              "kind": "Template",
+                              "parts": [
+                                {
+                                  "kind": "Text",
+                                  "value": "많은 발",
+                                  "span": "45:30 895-899"
+                                }
+                              ],
+                              "span": "45:29 894-900"
+                            }
+                          ],
+                          "span": "45:21 886-901"
+                        },
+                        "span": "45:21 886-901"
+                      }
+                    ],
+                    "braces": false,
+                    "span": "45:21 886-901"
+                  },
+                  "span": "45:9 874-901"
+                },
+                {
+                  "kind": "WhenEntry",
+                  "conditions": [],
+                  "isElse": true,
+                  "body": {
+                    "kind": "Block",
+                    "body": [
+                      {
+                        "kind": "ExprStmt",
+                        "expr": {
+                          "kind": "Call",
+                          "callee": {
+                            "kind": "Name",
+                            "name": "println",
+                            "span": "46:17 918-925"
+                          },
+                          "typeArgs": [],
+                          "args": [
+                            {
+                              "kind": "Template",
+                              "parts": [
+                                {
+                                  "kind": "Text",
+                                  "value": "네 발",
+                                  "span": "46:26 927-930"
+                                }
+                              ],
+                              "span": "46:25 926-931"
+                            }
+                          ],
+                          "span": "46:17 918-932"
+                        },
+                        "span": "46:17 918-932"
+                      }
+                    ],
+                    "braces": false,
+                    "span": "46:17 918-932"
+                  },
+                  "span": "46:9 910-932"
+                }
+              ],
+              "span": "43:5 816-938"
+            },
+            "span": "43:5 816-938"
+          }
+        ],
+        "braces": true,
+        "span": "30:12 434-940"
+      },
+      "span": "30:1 423-940"
+    }
+  ],
+  "span": "2:1 8-941"
+}

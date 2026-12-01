@@ -1,8 +1,8 @@
 import type { Assign, Block, ClassDecl, Expr, Index, Member, Program, Stmt, When } from "./ast.ts";
 import type { CheckResult } from "./check.ts";
-import type { CompareOp, ConcatPart, DoubleOp, IntOp, IrBranch, IrClass, IrExpr, IrProgram, IrStmt, TypeName } from "./ir.ts";
+import type { CompareOp, ConcatPart, DoubleOp, IntOp, IrBranch, IrClass, IrExpr, IrProgram, IrStmt, Owner, TypeName } from "./ir.ts";
 import { join, formatTree } from "./span.ts";
-import { isCollection, typeName } from "./types.ts";
+import { hasElems, isCollection, isMap, isSet, typeName, type Type } from "./types.ts";
 
 const INT_OPS: Record<string, IntOp> = { "+": "IntAdd", "-": "IntSub", "*": "IntMul", "/": "IntDiv", "%": "IntRem" };
 const DOUBLE_OPS: Record<string, DoubleOp> = {
@@ -17,8 +17,38 @@ const COMPARE_OPS: Record<string, CompareOp> = { "==": "Eq", "!=": "Ne", "<": "L
 /** Checked AST → IR. Check has already rejected everything that is wrong, so this only translates. */
 export function lower(program: Program, checked: CheckResult): IrProgram {
   const typeOf = (expr: Expr): TypeName => typeName(checked.types.get(expr)!);
-  const isList = (expr: Expr) => isCollection(checked.types.get(expr)!);
-  const ofWhat = (expr: Expr): "list" | "string" => (isList(expr) ? "list" : "string");
+  const ownerOf = (type: Type): Owner =>
+    isCollection(type) ? "list" : isSet(type) ? "set" : isMap(type) ? "map" : type.kind === "Collection" ? "coll" : "string";
+  const ofWhat = (expr: Expr): Owner => ownerOf(checked.types.get(expr)!);
+  /** `==` that asks equals() rather than JavaScript's ===: what collections hold, and boxed values of a T. */
+  const deepEquals = (type: Type) => hasElems(type) || isMap(type) || type.kind === "TypeParam";
+  const SIMPLE = ["Local", "Int", "Double", "Boolean", "Char"];
+  /** `body` given `value` worked out once, in a name of its own unless it can simply be read again. */
+  const withValue = (value: IrExpr, body: (read: IrExpr) => IrExpr): IrExpr => {
+    if (SIMPLE.includes(value.kind)) return body(value);
+    const name = `$t${++temps}`;
+    const result = body({ kind: "Local", name, type: value.type, span: value.span });
+    return { kind: "Let", name, value, body: result, type: result.type, span: result.span };
+  };
+  /** `x in a..b`: the two ends, then the value, each worked out once as Kotlin does (s08), then two comparisons. */
+  const inRange = (element: IrExpr, range: Extract<Expr, { kind: "Range" }>, span: IrExpr["span"]): IrExpr =>
+    withValue(expr(range.start), (start) =>
+      withValue(expr(range.end), (end) =>
+        withValue(element, (x): IrExpr => {
+          const [low, high] = range.op === "downTo" ? [end, start] : [start, end];
+          const top: IrExpr = { kind: range.op === "until" ? "Lt" : "Le", left: x, right: high, type: "Boolean", span };
+          return { kind: "And", left: { kind: "Le", left: low, right: x, type: "Boolean", span }, right: top, type: "Boolean", span };
+        }),
+      ),
+    );
+  /** `x in c` for a list, set, map or Collection, and `!in`. */
+  const inCheck = (element: IrExpr, right: Expr, negated: boolean, span: IrExpr["span"]): IrExpr => {
+    const found: IrExpr =
+      right.kind === "Range"
+        ? inRange(element, right, span)
+        : { kind: "In", element, container: expr(right), of: ofWhat(right), type: "Boolean", span };
+    return negated ? { kind: "Not", operand: found, type: "Boolean", span } : found;
+  };
   /** Names for values the program works out once; `$` keeps them apart from Kotlin names. */
   let temps = 0;
 
@@ -76,11 +106,12 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
           : { kind: "DoubleNeg", operand, type: "Double", span };
       }
       case "Binary": {
+        if (node.op === "in" || node.op === "!in") return inCheck(expr(node.left), node.right, node.op === "!in", span);
         const left = expr(node.left);
         const right = expr(node.right);
         if (node.op === "&&") return { kind: "And", left, right, type: "Boolean", span };
         if (node.op === "||") return { kind: "Or", left, right, type: "Boolean", span };
-        if ((node.op === "==" || node.op === "!=") && isList(node.left)) {
+        if ((node.op === "==" || node.op === "!=") && (deepEquals(checked.types.get(node.left)!) || deepEquals(checked.types.get(node.right)!))) {
           return { kind: node.op === "==" ? "Equals" : "NotEquals", left, right, type: "Boolean", span };
         }
         const compare = COMPARE_OPS[node.op];
@@ -109,6 +140,8 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         if (["listOf", "mutableListOf", "ArrayDeque"].includes(callee.name)) {
           return { kind: "NewList", items: node.args.map(expr), type: typeOf(node), span };
         }
+        if (callee.name === "mutableSetOf") return { kind: "NewSet", items: node.args.map(expr), type: typeOf(node), span };
+        if (callee.name === "mutableMapOf") return { kind: "NewMap", type: typeOf(node), span };
         if (callee.name === "maxOf" || callee.name === "minOf") {
           const [left, right] = node.args.map(expr);
           return { kind: callee.name === "maxOf" ? "MaxOf" : "MinOf", left: left!, right: right!, type: typeOf(node), span };
@@ -128,7 +161,7 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         return { kind: "Method", of: ofWhat(node.object), name: member.name, receiver: expr(node.object), args: [], type: typeOf(node), span };
       }
       case "Index":
-        return { kind: "GetIndex", object: expr(node.object), index: expr(node.index), of: ofWhat(node.object), type: typeOf(node), span };
+        return { kind: "GetIndex", object: expr(node.object), index: expr(node.index), of: ofWhat(node.object) === "list" ? "list" : "string", type: typeOf(node), span };
       case "If":
         return {
           kind: "IfValue",
@@ -141,7 +174,9 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
       case "When":
         return whenValue(node);
       case "Range":
-        throw new Error("check lets a range stand only in a for");
+        throw new Error("check lets a range stand only in a for or after in");
+      case "InCheck":
+        throw new Error("check lets `in ...` stand only as a condition of when (subject)");
     }
   };
 
@@ -158,11 +193,14 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
   };
 
   /** One entry's conditions as a single Boolean: `subject == a || subject == b`, or the conditions or-ed. */
-  const entryCondition = (subject: IrExpr | null, conditions: Expr[]): IrExpr =>
+  const entryCondition = (node: When, subject: IrExpr | null, conditions: Expr[]): IrExpr =>
     conditions
       .map((cond): IrExpr => {
+        if (cond.kind === "InCheck") return inCheck(subject!, cond.right, cond.negated, join(subject!.span, cond.span));
         const value = expr(cond);
-        return subject ? { kind: "Eq", left: subject, right: value, type: "Boolean", span: join(subject.span, cond.span) } : value;
+        if (!subject) return value;
+        const deep = deepEquals(checked.types.get(node.subject!)!);
+        return { kind: deep ? "Equals" : "Eq", left: subject, right: value, type: "Boolean", span: join(subject.span, cond.span) };
       })
       .reduce((left, right) => ({ kind: "Or", left, right, type: "Boolean", span: join(left.span, right.span) }));
 
@@ -173,7 +211,7 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
     for (const entry of entries.slice(0, -1).reverse()) {
       const value: IrExpr = {
         kind: "IfValue",
-        cond: entryCondition(subject, entry.conditions),
+        cond: entryCondition(node, subject, entry.conditions),
         then: branch(entry.body),
         otherwise: result,
         type: typeOf(node),
@@ -204,7 +242,7 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
     const entries = [...node.entries];
     if (entries.at(-1)?.isElse) otherwise = block(entries.pop()!.body);
     for (const entry of entries.reverse()) {
-      const chained: IrStmt = { kind: "If", cond: entryCondition(subject, entry.conditions), then: block(entry.body), otherwise, span };
+      const chained: IrStmt = { kind: "If", cond: entryCondition(node, subject, entry.conditions), then: block(entry.body), otherwise, span };
       otherwise = [chained];
     }
     const body = [...(temp ? [{ kind: "Declare", name: temp.name, mutable: false, type: temp.value.type, value: temp.value, span: temp.value.span } as IrStmt] : []), ...(otherwise ?? [])];
@@ -239,7 +277,8 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
   const assignIndex = (node: Assign & { target: Index }): IrStmt => {
     const target = node.target;
     if (node.op === "=") {
-      return { kind: "SetIndex", object: expr(target.object), index: expr(target.index), value: expr(node.value), span: node.span };
+      const of = ofWhat(target.object) === "map" ? "map" : "list";
+      return { kind: "SetIndex", object: expr(target.object), index: expr(target.index), value: expr(node.value), of, span: node.span };
     }
     const setup: IrStmt[] = [];
     const object = once(expr(target.object), setup);
@@ -247,7 +286,7 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
     const element = typeOf(target);
     const current: IrExpr = { kind: "GetIndex", object, index, of: "list", type: element, span: target.span };
     const combined = arithmetic(node.op[0]!, current, expr(node.value), element, join(target.span, node.value.span));
-    const set: IrStmt = { kind: "SetIndex", object, index, value: combined, span: node.span };
+    const set: IrStmt = { kind: "SetIndex", object, index, value: combined, of: "list", span: node.span };
     return setup.length === 0 ? set : { kind: "Block", body: [...setup, set], span: node.span };
   };
 
@@ -287,7 +326,9 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
           return { kind: "ForRange", name, direction: "upUntil", start, end: size, step: null, body: block(node.body), span: node.span };
         }
         if (range.kind !== "Range") {
-          return { kind: "ForEach", name, over: expr(range), of: ofWhat(range), body: block(node.body), span: node.span };
+          const of = ofWhat(range);
+          if (of === "map") throw new Error("check does not let a for go over a map");
+          return { kind: "ForEach", name, over: expr(range), of, body: block(node.body), span: node.span };
         }
         const direction = range.op === ".." ? "up" : range.op === "until" ? "upUntil" : "down";
         return {
@@ -305,7 +346,7 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
       case "Continue":
         return { kind: node.kind, span: node.span };
       case "FunDecl":
-        return { kind: "Function", name: node.name.text, params: node.params.map((param) => param.name.text), body: block(node.body), span: node.span };
+        return { kind: "Function", name: node.name.text, params: node.params.map((param) => param.name.text), body: block(node.body!), span: node.span };
       case "ClassDecl":
         return classDecl(node);
       case "Return":
@@ -324,18 +365,20 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
     for (const member of node.members) {
       if (member.kind === "VarDecl") fields.push({ field: info.props.get(member.name.text)!.field, value: expr(member.init), span: member.span });
     }
+    // An abstract method has no body; the object's own class gives it one.
     const methods = node.members
-      .filter((member) => member.kind === "FunDecl")
+      .filter((member) => member.kind === "FunDecl" && member.body)
       .map((member) => {
         const method = info.methods.get(member.name.text)!;
-        return { js: method.js, label: `${info.name}.${method.name}`, params: member.params.map((p) => p.name.text), body: block(member.body), span: member.span };
+        return { js: method.js, label: `${info.name}.${method.name}`, params: method.params.map((p) => p.name), body: block(method.decl.body!), span: member.span };
       });
+    const parentCall = node.supers.find((sup) => sup.args !== null);
     return {
       kind: "Class",
       name: info.name,
       parent: info.parent?.name ?? null,
       params: node.params.map((param) => param.name.text),
-      superArgs: node.parent ? node.parent.args.map(expr) : [],
+      superArgs: parentCall ? parentCall.args!.map(expr) : [],
       fields,
       methods,
       span: node.span,
@@ -344,7 +387,8 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
 
   if (checked.entry) {
     // Classes first, parents before children, as JavaScript needs; then the functions.
-    const classes = checked.classOrder.map(classDecl);
+    // Interfaces only check; they leave nothing to run.
+    const classes = checked.classOrder.filter((decl) => !decl.isInterface).map(classDecl);
     const funs = program.body.filter((stmt) => stmt.kind === "FunDecl").map(statement);
     return { kind: "Program", body: [...classes, ...funs], entry: "main", span: program.span };
   }
