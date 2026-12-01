@@ -5,7 +5,10 @@ export type Primitive = { kind: "Int" } | { kind: "Double" } | { kind: "Boolean"
 /** List is read-only; MutableList can change; ArrayDeque is a MutableList with both ends open. */
 export type CollectionKind = "List" | "MutableList" | "ArrayDeque";
 
-export type Type = Primitive | { kind: CollectionKind; elem: Type } | { kind: "IntRange" };
+/** What the type system needs to know about a class the program declares: its name and parent. */
+export type ClassShape = { name: string; parent: ClassShape | null };
+
+export type Type = Primitive | { kind: CollectionKind; elem: Type } | { kind: "IntRange" } | { kind: "Class"; name: string; shape: ClassShape };
 
 export const INT: Type = { kind: "Int" };
 export const DOUBLE: Type = { kind: "Double" };
@@ -33,7 +36,8 @@ export function isCollection(type: Type): type is { kind: CollectionKind; elem: 
 
 /** Kotlin's spelling: `Int`, `MutableList<Int>`, `List<List<String>>`. */
 export function typeName(type: Type): string {
-  return isCollection(type) ? `${type.kind}<${typeName(type.elem)}>` : type.kind;
+  if (isCollection(type)) return `${type.kind}<${typeName(type.elem)}>`;
+  return type.kind === "Class" ? type.name : type.kind;
 }
 
 export function sameType(a: Type, b: Type): boolean {
@@ -43,10 +47,30 @@ export function sameType(a: Type, b: Type): boolean {
 /** ArrayDeque is a MutableList, which is a List. List<out E> also takes a list of a subtype. */
 export function isSubtype(sub: Type, sup: Type): boolean {
   if (sameType(sub, sup)) return true;
+  if (sub.kind === "Class" && sup.kind === "Class") {
+    for (let shape: ClassShape | null = sub.shape; shape; shape = shape.parent) if (shape.name === sup.name) return true;
+    return false;
+  }
   if (!isCollection(sub) || !isCollection(sup)) return false;
   const rank = (kind: CollectionKind) => COLLECTIONS.indexOf(kind);
   if (rank(sub.kind) < rank(sup.kind)) return false;
   return sup.kind === "List" ? isSubtype(sub.elem, sup.elem) : sameType(sub.elem, sup.elem);
+}
+
+/**
+ * One type that all of these are, as Kotlin works out for `listOf(a, b)` or the branches of an `if`:
+ * the same type, or for classes the nearest parent they share. Undefined if there is none.
+ */
+export function commonType(types: Type[]): Type | undefined {
+  const [first, ...rest] = types;
+  if (!first) return undefined;
+  if (rest.every((type) => isSubtype(type, first))) return first;
+  if (first.kind !== "Class") return undefined;
+  for (let shape = first.shape.parent; shape; shape = shape.parent) {
+    const candidate: Type = { kind: "Class", name: shape.name, shape };
+    if (types.every((type) => isSubtype(type, candidate))) return candidate;
+  }
+  return undefined;
 }
 
 export const isNumber = (type: Type) => type.kind === "Int" || type.kind === "Double";
@@ -65,6 +89,7 @@ const KO: Record<string, string> = {
   MutableList: "바꿀 수 있는 목록",
   ArrayDeque: "덱",
   IntRange: "범위",
+  Class: "클래스",
 };
 
 /** Kotlin's name with a Korean hint, for error messages: `Int(정수)`, `MutableList<Int>(바꿀 수 있는 목록)`. */

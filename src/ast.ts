@@ -7,10 +7,15 @@ export type Program = { kind: "Program"; body: Stmt[]; span: Span };
 
 export type TypeRef = { kind: "TypeRef"; name: string; args: TypeRef[]; nullable: boolean; span: Span };
 
-export type Stmt = VarDecl | Assign | ExprStmt | While | For | Jump | FunDecl | Return;
+export type Stmt = VarDecl | Assign | ExprStmt | While | For | Jump | FunDecl | Return | ClassDecl;
+
+/** `private`, `protected`, `open`, `override`, `abstract` in front of a declaration. */
+export type Modifiers = { visibility: "private" | "protected" | null; open: boolean; override: boolean; abstract: boolean; span: Span | null };
 
 export type VarDecl = {
   kind: "VarDecl";
+  /** Only for a property in a class body. */
+  modifiers: Modifiers;
   mutable: boolean;
   name: Ident;
   type: TypeRef | null;
@@ -20,7 +25,7 @@ export type VarDecl = {
 
 export type AssignOp = "=" | "+=" | "-=" | "*=" | "/=" | "%=";
 
-export type Assign = { kind: "Assign"; target: Name | Index; op: AssignOp; value: Expr; span: Span };
+export type Assign = { kind: "Assign"; target: Name | Index | Member; op: AssignOp; value: Expr; span: Span };
 
 export type ExprStmt = { kind: "ExprStmt"; expr: Expr; span: Span };
 
@@ -36,7 +41,31 @@ export type Jump = { kind: "Break" | "Continue"; span: Span };
 export type Param = { kind: "Param"; name: Ident; type: TypeRef; span: Span };
 
 /** `fun name(a: Int): Int { ... }`. Without a return type it returns nothing (Unit). */
-export type FunDecl = { kind: "FunDecl"; name: Ident; params: Param[]; returns: TypeRef | null; body: Block; span: Span };
+export type FunDecl = {
+  kind: "FunDecl";
+  modifiers: Modifiers;
+  name: Ident;
+  params: Param[];
+  returns: TypeRef | null;
+  body: Block;
+  span: Span;
+};
+
+/** A constructor parameter; with `val` or `var` it is also a property. */
+export type CtorParam = { kind: "CtorParam"; modifiers: Modifiers; property: "val" | "var" | null; name: Ident; type: TypeRef; span: Span };
+
+/** `class B(x: Int) : A(x)` — the parent and the values its constructor gets. */
+export type SuperCall = { kind: "SuperCall"; name: Ident; args: Expr[]; span: Span };
+
+export type ClassDecl = {
+  kind: "ClassDecl";
+  modifiers: Modifiers;
+  name: Ident;
+  params: CtorParam[];
+  parent: SuperCall | null;
+  members: (VarDecl | FunDecl)[];
+  span: Span;
+};
 
 export type Return = { kind: "Return"; value: Expr | null; span: Span };
 
@@ -56,7 +85,9 @@ export type Expr =
   | When
   | Range
   | Member
-  | Index;
+  | Index
+  | This
+  | Super;
 
 export type IntLit = { kind: "IntLit"; value: number; span: Span };
 export type DoubleLit = { kind: "DoubleLit"; value: number; span: Span };
@@ -82,6 +113,12 @@ export type Call = { kind: "Call"; callee: Name | Member; typeArgs: TypeRef[]; a
 
 /** `object.name`: a property such as `list.size`, or the method of a Call. */
 export type Member = { kind: "Member"; object: Expr; name: Ident; span: Span };
+
+/** `this` inside a class. */
+export type This = { kind: "This"; span: Span };
+
+/** `super`, which only stands in front of `.method(...)`. */
+export type Super = { kind: "Super"; span: Span };
 
 /** `object[index]`. */
 export type Index = { kind: "Index"; object: Expr; index: Expr; span: Span };
