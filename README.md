@@ -91,18 +91,20 @@ fun main() {
 
 ```
 소스(.kt / .kts)
-  → 토큰 → AST          레벨별 문법 검사, 한국어 오류
+  → 토큰 → AST          한국어 오류
+  → 레벨 검사, 타입 검사  레벨에 열린 문법인지, Kotlin 타입 규칙에 맞는지
   → IR                  Kotlin 의미 하나로 고정
   → JavaScript + 런타임  Kotlin 표준 API와 의미(Int 32비트, 정수 나눗셈, 출력 형식)를 JS로 구현
   → 브라우저 실행과 단계별 시각화
 ```
 
-ELOS의 파이프라인(TypeScript, Bun, 골든 테스트)을 바탕으로 다시 만듭니다.
+ELOS의 파이프라인(TypeScript, Bun, 골든 테스트)을 바탕으로 다시 만듭니다. 자세한 설계는 [docs/DESIGN.md](docs/DESIGN.md), 작업 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
 
 ## 폴더
 
 | 경로 | 내용 |
 |---|---|
+| [docs/DESIGN.md](docs/DESIGN.md) | 컴파일러 설계와 만드는 순서 |
 | [docs/SYNTAX.md](docs/SYNTAX.md) | 레벨별로 쓸 수 있는 Kotlin 문법과 표준 API |
 | [docs/ERRORS.md](docs/ERRORS.md) | 한국어 오류 메시지 설계 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정 기록 |
