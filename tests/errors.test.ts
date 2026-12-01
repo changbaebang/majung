@@ -62,8 +62,8 @@ for (const [what, body, message] of compileErrors) {
 }
 
 test("a level that is not built yet", () => {
-  expect(compile("// 레벨 4\nprintln(1)\n").error?.message).toBe(
-    "1:1 level M-LEVEL-002: 레벨 4은 아직 만들고 있어요. 지금 마중은 레벨 3까지 실행할 수 있어요.",
+  expect(compile("// 레벨 5\nprintln(1)\n").error?.message).toBe(
+    "1:1 level M-LEVEL-002: 레벨 5은 아직 만들고 있어요. 지금 마중은 레벨 4까지 실행할 수 있어요.",
   );
 });
 
@@ -176,3 +176,59 @@ test("a deep recursion that stops still works", () => {
   const compiled = compile(LEVEL_3 + "fun sum(n: Int): Int {\n    if (n == 0) return 0\n    return n + sum(n - 1)\n}\nprintln(sum(2000))\n");
   expect(run(compiled.js!)).toEqual({ output: ["2001000"], error: null });
 });
+
+const LEVEL_4 = "// 레벨 4\n";
+
+const level4Errors: [string, string, string][] = [
+  ["a member before level 4", 'val s: String = "a"\nprintln(s.length)\n', "3:11 check M-LEVEL-003: . 뒤에 이름을 쓰는 것은(는) 레벨 4에서 배워요. 이 파일은 레벨 3이에요."],
+  ["an index before level 4", 'println("ab"[0])\n', "2:9 check M-LEVEL-003: [ ]은(는) 레벨 4에서 배워요. 이 파일은 레벨 3이에요."],
+  ["a member String does not have", 'val s: String = "a"\nprintln(s.size)\n', "3:11 check M-MEMBER-001: String(문자열)에는 size이(가) 없어요."],
+  ["a property called like a method", "val xs: List<Int> = listOf(1)\nprintln(xs.size())\n", "3:12 check M-MEMBER-003: size은(는) ( ) 없이 써요. 예: x.size"],
+  ["a method read like a property", "val xs: List<Int> = listOf(1)\nprintln(xs.isEmpty)\n", "3:12 check M-MEMBER-004: isEmpty은(는) isEmpty()처럼 ( )를 붙여 불러요."],
+  ["adding to a List", "val xs: List<Int> = listOf(1)\nxs.add(2)\n", "3:4 check M-MEMBER-005: List(목록)는 바꿀 수 없어서 add이(가) 없어요. 바꾸려면 mutableListOf로 만들어요."],
+  ["changing a List's element", "val xs: List<Int> = listOf(1)\nxs[0] = 2\n", "3:1 check M-MEMBER-005: List(목록)는 바꿀 수 없어요. 바꾸려면 mutableListOf로 만들어요."],
+  ["removeLast on a MutableList", "val xs: MutableList<Int> = mutableListOf(1)\nxs.removeLast()\n", "3:4 check M-MEMBER-002: removeLast은(는) ArrayDeque에 있어요. MutableList에서는 removeAt(list.size - 1)처럼 써요."],
+  ["an empty list with no type", "val n: Int = mutableListOf().size\n", "2:14 check M-TYPE-014: 빈 mutableListOf()은 안에 담을 타입을 알려 줘야 해요. 예: mutableListOf<Int>() 또는 val xs: MutableList<Int> = mutableListOf()"],
+  ["values of two types in a list", 'val xs: List<Int> = listOf(1, "a")\n', "2:31 check M-TYPE-019: 목록에 넣는 값들은 타입이 같아야 해요. Int(정수) 목록에 String(문자열)이(가) 왔어요."],
+  ["a List where a MutableList is wanted", "val xs: MutableList<Int> = listOf(1)\n", "2:28 check M-TYPE-001: xs에는 MutableList<Int>(바꿀 수 있는 목록)을(를) 담아야 하는데 List<Int>(목록)이(가) 왔어요."],
+  ["a Double as an index", "val xs: List<Int> = listOf(1)\nprintln(xs[1.0])\n", "3:12 check M-TYPE-017: [ ] 안에는 Int(정수) 칸 번호를 써요. 지금은 Double(소수)이에요."],
+  ["an index on an Int", "val n: Int = 1\nprintln(n[0])\n", "3:9 check M-TYPE-016: [ ]는 목록과 문자열에만 써요. 지금은 Int(정수)이에요."],
+  ["changing a letter of a String", "val s: String = \"ab\"\ns[0] = 'c'\n", "3:1 check M-TYPE-015: 문자열 안의 글자는 바꿀 수 없어요. 새 문자열을 만들어 주세요."],
+  ["adding the wrong type", 'val xs: MutableList<Int> = mutableListOf()\nxs.add("a")\n', "3:8 check M-TYPE-012: add에는 Int(정수)을(를) 넣어야 하는데 String(문자열)이(가) 왔어요."],
+  ["sorting Booleans", "val bs: List<Boolean> = listOf(true)\nprintln(bs.sorted())\n", "3:12 check M-TYPE-018: Boolean(참/거짓)은(는) 크기 순서가 없어서 sorted()할 수 없어요."],
+  ["indices outside a for", "val xs: List<Int> = listOf(1)\nprintln(xs.indices)\n", "3:9 check M-TYPE-006: indices은(는) for (i in list.indices)처럼 for 안에서만 써요."],
+  ["a for over an Int", "for (x in 5) println(x)\n", "2:11 check M-TYPE-020: for로 돌 수 있는 것은 범위, 목록, 문자열이에요. 지금은 Int(정수)이에요."],
+  ["<> on the program's own function", "fun f(): Int {\n    return 1\n}\nprintln(f<Int>())\n", "5:9 check M-CALL-004: < >로 타입을 적는 것은 listOf, mutableListOf, ArrayDeque에만 써요."],
+  ["maxOf of an Int and a Double", "println(maxOf(1, 2.0))\n", "2:9 check M-TYPE-002: maxOf에는 같은 타입의 수 2개를 넣어요. 지금은 Int(정수)와(과) Double(소수)이에요."],
+  ["a value in ArrayDeque()", "val d: ArrayDeque<Int> = ArrayDeque(1)\n", "2:26 check M-CALL-001: ArrayDeque()에는 값을 넣지 않아요. 만든 다음에 addLast로 넣어요."],
+  ["= after something that cannot change", "listOf(1).size = 3\n", "2:16 parse M-PARSE-009: = 왼쪽에는 변수 이름이나 목록[칸]이 와야 해요."],
+  ["a List type without what it holds", "val xs: List = listOf(1)\n", "2:9 check M-TYPE-003: List에는 안에 담을 타입을 하나 적어요. 예: List<Int>"],
+  ["a List compared with an Int", "println(listOf(1) == 1)\n", "2:9 check M-TYPE-002: List<Int>(목록)와(과) Int(정수)은(는) ==로 비교할 수 없어요."],
+];
+
+for (const [what, body, message] of level4Errors) {
+  test(`level 4 compile error: ${what}`, () => {
+    const source = what.endsWith("before level 4") ? LEVEL_3 + body : LEVEL_4 + body;
+    expect(compile(source).error?.message).toBe(message);
+  });
+}
+
+const level4RunErrors: [string, string, string, string[]][] = [
+  ["an index past the end", "val xs: List<Int> = listOf(1, 2)\nprintln(xs[2])\n", "3:9 run IndexOutOfBoundsException: 목록의 칸 번호는 0부터 1까지인데 2번 칸을 찾았어요.", []],
+  ["an index into an empty list", "val xs: MutableList<Int> = mutableListOf()\nxs[0] = 1\n", "3:1 run IndexOutOfBoundsException: 목록이 비어 있는데 0번 칸을 찾았어요.", []],
+  ["removeAt past the end", "val xs: MutableList<Int> = mutableListOf(1)\nxs.removeAt(-1)\n", "3:1 run IndexOutOfBoundsException: 목록의 칸 번호는 0부터 0까지인데 -1번 칸을 찾았어요.", []],
+  ["taking from an empty deque", "val d: ArrayDeque<Int> = ArrayDeque()\nprintln(d.removeFirst())\n", "3:9 run NoSuchElementException: 비어 있어서 꺼낼 것이 없어요.", []],
+  ["looking into an empty deque", "val d: ArrayDeque<Int> = ArrayDeque()\nprintln(d.last())\n", "3:9 run NoSuchElementException: 비어 있어서 볼 것이 없어요.", []],
+  ["a letter past the end", 'println("ab"[5])\n', "2:9 run StringIndexOutOfBoundsException: 문자열의 칸 번호는 0부터 1까지인데 5번 칸을 찾았어요.", []],
+  ["text that is not a number", 'println("12a".toInt())\n', '2:9 run NumberFormatException: "12a"은(는) Int로 바꿀 수 없어요.', []],
+  ["a number too big for Int", 'println("2147483648".toInt())\n', '2:9 run NumberFormatException: "2147483648"은(는) Int로 바꿀 수 없어요.', []],
+  ["adding while going over a list", "val xs: MutableList<Int> = mutableListOf(1, 2, 3)\nfor (x in xs) {\n    println(x)\n    if (x == 1) xs.add(4)\n}\n", "3:1 run ConcurrentModificationException: for로 도는 동안 목록이 바뀌었어요. 다 돈 다음에 바꾸거나, 칸 번호(indices)로 돌아 보세요.", ["1"]],
+];
+
+for (const [what, body, message, printed] of level4RunErrors) {
+  test(`level 4 run error: ${what}`, () => {
+    const compiled = compile(LEVEL_4 + body);
+    expect(compiled.error).toBeNull();
+    expect(run(compiled.js!)).toEqual({ output: printed, error: message });
+  });
+}

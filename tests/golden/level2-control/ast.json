@@ -54,6 +54,7 @@
                   "name": "println",
                   "span": "4:5 51-58"
                 },
+                "typeArgs": [],
                 "args": [
                   {
                     "kind": "Template",
@@ -129,6 +130,7 @@
                           "name": "println",
                           "span": "7:5 112-119"
                         },
+                        "typeArgs": [],
                         "args": [
                           {
                             "kind": "Template",
@@ -162,6 +164,7 @@
                           "name": "println",
                           "span": "10:5 138-145"
                         },
+                        "typeArgs": [],
                         "args": [
                           {
                             "kind": "Template",
@@ -409,6 +412,7 @@
           "name": "println",
           "span": "21:1 302-309"
         },
+        "typeArgs": [],
         "args": [
           {
             "kind": "Template",
@@ -479,6 +483,7 @@
                 "name": "print",
                 "span": "23:17 340-345"
               },
+              "typeArgs": [],
               "args": [
                 {
                   "kind": "Name",
@@ -505,6 +510,7 @@
           "name": "println",
           "span": "24:1 349-356"
         },
+        "typeArgs": [],
         "args": [],
         "span": "24:1 349-358"
       },
@@ -581,6 +587,7 @@
                 "name": "print",
                 "span": "27:5 420-425"
               },
+              "typeArgs": [],
               "args": [
                 {
                   "kind": "Template",
@@ -622,6 +629,7 @@
           "name": "println",
           "span": "29:1 438-445"
         },
+        "typeArgs": [],
         "args": [],
         "span": "29:1 438-447"
       },
@@ -693,6 +701,7 @@
                   "name": "println",
                   "span": "32:5 499-506"
                 },
+                "typeArgs": [],
                 "args": [
                   {
                     "kind": "Template",
@@ -742,6 +751,7 @@
           "name": "println",
           "span": "35:1 526-533"
         },
+        "typeArgs": [],
         "args": [
           {
             "kind": "Name",
