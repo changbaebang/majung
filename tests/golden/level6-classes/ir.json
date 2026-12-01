@@ -1,0 +1,572 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "Class",
+      "name": "Shape",
+      "parent": null,
+      "params": [
+        "name"
+      ],
+      "superArgs": [],
+      "fields": [
+        {
+          "field": "$name",
+          "value": {
+            "kind": "Local",
+            "name": "name",
+            "type": "String",
+            "span": "2:22 29-33"
+          },
+          "span": "2:18 25-41"
+        },
+        {
+          "field": "$drawn",
+          "value": {
+            "kind": "Int",
+            "value": 0,
+            "type": "Int",
+            "span": "3:27 71-72"
+          },
+          "span": "3:5 49-72"
+        }
+      ],
+      "methods": [
+        {
+          "js": "area",
+          "label": "Shape.area",
+          "params": [],
+          "body": [
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "Double",
+                "value": 0,
+                "type": "Double",
+                "span": "6:16 119-122"
+              },
+              "span": "6:9 112-122"
+            }
+          ],
+          "span": "5:5 78-128"
+        },
+        {
+          "js": "draw",
+          "label": "Shape.draw",
+          "params": [],
+          "body": [
+            {
+              "kind": "SetField",
+              "object": {
+                "kind": "This",
+                "type": "",
+                "span": "10:9 163-168"
+              },
+              "field": "$drawn",
+              "value": {
+                "kind": "IntAdd",
+                "left": {
+                  "kind": "GetField",
+                  "object": {
+                    "kind": "This",
+                    "type": "",
+                    "span": "10:9 163-168"
+                  },
+                  "field": "$drawn",
+                  "type": "Int",
+                  "span": "10:9 163-168"
+                },
+                "right": {
+                  "kind": "Int",
+                  "value": 1,
+                  "type": "Int",
+                  "span": "10:18 172-173"
+                },
+                "type": "Int",
+                "span": "10:9 163-173"
+              },
+              "span": "10:9 163-173"
+            },
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "GetField",
+                      "object": {
+                        "kind": "This",
+                        "type": "Shape",
+                        "span": "11:18 191-195"
+                      },
+                      "field": "$name",
+                      "type": "String",
+                      "span": "11:18 191-195"
+                    },
+                    "span": "11:17 190-195"
+                  },
+                  {
+                    "kind": "Text",
+                    "value": " ",
+                    "span": "11:22 195-196"
+                  },
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "CallMethod",
+                      "receiver": {
+                        "kind": "This",
+                        "type": "Shape",
+                        "span": "11:25 198-202"
+                      },
+                      "method": "area",
+                      "args": [],
+                      "type": "Double",
+                      "span": "11:25 198-204"
+                    },
+                    "span": "11:23 196-205"
+                  }
+                ],
+                "type": "String",
+                "span": "11:16 189-206"
+              },
+              "span": "11:9 182-206"
+            }
+          ],
+          "span": "9:5 134-212"
+        },
+        {
+          "js": "toString",
+          "label": "Shape.toString",
+          "params": [],
+          "body": [
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "GetField",
+                      "object": {
+                        "kind": "This",
+                        "type": "Shape",
+                        "span": "15:18 269-273"
+                      },
+                      "field": "$name",
+                      "type": "String",
+                      "span": "15:18 269-273"
+                    },
+                    "span": "15:17 268-273"
+                  },
+                  {
+                    "kind": "Text",
+                    "value": "(",
+                    "span": "15:22 273-274"
+                  },
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "GetField",
+                      "object": {
+                        "kind": "This",
+                        "type": "Shape",
+                        "span": "15:25 276-281"
+                      },
+                      "field": "$drawn",
+                      "type": "Int",
+                      "span": "15:25 276-281"
+                    },
+                    "span": "15:23 274-282"
+                  },
+                  {
+                    "kind": "Text",
+                    "value": "번 그림)",
+                    "span": "15:31 282-287"
+                  }
+                ],
+                "type": "String",
+                "span": "15:16 267-288"
+              },
+              "span": "15:9 260-288"
+            }
+          ],
+          "span": "14:5 218-294"
+        }
+      ],
+      "span": "2:1 8-296"
+    },
+    {
+      "kind": "Class",
+      "name": "Square",
+      "parent": "Shape",
+      "params": [
+        "side"
+      ],
+      "superArgs": [
+        {
+          "kind": "Concat",
+          "parts": [
+            {
+              "kind": "Text",
+              "value": "정사각형",
+              "span": "19:49 346-350"
+            }
+          ],
+          "type": "String",
+          "span": "19:48 345-351"
+        }
+      ],
+      "fields": [
+        {
+          "field": "$Square$side",
+          "value": {
+            "kind": "Local",
+            "name": "side",
+            "type": "Double",
+            "span": "19:26 323-327"
+          },
+          "span": "19:14 311-335"
+        }
+      ],
+      "methods": [
+        {
+          "js": "area",
+          "label": "Square.area",
+          "params": [],
+          "body": [
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "DoubleMul",
+                "left": {
+                  "kind": "GetField",
+                  "object": {
+                    "kind": "This",
+                    "type": "Square",
+                    "span": "21:16 404-408"
+                  },
+                  "field": "$Square$side",
+                  "type": "Double",
+                  "span": "21:16 404-408"
+                },
+                "right": {
+                  "kind": "GetField",
+                  "object": {
+                    "kind": "This",
+                    "type": "Square",
+                    "span": "21:23 411-415"
+                  },
+                  "field": "$Square$side",
+                  "type": "Double",
+                  "span": "21:23 411-415"
+                },
+                "type": "Double",
+                "span": "21:16 404-415"
+              },
+              "span": "21:9 397-415"
+            }
+          ],
+          "span": "20:5 359-421"
+        }
+      ],
+      "span": "19:1 298-423"
+    },
+    {
+      "kind": "Class",
+      "name": "Circle",
+      "parent": "Shape",
+      "params": [
+        "r"
+      ],
+      "superArgs": [
+        {
+          "kind": "Concat",
+          "parts": [
+            {
+              "kind": "Text",
+              "value": "원",
+              "span": "25:34 458-459"
+            }
+          ],
+          "type": "String",
+          "span": "25:33 457-460"
+        }
+      ],
+      "fields": [
+        {
+          "field": "$Circle$radius",
+          "value": {
+            "kind": "Local",
+            "name": "r",
+            "type": "Double",
+            "span": "26:26 489-490"
+          },
+          "span": "26:5 468-490"
+        }
+      ],
+      "methods": [
+        {
+          "js": "area",
+          "label": "Circle.area",
+          "params": [],
+          "body": [
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "DoubleMul",
+                "left": {
+                  "kind": "DoubleMul",
+                  "left": {
+                    "kind": "Double",
+                    "value": 3,
+                    "type": "Double",
+                    "span": "29:16 541-544"
+                  },
+                  "right": {
+                    "kind": "GetField",
+                    "object": {
+                      "kind": "This",
+                      "type": "Circle",
+                      "span": "29:22 547-553"
+                    },
+                    "field": "$Circle$radius",
+                    "type": "Double",
+                    "span": "29:22 547-553"
+                  },
+                  "type": "Double",
+                  "span": "29:16 541-553"
+                },
+                "right": {
+                  "kind": "GetField",
+                  "object": {
+                    "kind": "This",
+                    "type": "Circle",
+                    "span": "29:31 556-562"
+                  },
+                  "field": "$Circle$radius",
+                  "type": "Double",
+                  "span": "29:31 556-562"
+                },
+                "type": "Double",
+                "span": "29:16 541-562"
+              },
+              "span": "29:9 534-562"
+            }
+          ],
+          "span": "28:5 496-568"
+        },
+        {
+          "js": "twice",
+          "label": "Circle.twice",
+          "params": [],
+          "body": [
+            {
+              "kind": "Return",
+              "value": {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "CallSuper",
+                      "method": "toString",
+                      "args": [],
+                      "type": "String",
+                      "span": "33:16 611-627"
+                    },
+                    "span": "33:16 611-627"
+                  },
+                  {
+                    "kind": "Text",
+                    "value": "/",
+                    "span": "33:36 631-632"
+                  },
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "CallMethod",
+                      "receiver": {
+                        "kind": "This",
+                        "type": "Circle",
+                        "span": "33:41 636-640"
+                      },
+                      "method": "draw",
+                      "args": [],
+                      "type": "String",
+                      "span": "33:41 636-647"
+                    },
+                    "span": "33:41 636-647"
+                  }
+                ],
+                "type": "String",
+                "span": "33:16 611-647"
+              },
+              "span": "33:9 604-647"
+            }
+          ],
+          "span": "32:5 574-653"
+        }
+      ],
+      "span": "25:1 425-655"
+    },
+    {
+      "kind": "Function",
+      "name": "main",
+      "params": [],
+      "body": [
+        {
+          "kind": "Declare",
+          "name": "shapes",
+          "mutable": false,
+          "type": "List<Shape>",
+          "value": {
+            "kind": "NewList",
+            "items": [
+              {
+                "kind": "New",
+                "className": "Square",
+                "args": [
+                  {
+                    "kind": "Double",
+                    "value": 2,
+                    "type": "Double",
+                    "span": "38:32 701-704"
+                  }
+                ],
+                "type": "Square",
+                "span": "38:25 694-705"
+              },
+              {
+                "kind": "New",
+                "className": "Circle",
+                "args": [
+                  {
+                    "kind": "Double",
+                    "value": 1,
+                    "type": "Double",
+                    "span": "38:45 714-717"
+                  }
+                ],
+                "type": "Circle",
+                "span": "38:38 707-718"
+              }
+            ],
+            "type": "List<Shape>",
+            "span": "38:18 687-719"
+          },
+          "span": "38:5 674-719"
+        },
+        {
+          "kind": "ForEach",
+          "name": "s",
+          "over": {
+            "kind": "Local",
+            "name": "shapes",
+            "type": "List<Shape>",
+            "span": "39:15 734-740"
+          },
+          "of": "list",
+          "body": [
+            {
+              "kind": "Eval",
+              "expr": {
+                "kind": "CallBuiltin",
+                "name": "println",
+                "args": [
+                  {
+                    "kind": "CallMethod",
+                    "receiver": {
+                      "kind": "Local",
+                      "name": "s",
+                      "type": "Shape",
+                      "span": "40:17 760-761"
+                    },
+                    "method": "draw",
+                    "args": [],
+                    "type": "String",
+                    "span": "40:17 760-768"
+                  }
+                ],
+                "type": "Unit",
+                "span": "40:9 752-769"
+              },
+              "span": "40:9 752-769"
+            }
+          ],
+          "span": "39:5 724-775"
+        },
+        {
+          "kind": "Declare",
+          "name": "c",
+          "mutable": false,
+          "type": "Circle",
+          "value": {
+            "kind": "New",
+            "className": "Circle",
+            "args": [
+              {
+                "kind": "Double",
+                "value": 2,
+                "type": "Double",
+                "span": "42:20 795-798"
+              }
+            ],
+            "type": "Circle",
+            "span": "42:13 788-799"
+          },
+          "span": "42:5 780-799"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "CallMethod",
+                "receiver": {
+                  "kind": "Local",
+                  "name": "c",
+                  "type": "Circle",
+                  "span": "43:13 812-813"
+                },
+                "method": "twice",
+                "args": [],
+                "type": "String",
+                "span": "43:13 812-821"
+              }
+            ],
+            "type": "Unit",
+            "span": "43:5 804-822"
+          },
+          "span": "43:5 804-822"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Local",
+                "name": "shapes",
+                "type": "List<Shape>",
+                "span": "44:13 835-841"
+              }
+            ],
+            "type": "Unit",
+            "span": "44:5 827-842"
+          },
+          "span": "44:5 827-842"
+        }
+      ],
+      "span": "37:1 657-844"
+    }
+  ],
+  "entry": "main",
+  "span": "2:1 8-845"
+}

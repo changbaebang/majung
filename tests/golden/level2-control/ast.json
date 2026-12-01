@@ -3,6 +3,13 @@
   "body": [
     {
       "kind": "VarDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
       "mutable": false,
       "name": {
         "kind": "Ident",
@@ -200,6 +207,13 @@
     },
     {
       "kind": "VarDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
       "mutable": true,
       "name": {
         "kind": "Ident",
@@ -222,6 +236,13 @@
     },
     {
       "kind": "VarDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
       "mutable": true,
       "name": {
         "kind": "Ident",
@@ -548,6 +569,13 @@
         "body": [
           {
             "kind": "VarDecl",
+            "modifiers": {
+              "visibility": null,
+              "open": false,
+              "override": false,
+              "abstract": false,
+              "span": null
+            },
             "mutable": false,
             "name": {
               "kind": "Ident",
@@ -637,6 +665,13 @@
     },
     {
       "kind": "VarDecl",
+      "modifiers": {
+        "visibility": null,
+        "open": false,
+        "override": false,
+        "abstract": false,
+        "span": null
+      },
       "mutable": false,
       "name": {
         "kind": "Ident",

@@ -24,7 +24,8 @@ const compileErrors: [string, string, string][] = [
   // parse
   ["a declaration without a name", "val = 3\n", '2:5 parse M-PARSE-001: 변수 이름이(가) 와야 하는데 "="이(가) 있어요.'],
   ["two statements on one line", "println(1) println(2)\n", '2:12 parse M-PARSE-001: 줄 끝이(가) 와야 하는데 "println"이(가) 있어요.'],
-  ["a keyword of a level that is not built yet", "class A\n", '2:1 parse M-PARSE-002: "class"은(는) 레벨 5에서 배워요. 아직 마중이 지원하지 않아요.'],
+  ["a keyword of a level that is not built yet", "interface A\n", '2:1 parse M-PARSE-002: "interface"은(는) 레벨 7에서 배워요. 아직 마중이 지원하지 않아요.'],
+  ["a class before level 5", "class A\n", "2:1 check M-LEVEL-003: class은(는) 레벨 5에서 배워요. 이 파일은 레벨 1이에요."],
   ["a function before level 3", "fun f() {\n}\n", "2:1 check M-LEVEL-003: fun은(는) 레벨 3에서 배워요. 이 파일은 레벨 1이에요."],
   ["++", "var n: Int = 1\nn++\n", "3:2 parse M-PARSE-003: ++는 쓰지 않아요. x += 1처럼 써 주세요."],
   ["an empty ${}", 'println("${}")\n', "2:10 parse M-PARSE-001: ${ } 안에 식이 와야 해요."],
@@ -62,8 +63,8 @@ for (const [what, body, message] of compileErrors) {
 }
 
 test("a level that is not built yet", () => {
-  expect(compile("// 레벨 5\nprintln(1)\n").error?.message).toBe(
-    "1:1 level M-LEVEL-002: 레벨 5은 아직 만들고 있어요. 지금 마중은 레벨 4까지 실행할 수 있어요.",
+  expect(compile("// 레벨 7\nprintln(1)\n").error?.message).toBe(
+    "1:1 level M-LEVEL-002: 레벨 7은 아직 만들고 있어요. 지금 마중은 레벨 6까지 실행할 수 있어요.",
   );
 });
 
@@ -201,7 +202,8 @@ const level4Errors: [string, string, string][] = [
   ["<> on the program's own function", "fun f(): Int {\n    return 1\n}\nprintln(f<Int>())\n", "5:9 check M-CALL-004: < >로 타입을 적는 것은 listOf, mutableListOf, ArrayDeque에만 써요."],
   ["maxOf of an Int and a Double", "println(maxOf(1, 2.0))\n", "2:9 check M-TYPE-002: maxOf에는 같은 타입의 수 2개를 넣어요. 지금은 Int(정수)와(과) Double(소수)이에요."],
   ["a value in ArrayDeque()", "val d: ArrayDeque<Int> = ArrayDeque(1)\n", "2:26 check M-CALL-001: ArrayDeque()에는 값을 넣지 않아요. 만든 다음에 addLast로 넣어요."],
-  ["= after something that cannot change", "listOf(1).size = 3\n", "2:16 parse M-PARSE-009: = 왼쪽에는 변수 이름이나 목록[칸]이 와야 해요."],
+  ["= after something that cannot change", "listOf(1) = 3\n", "2:11 parse M-PARSE-009: = 왼쪽에는 변수 이름, 목록[칸], 객체.프로퍼티가 와야 해요."],
+  ["changing the size of a list", "listOf(1).size = 3\n", "2:1 check M-TYPE-023: List<Int>(목록)의 size은(는) 바꿀 수 없어요."],
   ["a List type without what it holds", "val xs: List = listOf(1)\n", "2:9 check M-TYPE-003: List에는 안에 담을 타입을 하나 적어요. 예: List<Int>"],
   ["a List compared with an Int", "println(listOf(1) == 1)\n", "2:9 check M-TYPE-002: List<Int>(목록)와(과) Int(정수)은(는) ==로 비교할 수 없어요."],
 ];
@@ -232,3 +234,73 @@ for (const [what, body, message, printed] of level4RunErrors) {
     expect(run(compiled.js!)).toEqual({ output: printed, error: message });
   });
 }
+
+const LEVEL_5 = "// 레벨 5\n";
+const LEVEL_6 = "// 레벨 6\n";
+
+const classErrors: [string, string, string][] = [
+  ["a statement outside main", LEVEL_5 + "println(1)\nfun main() {\n}\n", "2:1 check M-STMT-005: 레벨 5부터는 문장을 fun main() { } 안에 써요. 파일 맨 바깥에는 함수와 클래스만 둬요."],
+  ["no main", LEVEL_5 + "fun f() {\n}\n", "2:1 check M-FUN-005: 레벨 5부터는 fun main() { ... }에서 프로그램이 시작해요. main 함수를 만들어 주세요."],
+  ["main with a parameter", LEVEL_5 + "fun main(x: Int) {\n}\n", "2:5 check M-FUN-006: main은 매개변수와 반환 타입 없이 fun main() { ... }처럼 만들어요."],
+  ["a class inside main", LEVEL_5 + "fun main() {\n    class A\n}\n", "3:11 check M-FUN-002: 클래스는 파일 맨 바깥에서만 만들어요."],
+  ["private on a top-level function", LEVEL_5 + "private fun f() {\n}\nfun main() {\n}\n", "2:1 check M-MOD-001: private, open 같은 말은 클래스와 클래스 안의 프로퍼티, 메서드에만 붙여요."],
+  ["an unknown class", LEVEL_5 + "fun main() {\n    val p = Pointt(1)\n}\n", "3:13 check M-NAME-001: Pointt이라는 함수나 클래스를 찾을 수 없어요. 철자가 맞는지 확인해 보세요."],
+  ["too few constructor values", LEVEL_5 + "class P(val x: Int)\nfun main() {\n    val p = P()\n}\n", "4:13 check M-CALL-001: P에는 값을 1개 넣어요. 지금은 0개예요."],
+  ["a constructor value of the wrong type", LEVEL_5 + 'class P(val x: Int)\nfun main() {\n    val p = P("a")\n}\n', "4:15 check M-TYPE-012: P의 x에는 Int(정수)을(를) 넣어야 하는데 String(문자열)이(가) 왔어요."],
+  ["changing a val property", LEVEL_5 + "class P(val x: Int)\nfun main() {\n    val p = P(1)\n    p.x = 2\n}\n", "5:5 check M-VAL-004: P의 x은(는) val이라 바꿀 수 없어요. 바꾸려면 var로 만들어요."],
+  ["a private property from outside", LEVEL_5 + "class P(private val x: Int)\nfun main() {\n    println(P(1).x)\n}\n", "4:18 check M-ACCESS-001: x은(는) private이라 P 밖에서는 쓸 수 없어요."],
+  ["a private method from outside", LEVEL_5 + "class P {\n    private fun f(): Int {\n        return 1\n    }\n}\nfun main() {\n    println(P().f())\n}\n", "8:17 check M-ACCESS-001: f은(는) private이라 P 밖에서는 쓸 수 없어요."],
+  ["a member the class does not have", LEVEL_5 + "class P\nfun main() {\n    println(P().y)\n}\n", "4:17 check M-MEMBER-001: P(클래스)에는 y이(가) 없어요."],
+  ["a method read like a property", LEVEL_5 + "class P {\n    fun f(): Int {\n        return 1\n    }\n}\nfun main() {\n    println(P().f)\n}\n", "8:17 check M-MEMBER-004: f은(는) 메서드라 f()처럼 ( )를 붙여 불러요."],
+  ["a property called like a method", LEVEL_5 + "class P(val x: Int)\nfun main() {\n    println(P(1).x())\n}\n", "4:18 check M-MEMBER-003: x은(는) 프로퍼티라 ( ) 없이 써요. 예: 객체.x"],
+  ["printing an object without toString", LEVEL_5 + "class P(val x: Int)\nfun main() {\n    println(P(1))\n}\n", "4:13 check M-TYPE-021: P은(는) 출력하는 모양이 정해져 있지 않아요. 클래스 안에 override fun toString(): String { ... }을 만들어 주세요(레벨 6)."],
+  ["a property made further down", LEVEL_5 + "class P {\n    val a = b + 1\n    val b = 2\n}\nfun main() {\n}\n", "3:13 check M-NAME-005: b은(는) 아래쪽에서 만들어요. 위쪽에서 먼저 만든 프로퍼티만 쓸 수 있어요."],
+  ["this outside a class", LEVEL_5 + "fun main() {\n    println(this)\n}\n", "3:13 check M-THIS-001: this는 클래스 안에서만 써요."],
+  ["a plain constructor parameter in a method", LEVEL_5 + "class P(x: Int) {\n    fun f(): Int {\n        return x\n    }\n}\nfun main() {\n}\n", "4:16 check M-NAME-008: x은(는) 생성자 매개변수라 메서드 안에서는 쓸 수 없어요. class P(val x: ...)처럼 val을 붙이면 프로퍼티가 돼요."],
+  ["a variable named like a class", LEVEL_5 + "class Point\nfun main() {\n    val Point = 1\n}\n", "4:9 check M-NAME-006: Point은(는) 클래스 이름이에요. 변수에는 다른 이름을 써 주세요."],
+  ["two classes of one name", LEVEL_5 + "class A\nclass A\nfun main() {\n}\n", "3:7 check M-NAME-002: A이라는 이름은 이미 있어요. 클래스에 다른 이름을 써 주세요."],
+  ["a class named Int", LEVEL_5 + "class Int\nfun main() {\n}\n", "2:7 check M-NAME-002: Int이라는 이름은 이미 있어요. 클래스에 다른 이름을 써 주세요."],
+  ["two methods of one name", LEVEL_5 + "class A {\n    fun f() {\n    }\n    fun f() {\n    }\n}\nfun main() {\n}\n", "5:9 check M-NAME-002: A에 f이라는 메서드가 이미 있어요. 같은 이름의 메서드는 하나만 만들어요."],
+  ["two properties of one name", LEVEL_5 + "class A(val x: Int) {\n    val x = 2\n}\nfun main() {\n}\n", "3:9 check M-NAME-002: A에 x이라는 프로퍼티가 이미 있어요."],
+  ["open before level 6", LEVEL_5 + "open class A\nfun main() {\n}\n", "2:1 check M-LEVEL-003: open은(는) 레벨 6에서 배워요. 이 파일은 레벨 5이에요."],
+  ["inheriting before level 6", LEVEL_5 + "class A\nclass B : A()\nfun main() {\n}\n", "3:11 check M-LEVEL-003: 상속은(는) 레벨 6에서 배워요. 이 파일은 레벨 5이에요."],
+  ["toString before level 6", LEVEL_5 + 'class A {\n    override fun toString(): String {\n        return "a"\n    }\n}\nfun main() {\n}\n', "3:5 check M-LEVEL-003: override은(는) 레벨 6에서 배워요. 이 파일은 레벨 5이에요."],
+  ["inheriting a class that is not open", LEVEL_6 + "class A\nclass B : A()\nfun main() {\n}\n", "3:11 check M-OVERRIDE-006: A은(는) 상속이 막혀 있어요. 부모 클래스에 open을 붙여 open class A처럼 만들어요."],
+  ["inheriting Int", LEVEL_6 + "class B : Int()\nfun main() {\n}\n", "2:11 check M-OVERRIDE-009: Int 같은 기본 타입은 상속할 수 없어요. 상속하지 말고 안에 품어(컴포지션) 써 보세요."],
+  ["a parent without ()", LEVEL_6 + "open class A\nclass B : A\nfun main() {\n}\n", "3:11 parse M-PARSE-010: 부모 클래스 이름 뒤에 ( )를 붙여요. 예: : A()"],
+  ["classes that are each other's parent", LEVEL_6 + "open class A : B()\nopen class B : A()\nfun main() {\n}\n", "2:12 check M-OVERRIDE-008: 클래스들이 서로를 부모로 삼을 수 없어요."],
+  ["a method of the parent's name without override", LEVEL_6 + "open class A {\n    open fun f() {\n    }\n}\nclass B : A() {\n    fun f() {\n    }\n}\nfun main() {\n}\n", "7:9 check M-OVERRIDE-001: 부모 A에 이미 f이(가) 있어요. 다시 정의하려면 override를 붙여요."],
+  ["overriding a method that is not open", LEVEL_6 + "open class A {\n    fun f() {\n    }\n}\nclass B : A() {\n    override fun f() {\n    }\n}\nfun main() {\n}\n", "7:18 check M-OVERRIDE-002: A의 f은(는) 다시 정의할 수 없게 되어 있어요. 부모 메서드에 open을 붙여요."],
+  ["overriding what the parent does not have", LEVEL_6 + "open class A\nclass B : A() {\n    override fun g() {\n    }\n}\nfun main() {\n}\n", "4:18 check M-OVERRIDE-004: 부모에게 다시 정의할 g이(가) 없어요. override를 지우거나 이름을 확인해 보세요."],
+  ["overriding with other parameter types", LEVEL_6 + "open class A {\n    open fun f(x: Int) {\n    }\n}\nclass B : A() {\n    override fun f(x: String) {\n    }\n}\nfun main() {\n}\n", "7:18 check M-OVERRIDE-003: 다시 정의하는 f은(는) 매개변수 타입과 반환 타입이 부모의 것과 같아야 해요."],
+  ["toString without override", LEVEL_6 + 'class A {\n    fun toString(): String {\n        return "a"\n    }\n}\nfun main() {\n}\n', "3:9 check M-OVERRIDE-001: toString은 모든 클래스에 이미 있어요. 다시 정의하려면 override fun toString(): String처럼 override를 붙여요."],
+  ["toString that does not give a String", LEVEL_6 + "class A {\n    override fun toString(): Int {\n        return 1\n    }\n}\nfun main() {\n}\n", "3:18 check M-OVERRIDE-003: toString은 String을 돌려줘야 해요. override fun toString(): String"],
+  ["a property the parent already has", LEVEL_6 + "open class A {\n    var total = 0\n}\nclass B : A() {\n    var total = 1\n}\nfun main() {\n}\n", "6:9 check M-OVERRIDE-005: 부모 A에 이미 total이(가) 있어요. 다른 이름을 써 주세요."],
+  ["the parent's private property", LEVEL_6 + "open class A {\n    private val secret = 1\n}\nclass B : A() {\n    fun f(): Int {\n        return secret\n    }\n}\nfun main() {\n}\n", "7:16 check M-ACCESS-001: secret은(는) private이라 A 밖에서는 쓸 수 없어요."],
+  ["a protected property from outside", LEVEL_6 + "open class A {\n    protected val inner = 1\n}\nfun main() {\n    println(A().inner)\n}\n", "6:17 check M-ACCESS-001: inner은(는) protected라 A과(와) 그 자식 클래스 밖에서는 쓸 수 없어요."],
+  ["super in a class without a parent", LEVEL_6 + "class A {\n    fun f() {\n        super.f()\n    }\n}\nfun main() {\n}\n", "4:9 check M-SUPER-002: A에는 부모 클래스가 없어요."],
+  ["super on its own", LEVEL_6 + "open class A\nclass B : A() {\n    fun f() {\n        println(super)\n    }\n}\nfun main() {\n}\n", "5:17 check M-SUPER-001: super는 super.메서드()처럼 부모의 메서드를 부를 때만 써요."],
+  ["a property in the values for the parent", LEVEL_6 + "open class A(val n: Int)\nclass B : A(size) {\n    val size = 3\n}\nfun main() {\n}\n", "3:13 check M-NAME-007: 부모에게 넘기는 값에는 생성자 매개변수만 쓸 수 있어요. 아직 객체가 만들어지기 전이라 프로퍼티와 메서드는 쓸 수 없어요."],
+  ["too few values for the parent", LEVEL_6 + "open class A(val n: Int)\nclass B : A()\nfun main() {\n}\n", "3:11 check M-CALL-001: A에는 값을 1개 넣어요. 지금은 0개예요."],
+  ["an open property", LEVEL_6 + "open class A {\n    open val x = 1\n}\nfun main() {\n}\n", "3:5 check M-MOD-002: 프로퍼티에는 open, override, abstract를 붙이지 않아요. 메서드에만 붙여요."],
+  ["a private override", LEVEL_6 + "open class A {\n    open fun f() {\n    }\n}\nclass B : A() {\n    private override fun f() {\n    }\n}\nfun main() {\n}\n", "7:5 check M-MOD-001: override하는 메서드에는 private을 붙이지 않아요."],
+];
+
+for (const [what, source, message] of classErrors) {
+  test(`level 5-6 compile error: ${what}`, () => {
+    expect(compile(source).error?.message).toBe(message);
+  });
+}
+
+test("run error: a method that calls itself forever names its class", () => {
+  const compiled = compile(LEVEL_5 + "class A {\n    fun f(): Int {\n        return f()\n    }\n}\nfun main() {\n    println(A().f())\n}\n");
+  expect(compiled.error).toBeNull();
+  expect(run(compiled.js!).error).toBe(
+    "3:5 run StackOverflowError: A.f이(가) 자기 자신을 너무 많이 불렀어요. 멈추는 조건이 있는지 확인해 보세요.",
+  );
+});
+
+test("a run time error inside a method still has its place", () => {
+  const compiled = compile(LEVEL_5 + "class Q {\n    private val items = ArrayDeque<Int>()\n    fun take(): Int {\n        return items.removeFirst()\n    }\n}\nfun main() {\n    println(Q().take())\n}\n");
+  expect(run(compiled.js!).error).toBe("5:16 run NoSuchElementException: 비어 있어서 꺼낼 것이 없어요.");
+});
