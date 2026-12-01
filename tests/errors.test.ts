@@ -24,7 +24,8 @@ const compileErrors: [string, string, string][] = [
   // parse
   ["a declaration without a name", "val = 3\n", '2:5 parse M-PARSE-001: 변수 이름이(가) 와야 하는데 "="이(가) 있어요.'],
   ["two statements on one line", "println(1) println(2)\n", '2:12 parse M-PARSE-001: 줄 끝이(가) 와야 하는데 "println"이(가) 있어요.'],
-  ["a keyword of a level that is not built yet", "fun f() {}\n", '2:1 parse M-PARSE-002: "fun"은(는) 레벨 3에서 배워요. 아직 마중이 지원하지 않아요.'],
+  ["a keyword of a level that is not built yet", "class A\n", '2:1 parse M-PARSE-002: "class"은(는) 레벨 5에서 배워요. 아직 마중이 지원하지 않아요.'],
+  ["a function before level 3", "fun f() {\n}\n", "2:1 check M-LEVEL-003: fun은(는) 레벨 3에서 배워요. 이 파일은 레벨 1이에요."],
   ["++", "var n: Int = 1\nn++\n", "3:2 parse M-PARSE-003: ++는 쓰지 않아요. x += 1처럼 써 주세요."],
   ["an empty ${}", 'println("${}")\n', "2:10 parse M-PARSE-001: ${ } 안에 식이 와야 해요."],
   // check
@@ -61,8 +62,8 @@ for (const [what, body, message] of compileErrors) {
 }
 
 test("a level that is not built yet", () => {
-  expect(compile("// 레벨 3\nprintln(1)\n").error?.message).toBe(
-    "1:1 level M-LEVEL-002: 레벨 3은 아직 만들고 있어요. 지금 마중은 레벨 2까지 실행할 수 있어요.",
+  expect(compile("// 레벨 4\nprintln(1)\n").error?.message).toBe(
+    "1:1 level M-LEVEL-002: 레벨 4은 아직 만들고 있어요. 지금 마중은 레벨 3까지 실행할 수 있어요.",
   );
 });
 
@@ -76,7 +77,7 @@ const level2Errors: [string, string, string][] = [
   ["a branch that ends without a value", "val x: Int = if (true) {\n    println(1)\n} else 2\n", "3:5 check M-TYPE-007: 값으로 쓰는 if는 갈래마다 마지막 줄에 값이 있어야 해요."],
   ["break outside a loop", "break\n", "2:1 check M-STMT-003: break는 반복문(while, for) 안에서만 써요."],
   ["continue in an if outside a loop", "if (true) continue\n", "2:11 check M-STMT-003: continue는 반복문(while, for) 안에서만 써요."],
-  ["break inside a value if", "while (true) {\n    val x: Int = if (true) {\n        break\n        1\n    } else 2\n}\n", "4:9 check M-STMT-002: 값을 내는 if 안에서는 break를 쓸 수 없어요. if를 문장으로 바꿔 보세요."],
+  ["break inside a value if", "while (true) {\n    val x: Int = if (true) {\n        break\n        1\n    } else 2\n}\n", "4:9 check M-STMT-002: 값을 내는 if나 when 안에서는 break를 쓸 수 없어요. 문장으로 바꿔 보세요."],
   ["an Int compared with a Double by ==", "println(1 == 1.0)\n", "2:9 check M-TYPE-002: Int(정수)와(과) Double(소수)은(는) ==로 비교할 수 없어요."],
   ["Booleans compared by <", "println(true < false)\n", "2:9 check M-TYPE-002: Boolean(참/거짓)와(과) Boolean(참/거짓)은(는) <로 비교할 수 없어요."],
   ["&& with an Int", "println(1 && true)\n", "2:9 check M-TYPE-002: &&는 Boolean(참/거짓)끼리만 써요. 지금은 Int(정수)와(과) Boolean(참/거짓)이에요."],
@@ -127,4 +128,51 @@ test("a Double divided by zero is not an error, as in Kotlin", () => {
     output: ["Infinity", "-Infinity"],
     error: null,
   });
+});
+
+const LEVEL_3 = "// 레벨 3\n";
+
+const level3Errors: [string, string, string][] = [
+  ["a function inside a block", "if (true) {\n    fun f() {\n    }\n}\n", "3:9 check M-FUN-002: 함수는 파일 맨 바깥에서만 만들어요."],
+  ["the same function twice", "fun f() {\n}\nfun f() {\n}\n", "4:5 check M-NAME-002: f이라는 함수는 이미 있어요. 다른 이름을 써 주세요."],
+  ["a function named like the standard library", "fun println() {\n}\n", "2:5 check M-NAME-002: println이라는 함수는 이미 있어요. 다른 이름을 써 주세요."],
+  ["the same parameter twice", "fun f(a: Int, a: Int) {\n}\n", "2:15 check M-NAME-002: 매개변수 a이(가) 두 번 있어요. 다른 이름을 써 주세요."],
+  ["a way out without return", "fun f(x: Int): Int {\n    if (x > 0) return 1\n}\n", "2:5 check M-FUN-001: f은(는) Int(정수)을(를) 돌려주는 함수라, 끝나기 전에 꼭 return해야 해요."],
+  ["return outside a function", "return\n", "2:1 check M-STMT-004: return은 함수 안에서만 써요."],
+  ["a value from a function without a return type", "fun f() {\n    return 1\n}\n", "3:12 check M-FUN-003: 값을 돌려주지 않는 함수예요. return 뒤에 값을 쓰지 않아요. 값을 돌려주려면 fun f(): Int처럼 타입을 적어요."],
+  ["return without the value", "fun f(): Int {\n    return\n}\n", "3:5 check M-FUN-004: 이 함수는 Int(정수)을(를) 돌려줘야 해요. return 뒤에 값을 써 주세요."],
+  ["returning the wrong type", 'fun f(): Int {\n    return "a"\n}\n', "3:12 check M-TYPE-011: 이 함수는 Int(정수)을(를) 돌려줘야 하는데 String(문자열)이(가) 왔어요."],
+  ["return inside a value if", "fun f(x: Int): Int {\n    val y: Int = if (x > 0) {\n        return 1\n        2\n    } else 3\n    return y\n}\n", "4:9 check M-STMT-002: 값을 내는 if나 when 안에서는 return을 쓸 수 없어요. 문장으로 바꿔 보세요."],
+  ["a variable from outside the function", "val n: Int = 1\nfun f(): Int {\n    return n\n}\n", "4:12 check M-NAME-003: 함수 안에서는 함수 밖의 변수 n을(를) 쓸 수 없어요. 매개변수로 넘겨 주세요."],
+  ["a call before the function", "println(f())\nfun f(): Int {\n    return 1\n}\n", "2:9 check M-NAME-004: f 함수는 아래쪽에서 만들어요. 쓰기 전에, 위쪽에서 먼저 만들어 주세요."],
+  ["too few values", "fun f(a: Int): Int {\n    return a\n}\nprintln(f())\n", "5:9 check M-CALL-001: f에는 값을 1개 넣어요. 지금은 0개예요."],
+  ["a value of the wrong type", 'fun f(a: Int): Int {\n    return a\n}\nprintln(f("a"))\n', "5:11 check M-TYPE-012: f의 a에는 Int(정수)을(를) 넣어야 하는데 String(문자열)이(가) 왔어요."],
+  ["changing a parameter", "fun f(a: Int) {\n    a = 2\n}\n", "3:5 check M-VAL-003: a은(는) 매개변수라 바꿀 수 없어요. var로 새 변수를 만들어 써 보세요."],
+  ["an expression body", "fun f(): Int = 1\n", "2:14 parse M-PARSE-007: fun f() = ... 모양은 쓰지 않아요. { return ... }처럼 써 주세요."],
+  ["printing what a Unit function gives", "fun f() {\n}\nprintln(f())\n", "4:9 check M-TYPE-004: 값이 없는 것(Unit)은 출력하거나 문자열에 넣을 수 없어요."],
+  ["a value when without else", "val x: Int = when (1) {\n    1 -> 2\n}\n", "2:14 check M-WHEN-002: 값으로 쓰는 when에는 else가 꼭 있어야 해요."],
+  ["else before another entry", "when (1) {\n    else -> println(1)\n    1 -> println(2)\n}\n", "3:5 check M-WHEN-001: else는 when의 맨 마지막에 한 번만 써요."],
+  ["a condition of another type than the subject", 'when (1) {\n    "a" -> println(1)\n}\n', "3:5 check M-TYPE-013: when의 대상은 Int(정수)인데 이 조건은 String(문자열)이에요. 같은 타입끼리 비교해요."],
+  ["an Int as a condition without a subject", "when {\n    1 -> println(1)\n}\n", "3:5 check M-TYPE-005: 조건에는 Boolean(참/거짓)이 와야 하는데 Int(정수)이(가) 왔어요."],
+  ["branches of different types", 'val s: String = when (1) {\n    1 -> "a"\n    else -> 2\n}\n', "4:13 check M-TYPE-009: when의 갈래들이 내는 값의 타입이 같아야 해요. 지금은 String(문자열)와(과) Int(정수)예요."],
+  ["in inside when", "when (1) {\n    in 1..3 -> println(1)\n}\n", "3:5 parse M-PARSE-008: when 안의 in은 아직 쓰지 않아요. 조건을 x >= 1 && x <= 10처럼 써 보세요."],
+];
+
+for (const [what, body, message] of level3Errors) {
+  test(`level 3 compile error: ${what}`, () => {
+    expect(compile(LEVEL_3 + body).error?.message).toBe(message);
+  });
+}
+
+test("run error: a recursion that never stops", () => {
+  const compiled = compile(LEVEL_3 + "fun f(n: Int): Int {\n    return f(n + 1)\n}\nprintln(f(0))\n");
+  expect(compiled.error).toBeNull();
+  expect(run(compiled.js!).error).toBe(
+    "2:1 run StackOverflowError: f이(가) 자기 자신을 너무 많이 불렀어요. 멈추는 조건이 있는지 확인해 보세요.",
+  );
+});
+
+test("a deep recursion that stops still works", () => {
+  const compiled = compile(LEVEL_3 + "fun sum(n: Int): Int {\n    if (n == 0) return 0\n    return n + sum(n - 1)\n}\nprintln(sum(2000))\n");
+  expect(run(compiled.js!)).toEqual({ output: ["2001000"], error: null });
 });
