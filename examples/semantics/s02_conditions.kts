@@ -66,6 +66,17 @@ println(kind)
 val bigger: Int = if (x > 3) x else 3
 println(bigger)
 
+// 줄 맨 앞의 &&, ||와 다음 줄의 else는 앞 줄에 이어져요.
+val ok: Boolean = x > 0
+    && x < 10
+println(ok)
+if (x > 100) {
+    println("안 나와요")
+}
+else {
+    println("else가 다음 줄에 와도 돼요")
+}
+
 // while, break, continue
 var k: Int = 0
 var odd: Int = 0
@@ -106,6 +117,8 @@ if (true) {
 // 큰 홀수예요
 // 큰 홀수
 // 7
+// true
+// else가 다음 줄에 와도 돼요
 // 25
 // 1
 // 2
