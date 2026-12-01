@@ -63,6 +63,24 @@ class Writer {
         return this.line(`${indent}break;`, at);
       case "Continue":
         return this.line(`${indent}continue;`, at);
+      case "SetIndex":
+        return this.line(
+          `${indent}__mj.set(${this.expr(stmt.object)}, ${this.expr(stmt.index)}, ${this.expr(stmt.value)}, ${stmt.span.line}, ${stmt.span.column});`,
+          at,
+        );
+      case "ForEach": {
+        if (stmt.of === "list") {
+          // The runtime checks the list is not changed while the loop goes over it, as Kotlin does.
+          this.line(`${indent}for (const ${jsName(stmt.name)} of __mj.each(${this.expr(stmt.over)}, ${stmt.span.line}, ${stmt.span.column})) {`, at);
+        } else {
+          // A String is gone over one UTF-16 unit at a time, like Kotlin's Char.
+          const n = ++this.loops;
+          this.line(`${indent}for (let $i${n} = 0, $s${n} = ${this.expr(stmt.over)}; $i${n} < $s${n}.length; $i${n}++) {`, at);
+          this.line(`${inner}const ${jsName(stmt.name)} = $s${n}[$i${n}];`);
+        }
+        this.statements(stmt.body, inner);
+        return this.line(`${indent}}`);
+      }
       case "Block":
         this.line(`${indent}{`, at);
         this.statements(stmt.body, inner);
@@ -211,6 +229,25 @@ class Writer {
         return this.concat(e.parts);
       case "CallFunction":
         return `${funName(e.name)}(${e.args.map((arg) => this.expr(arg)).join(", ")})`;
+      case "Equals":
+        return `__mj.eq(${this.expr(e.left)}, ${this.expr(e.right)})`;
+      case "NotEquals":
+        return `!__mj.eq(${this.expr(e.left)}, ${this.expr(e.right)})`;
+      case "NewList":
+        return `__mj.list([${e.items.map((item) => this.expr(item)).join(", ")}])`;
+      case "MaxOf":
+        return `Math.max(${this.expr(e.left)}, ${this.expr(e.right)})`;
+      case "MinOf":
+        return `Math.min(${this.expr(e.left)}, ${this.expr(e.right)})`;
+      case "GetIndex":
+        return `__mj.${e.of === "list" ? "get" : "charAt"}(${this.expr(e.object)}, ${this.expr(e.index)}, ${at})`;
+      case "Method": {
+        const receiver = this.expr(e.receiver);
+        if (e.name === "size") return `${this.operand(e.receiver)}.a.length`;
+        if (e.name === "length") return `${this.operand(e.receiver)}.length`;
+        const args = [receiver, ...e.args.map((arg) => this.expr(arg)), at];
+        return `__mj.${e.of === "list" ? "list" : "text"}.${e.name}(${args.join(", ")})`;
+      }
       case "Let":
         return `((${jsName(e.name)}) => ${this.expr(e.body)})(${this.expr(e.value)})`;
       case "CallBuiltin": {
@@ -231,4 +268,7 @@ class Writer {
   }
 }
 
-const ATOMS = new Set(["Int", "Double", "Boolean", "Char", "Local", "CallBuiltin", "CallFunction", "Let", "IntMul", "IntDiv", "IntRem", "Concat"]);
+const ATOMS = new Set([
+  "Int", "Double", "Boolean", "Char", "Local", "CallBuiltin", "CallFunction", "Let", "IntMul", "IntDiv", "IntRem", "Concat",
+  "Equals", "NewList", "MaxOf", "MinOf", "GetIndex", "Method",
+]);

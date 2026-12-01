@@ -179,6 +179,7 @@
           "name": "println",
           "span": "10:1 180-187"
         },
+        "typeArgs": [],
         "args": [
           {
             "kind": "Template",
@@ -242,6 +243,7 @@
           "name": "print",
           "span": "11:1 228-233"
         },
+        "typeArgs": [],
         "args": [
           {
             "kind": "CharLit",
@@ -262,6 +264,7 @@
           "name": "println",
           "span": "12:1 239-246"
         },
+        "typeArgs": [],
         "args": [],
         "span": "12:1 239-248"
       },

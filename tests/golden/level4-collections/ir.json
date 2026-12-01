@@ -1,0 +1,758 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "Function",
+      "name": "isBalanced",
+      "params": [
+        "text"
+      ],
+      "body": [
+        {
+          "kind": "Declare",
+          "name": "stack",
+          "mutable": false,
+          "type": "ArrayDeque<Char>",
+          "value": {
+            "kind": "NewList",
+            "items": [],
+            "type": "ArrayDeque<Char>",
+            "span": "3:35 82-94"
+          },
+          "span": "3:5 52-94"
+        },
+        {
+          "kind": "ForEach",
+          "name": "c",
+          "over": {
+            "kind": "Local",
+            "name": "text",
+            "type": "String",
+            "span": "4:15 109-113"
+          },
+          "of": "string",
+          "body": [
+            {
+              "kind": "If",
+              "cond": {
+                "kind": "Eq",
+                "left": {
+                  "kind": "Local",
+                  "name": "c",
+                  "type": "Char",
+                  "span": "5:13 129-130"
+                },
+                "right": {
+                  "kind": "Char",
+                  "value": "(",
+                  "type": "Char",
+                  "span": "5:18 134-137"
+                },
+                "type": "Boolean",
+                "span": "5:13 129-137"
+              },
+              "then": [
+                {
+                  "kind": "Eval",
+                  "expr": {
+                    "kind": "Method",
+                    "of": "list",
+                    "name": "addLast",
+                    "receiver": {
+                      "kind": "Local",
+                      "name": "stack",
+                      "type": "ArrayDeque<Char>",
+                      "span": "6:13 153-158"
+                    },
+                    "args": [
+                      {
+                        "kind": "Local",
+                        "name": "c",
+                        "type": "Char",
+                        "span": "6:27 167-168"
+                      }
+                    ],
+                    "type": "Unit",
+                    "span": "6:13 153-169"
+                  },
+                  "span": "6:13 153-169"
+                }
+              ],
+              "otherwise": [
+                {
+                  "kind": "If",
+                  "cond": {
+                    "kind": "Eq",
+                    "left": {
+                      "kind": "Local",
+                      "name": "c",
+                      "type": "Char",
+                      "span": "7:20 189-190"
+                    },
+                    "right": {
+                      "kind": "Char",
+                      "value": ")",
+                      "type": "Char",
+                      "span": "7:25 194-197"
+                    },
+                    "type": "Boolean",
+                    "span": "7:20 189-197"
+                  },
+                  "then": [
+                    {
+                      "kind": "If",
+                      "cond": {
+                        "kind": "Method",
+                        "of": "list",
+                        "name": "isEmpty",
+                        "receiver": {
+                          "kind": "Local",
+                          "name": "stack",
+                          "type": "ArrayDeque<Char>",
+                          "span": "8:17 217-222"
+                        },
+                        "args": [],
+                        "type": "Boolean",
+                        "span": "8:17 217-232"
+                      },
+                      "then": [
+                        {
+                          "kind": "Return",
+                          "value": {
+                            "kind": "Boolean",
+                            "value": false,
+                            "type": "Boolean",
+                            "span": "8:41 241-246"
+                          },
+                          "span": "8:34 234-246"
+                        }
+                      ],
+                      "otherwise": null,
+                      "span": "8:13 213-246"
+                    },
+                    {
+                      "kind": "Eval",
+                      "expr": {
+                        "kind": "Method",
+                        "of": "list",
+                        "name": "removeLast",
+                        "receiver": {
+                          "kind": "Local",
+                          "name": "stack",
+                          "type": "ArrayDeque<Char>",
+                          "span": "9:13 259-264"
+                        },
+                        "args": [],
+                        "type": "Char",
+                        "span": "9:13 259-277"
+                      },
+                      "span": "9:13 259-277"
+                    }
+                  ],
+                  "otherwise": null,
+                  "span": "7:16 185-287"
+                }
+              ],
+              "span": "5:9 125-287"
+            }
+          ],
+          "span": "4:5 99-293"
+        },
+        {
+          "kind": "Return",
+          "value": {
+            "kind": "Method",
+            "of": "list",
+            "name": "isEmpty",
+            "receiver": {
+              "kind": "Local",
+              "name": "stack",
+              "type": "ArrayDeque<Char>",
+              "span": "12:12 305-310"
+            },
+            "args": [],
+            "type": "Boolean",
+            "span": "12:12 305-320"
+          },
+          "span": "12:5 298-320"
+        }
+      ],
+      "span": "2:1 8-322"
+    },
+    {
+      "kind": "Declare",
+      "name": "queue",
+      "mutable": false,
+      "type": "ArrayDeque<String>",
+      "value": {
+        "kind": "NewList",
+        "items": [],
+        "type": "ArrayDeque<String>",
+        "span": "15:33 356-368"
+      },
+      "span": "15:1 324-368"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "Method",
+        "of": "list",
+        "name": "addLast",
+        "receiver": {
+          "kind": "Local",
+          "name": "queue",
+          "type": "ArrayDeque<String>",
+          "span": "16:1 369-374"
+        },
+        "args": [
+          {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": "민지",
+                "span": "16:16 384-386"
+              }
+            ],
+            "type": "String",
+            "span": "16:15 383-387"
+          }
+        ],
+        "type": "Unit",
+        "span": "16:1 369-388"
+      },
+      "span": "16:1 369-388"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "Method",
+        "of": "list",
+        "name": "addLast",
+        "receiver": {
+          "kind": "Local",
+          "name": "queue",
+          "type": "ArrayDeque<String>",
+          "span": "17:1 389-394"
+        },
+        "args": [
+          {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": "서준",
+                "span": "17:16 404-406"
+              }
+            ],
+            "type": "String",
+            "span": "17:15 403-407"
+          }
+        ],
+        "type": "Unit",
+        "span": "17:1 389-408"
+      },
+      "span": "17:1 389-408"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [
+          {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Value",
+                "value": {
+                  "kind": "Method",
+                  "of": "list",
+                  "name": "removeFirst",
+                  "receiver": {
+                    "kind": "Local",
+                    "name": "queue",
+                    "type": "ArrayDeque<String>",
+                    "span": "18:12 420-425"
+                  },
+                  "args": [],
+                  "type": "String",
+                  "span": "18:12 420-439"
+                },
+                "span": "18:10 418-440"
+              },
+              {
+                "kind": "Text",
+                "value": " 차례, 남은 사람 ",
+                "span": "18:32 440-451"
+              },
+              {
+                "kind": "Value",
+                "value": {
+                  "kind": "Method",
+                  "of": "list",
+                  "name": "size",
+                  "receiver": {
+                    "kind": "Local",
+                    "name": "queue",
+                    "type": "ArrayDeque<String>",
+                    "span": "18:45 453-458"
+                  },
+                  "args": [],
+                  "type": "Int",
+                  "span": "18:45 453-463"
+                },
+                "span": "18:43 451-464"
+              },
+              {
+                "kind": "Text",
+                "value": "명",
+                "span": "18:56 464-465"
+              }
+            ],
+            "type": "String",
+            "span": "18:9 417-466"
+          }
+        ],
+        "type": "Unit",
+        "span": "18:1 409-467"
+      },
+      "span": "18:1 409-467"
+    },
+    {
+      "kind": "Declare",
+      "name": "scores",
+      "mutable": false,
+      "type": "MutableList<Int>",
+      "value": {
+        "kind": "NewList",
+        "items": [
+          {
+            "kind": "Int",
+            "value": 70,
+            "type": "Int",
+            "span": "20:46 514-516"
+          },
+          {
+            "kind": "Int",
+            "value": 85,
+            "type": "Int",
+            "span": "20:50 518-520"
+          }
+        ],
+        "type": "MutableList<Int>",
+        "span": "20:32 500-521"
+      },
+      "span": "20:1 469-521"
+    },
+    {
+      "kind": "SetIndex",
+      "object": {
+        "kind": "Local",
+        "name": "scores",
+        "type": "MutableList<Int>",
+        "span": "21:1 522-528"
+      },
+      "index": {
+        "kind": "Int",
+        "value": 0,
+        "type": "Int",
+        "span": "21:8 529-530"
+      },
+      "value": {
+        "kind": "IntAdd",
+        "left": {
+          "kind": "GetIndex",
+          "object": {
+            "kind": "Local",
+            "name": "scores",
+            "type": "MutableList<Int>",
+            "span": "21:1 522-528"
+          },
+          "index": {
+            "kind": "Int",
+            "value": 0,
+            "type": "Int",
+            "span": "21:8 529-530"
+          },
+          "of": "list",
+          "type": "Int",
+          "span": "21:1 522-531"
+        },
+        "right": {
+          "kind": "Int",
+          "value": 5,
+          "type": "Int",
+          "span": "21:14 535-536"
+        },
+        "type": "Int",
+        "span": "21:1 522-536"
+      },
+      "span": "21:1 522-536"
+    },
+    {
+      "kind": "ForRange",
+      "name": "i",
+      "direction": "upUntil",
+      "start": {
+        "kind": "Int",
+        "value": 0,
+        "type": "Int",
+        "span": "22:11 547-561"
+      },
+      "end": {
+        "kind": "Method",
+        "of": "list",
+        "name": "size",
+        "receiver": {
+          "kind": "Local",
+          "name": "scores",
+          "type": "MutableList<Int>",
+          "span": "22:11 547-553"
+        },
+        "args": [],
+        "type": "Int",
+        "span": "22:11 547-561"
+      },
+      "step": null,
+      "body": [
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "Local",
+                      "name": "i",
+                      "type": "Int",
+                      "span": "23:15 579-580"
+                    },
+                    "span": "23:14 578-580"
+                  },
+                  {
+                    "kind": "Text",
+                    "value": ": ",
+                    "span": "23:16 580-582"
+                  },
+                  {
+                    "kind": "Value",
+                    "value": {
+                      "kind": "GetIndex",
+                      "object": {
+                        "kind": "Local",
+                        "name": "scores",
+                        "type": "MutableList<Int>",
+                        "span": "23:20 584-590"
+                      },
+                      "index": {
+                        "kind": "Local",
+                        "name": "i",
+                        "type": "Int",
+                        "span": "23:27 591-592"
+                      },
+                      "of": "list",
+                      "type": "Int",
+                      "span": "23:20 584-593"
+                    },
+                    "span": "23:18 582-594"
+                  }
+                ],
+                "type": "String",
+                "span": "23:13 577-595"
+              }
+            ],
+            "type": "Unit",
+            "span": "23:5 569-596"
+          },
+          "span": "23:5 569-596"
+        }
+      ],
+      "span": "22:1 537-598"
+    },
+    {
+      "kind": "Declare",
+      "name": "words",
+      "mutable": false,
+      "type": "List<String>",
+      "value": {
+        "kind": "Method",
+        "of": "string",
+        "name": "split",
+        "receiver": {
+          "kind": "Concat",
+          "parts": [
+            {
+              "kind": "Text",
+              "value": "c a b",
+              "span": "25:28 626-631"
+            }
+          ],
+          "type": "String",
+          "span": "25:27 625-632"
+        },
+        "args": [
+          {
+            "kind": "Concat",
+            "parts": [
+              {
+                "kind": "Text",
+                "value": " ",
+                "span": "25:42 640-641"
+              }
+            ],
+            "type": "String",
+            "span": "25:41 639-642"
+          }
+        ],
+        "type": "List<String>",
+        "span": "25:27 625-643"
+      },
+      "span": "25:1 599-643"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [
+          {
+            "kind": "Equals",
+            "left": {
+              "kind": "Method",
+              "of": "list",
+              "name": "sorted",
+              "receiver": {
+                "kind": "Local",
+                "name": "words",
+                "type": "List<String>",
+                "span": "26:9 652-657"
+              },
+              "args": [],
+              "type": "List<String>",
+              "span": "26:9 652-666"
+            },
+            "right": {
+              "kind": "NewList",
+              "items": [
+                {
+                  "kind": "Concat",
+                  "parts": [
+                    {
+                      "kind": "Text",
+                      "value": "a",
+                      "span": "26:35 678-679"
+                    }
+                  ],
+                  "type": "String",
+                  "span": "26:34 677-680"
+                },
+                {
+                  "kind": "Concat",
+                  "parts": [
+                    {
+                      "kind": "Text",
+                      "value": "b",
+                      "span": "26:40 683-684"
+                    }
+                  ],
+                  "type": "String",
+                  "span": "26:39 682-685"
+                },
+                {
+                  "kind": "Concat",
+                  "parts": [
+                    {
+                      "kind": "Text",
+                      "value": "c",
+                      "span": "26:45 688-689"
+                    }
+                  ],
+                  "type": "String",
+                  "span": "26:44 687-690"
+                }
+              ],
+              "type": "List<String>",
+              "span": "26:27 670-691"
+            },
+            "type": "Boolean",
+            "span": "26:9 652-691"
+          }
+        ],
+        "type": "Unit",
+        "span": "26:1 644-692"
+      },
+      "span": "26:1 644-692"
+    },
+    {
+      "kind": "Declare",
+      "name": "grid",
+      "mutable": false,
+      "type": "List<List<Int>>",
+      "value": {
+        "kind": "NewList",
+        "items": [
+          {
+            "kind": "NewList",
+            "items": [
+              {
+                "kind": "Int",
+                "value": 1,
+                "type": "Int",
+                "span": "27:43 735-736"
+              }
+            ],
+            "type": "List<Int>",
+            "span": "27:36 728-737"
+          },
+          {
+            "kind": "NewList",
+            "items": [],
+            "type": "List<Int>",
+            "span": "27:47 739-747"
+          }
+        ],
+        "type": "List<List<Int>>",
+        "span": "27:29 721-748"
+      },
+      "span": "27:1 693-748"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [
+          {
+            "kind": "Local",
+            "name": "grid",
+            "type": "List<List<Int>>",
+            "span": "28:9 757-761"
+          }
+        ],
+        "type": "Unit",
+        "span": "28:1 749-762"
+      },
+      "span": "28:1 749-762"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [
+          {
+            "kind": "And",
+            "left": {
+              "kind": "CallFunction",
+              "name": "isBalanced",
+              "args": [
+                {
+                  "kind": "Concat",
+                  "parts": [
+                    {
+                      "kind": "Text",
+                      "value": "(a(b))",
+                      "span": "29:21 783-789"
+                    }
+                  ],
+                  "type": "String",
+                  "span": "29:20 782-790"
+                }
+              ],
+              "type": "Boolean",
+              "span": "29:9 771-791"
+            },
+            "right": {
+              "kind": "Not",
+              "operand": {
+                "kind": "CallFunction",
+                "name": "isBalanced",
+                "args": [
+                  {
+                    "kind": "Concat",
+                    "parts": [
+                      {
+                        "kind": "Text",
+                        "value": ")(",
+                        "span": "29:46 808-810"
+                      }
+                    ],
+                    "type": "String",
+                    "span": "29:45 807-811"
+                  }
+                ],
+                "type": "Boolean",
+                "span": "29:34 796-812"
+              },
+              "type": "Boolean",
+              "span": "29:33 795-812"
+            },
+            "type": "Boolean",
+            "span": "29:9 771-812"
+          }
+        ],
+        "type": "Unit",
+        "span": "29:1 763-813"
+      },
+      "span": "29:1 763-813"
+    },
+    {
+      "kind": "Eval",
+      "expr": {
+        "kind": "CallBuiltin",
+        "name": "println",
+        "args": [
+          {
+            "kind": "MaxOf",
+            "left": {
+              "kind": "Method",
+              "of": "string",
+              "name": "toInt",
+              "receiver": {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Text",
+                    "value": "12",
+                    "span": "30:16 829-831"
+                  }
+                ],
+                "type": "String",
+                "span": "30:15 828-832"
+              },
+              "args": [],
+              "type": "Int",
+              "span": "30:15 828-840"
+            },
+            "right": {
+              "kind": "Method",
+              "of": "list",
+              "name": "last",
+              "receiver": {
+                "kind": "Local",
+                "name": "scores",
+                "type": "MutableList<Int>",
+                "span": "30:29 842-848"
+              },
+              "args": [],
+              "type": "Int",
+              "span": "30:29 842-855"
+            },
+            "type": "Int",
+            "span": "30:9 822-856"
+          }
+        ],
+        "type": "Unit",
+        "span": "30:1 814-857"
+      },
+      "span": "30:1 814-857"
+    }
+  ],
+  "span": "2:1 8-858"
+}

@@ -1,7 +1,8 @@
-import type { Block, Expr, Program, Stmt, When } from "./ast.ts";
+import type { Assign, Block, Expr, Index, Program, Stmt, When } from "./ast.ts";
 import type { CheckResult } from "./check.ts";
 import type { CompareOp, ConcatPart, DoubleOp, IntOp, IrBranch, IrExpr, IrProgram, IrStmt, TypeName } from "./ir.ts";
 import { join, formatTree } from "./span.ts";
+import { isCollection, typeName } from "./types.ts";
 
 const INT_OPS: Record<string, IntOp> = { "+": "IntAdd", "-": "IntSub", "*": "IntMul", "/": "IntDiv", "%": "IntRem" };
 const DOUBLE_OPS: Record<string, DoubleOp> = {
@@ -15,7 +16,9 @@ const COMPARE_OPS: Record<string, CompareOp> = { "==": "Eq", "!=": "Ne", "<": "L
 
 /** Checked AST → IR. Check has already rejected everything that is wrong, so this only translates. */
 export function lower(program: Program, checked: CheckResult): IrProgram {
-  const typeOf = (expr: Expr): TypeName => checked.types.get(expr)!.kind;
+  const typeOf = (expr: Expr): TypeName => typeName(checked.types.get(expr)!);
+  const isList = (expr: Expr) => isCollection(checked.types.get(expr)!);
+  const ofWhat = (expr: Expr): "list" | "string" => (isList(expr) ? "list" : "string");
   /** Names for values the program works out once; `$` keeps them apart from Kotlin names. */
   let temps = 0;
 
@@ -70,21 +73,43 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         const right = expr(node.right);
         if (node.op === "&&") return { kind: "And", left, right, type: "Boolean", span };
         if (node.op === "||") return { kind: "Or", left, right, type: "Boolean", span };
+        if ((node.op === "==" || node.op === "!=") && isList(node.left)) {
+          return { kind: node.op === "==" ? "Equals" : "NotEquals", left, right, type: "Boolean", span };
+        }
         const compare = COMPARE_OPS[node.op];
         if (compare) return { kind: compare, left, right, type: "Boolean", span };
         return arithmetic(node.op, left, right, typeOf(node), span);
       }
-      case "Call":
+      case "Call": {
+        const callee = node.callee;
+        if (callee.kind === "Member") {
+          const member = checked.members.get(node)!;
+          return { kind: "Method", of: ofWhat(callee.object), name: member.name, receiver: expr(callee.object), args: node.args.map(expr), type: typeOf(node), span };
+        }
         if (checked.calls.has(node)) {
-          return { kind: "CallFunction", name: node.callee.name, args: node.args.map(expr), type: typeOf(node), span };
+          return { kind: "CallFunction", name: callee.name, args: node.args.map(expr), type: typeOf(node), span };
+        }
+        if (["listOf", "mutableListOf", "ArrayDeque"].includes(callee.name)) {
+          return { kind: "NewList", items: node.args.map(expr), type: typeOf(node), span };
+        }
+        if (callee.name === "maxOf" || callee.name === "minOf") {
+          const [left, right] = node.args.map(expr);
+          return { kind: callee.name === "maxOf" ? "MaxOf" : "MinOf", left: left!, right: right!, type: typeOf(node), span };
         }
         return {
           kind: "CallBuiltin",
-          name: node.callee.name as "println" | "print",
+          name: callee.name as "println" | "print",
           args: node.args.map(expr),
           type: typeOf(node),
           span,
         };
+      }
+      case "Member": {
+        const member = checked.members.get(node)!;
+        return { kind: "Method", of: ofWhat(node.object), name: member.name, receiver: expr(node.object), args: [], type: typeOf(node), span };
+      }
+      case "Index":
+        return { kind: "GetIndex", object: expr(node.object), index: expr(node.index), of: ofWhat(node.object), type: typeOf(node), span };
       case "If":
         return {
           kind: "IfValue",
@@ -169,18 +194,43 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
 
   const block = (node: Block): IrStmt[] => node.body.map(statement);
 
+  /** A name or a literal can be read twice; anything else is worked out once into a name of its own. */
+  const once = (value: IrExpr, setup: IrStmt[]): IrExpr => {
+    if (["Local", "Int", "Double", "Boolean", "Char"].includes(value.kind)) return value;
+    const name = `$t${++temps}`;
+    setup.push({ kind: "Declare", name, mutable: false, type: value.type, value, span: value.span });
+    return { kind: "Local", name, type: value.type, span: value.span };
+  };
+
+  /** `xs[i] = v`, and `xs[i] += v` as `xs[i] = xs[i] + v` with xs and i worked out once. */
+  const assignIndex = (node: Assign & { target: Index }): IrStmt => {
+    const target = node.target;
+    if (node.op === "=") {
+      return { kind: "SetIndex", object: expr(target.object), index: expr(target.index), value: expr(node.value), span: node.span };
+    }
+    const setup: IrStmt[] = [];
+    const object = once(expr(target.object), setup);
+    const index = once(expr(target.index), setup);
+    const element = typeOf(target);
+    const current: IrExpr = { kind: "GetIndex", object, index, of: "list", type: element, span: target.span };
+    const combined = arithmetic(node.op[0]!, current, expr(node.value), element, join(target.span, node.value.span));
+    const set: IrStmt = { kind: "SetIndex", object, index, value: combined, span: node.span };
+    return setup.length === 0 ? set : { kind: "Block", body: [...setup, set], span: node.span };
+  };
+
   const statement = (node: Stmt): IrStmt => {
     switch (node.kind) {
       case "VarDecl": {
         const variable = checked.variables.get(node)!;
-        return { kind: "Declare", name: variable.name, mutable: node.mutable, type: variable.type.kind, value: expr(node.init), span: node.span };
+        return { kind: "Declare", name: variable.name, mutable: node.mutable, type: typeName(variable.type), value: expr(node.init), span: node.span };
       }
       case "Assign": {
+        if (node.target.kind === "Index") return assignIndex(node as Assign & { target: Index });
         const variable = checked.variables.get(node)!;
         if (node.op === "=") return { kind: "Assign", name: variable.name, value: expr(node.value), span: node.span };
         // x += y is x = x + y, with the operation the checker settled.
-        const current: IrExpr = { kind: "Local", name: variable.name, type: variable.type.kind, span: node.target.span };
-        const combined = arithmetic(node.op[0]!, current, expr(node.value), variable.type.kind, join(node.target.span, node.value.span));
+        const current: IrExpr = { kind: "Local", name: variable.name, type: typeName(variable.type), span: node.target.span };
+        const combined = arithmetic(node.op[0]!, current, expr(node.value), typeName(variable.type), join(node.target.span, node.value.span));
         return { kind: "Assign", name: variable.name, value: combined, span: node.span };
       }
       case "ExprStmt":
@@ -194,7 +244,16 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         return { kind: "While", cond: expr(node.cond), body: block(node.body), span: node.span };
       case "For": {
         const range = node.range;
-        if (range.kind !== "Range") throw new Error("check lets a for go over a range only");
+        const name = checked.variables.get(node)!.name;
+        if (range.kind === "Member" && checked.members.get(range)?.name === "indices") {
+          // for (i in xs.indices) is for (i in 0 until xs.size), with the size read once.
+          const size: IrExpr = { kind: "Method", of: "list", name: "size", receiver: expr(range.object), args: [], type: "Int", span: range.span };
+          const start: IrExpr = { kind: "Int", value: 0, type: "Int", span: range.span };
+          return { kind: "ForRange", name, direction: "upUntil", start, end: size, step: null, body: block(node.body), span: node.span };
+        }
+        if (range.kind !== "Range") {
+          return { kind: "ForEach", name, over: expr(range), of: ofWhat(range), body: block(node.body), span: node.span };
+        }
         const direction = range.op === ".." ? "up" : range.op === "until" ? "upUntil" : "down";
         return {
           kind: "ForRange",

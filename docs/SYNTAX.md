@@ -56,7 +56,7 @@
 
 | 표준 API | 쓸 수 있는 것 |
 |---|---|
-| `List`, `MutableList` | `listOf`, `mutableListOf`, `size`, `[i]`, `add`, `removeAt`, `indices`, `isEmpty`, `isNotEmpty`, `contains`(`in`), `sorted`, `sortedDescending` |
+| `List`, `MutableList` | `listOf`, `mutableListOf`, `size`, `[i]`, `add`, `removeAt`, `clear`, `indices`, `isEmpty`, `isNotEmpty`, `contains`, `first`, `last`, `sorted`, `sortedDescending` (`x in list`는 레벨 8) |
 | `ArrayDeque` | `addLast`, `addFirst`, `removeLast`, `removeFirst`, `last`, `first`, `size`, `isEmpty`, `isNotEmpty`, `clear` |
 | `String` | `length`, `[i]`, `split`, `toInt`, `+` |
 | 수 | `maxOf`, `minOf` |
