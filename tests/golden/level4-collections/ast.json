@@ -140,6 +140,7 @@
                                 "text": "addLast",
                                 "span": "6:19 159-166"
                               },
+                              "safe": false,
                               "span": "6:13 153-166"
                             },
                             "typeArgs": [],
@@ -201,6 +202,7 @@
                                           "text": "isEmpty",
                                           "span": "8:23 223-230"
                                         },
+                                        "safe": false,
                                         "span": "8:17 217-230"
                                       },
                                       "typeArgs": [],
@@ -244,6 +246,7 @@
                                         "text": "removeLast",
                                         "span": "9:19 265-275"
                                       },
+                                      "safe": false,
                                       "span": "9:13 259-275"
                                     },
                                     "typeArgs": [],
@@ -291,6 +294,7 @@
                   "text": "isEmpty",
                   "span": "12:18 311-318"
                 },
+                "safe": false,
                 "span": "12:12 305-318"
               },
               "typeArgs": [],
@@ -364,6 +368,7 @@
             "text": "addLast",
             "span": "16:7 375-382"
           },
+          "safe": false,
           "span": "16:1 369-382"
         },
         "typeArgs": [],
@@ -400,6 +405,7 @@
             "text": "addLast",
             "span": "17:7 395-402"
           },
+          "safe": false,
           "span": "17:1 389-402"
         },
         "typeArgs": [],
@@ -450,6 +456,7 @@
                       "text": "removeFirst",
                       "span": "18:18 426-437"
                     },
+                    "safe": false,
                     "span": "18:12 420-437"
                   },
                   "typeArgs": [],
@@ -477,6 +484,7 @@
                     "text": "size",
                     "span": "18:51 459-463"
                   },
+                  "safe": false,
                   "span": "18:45 453-463"
                 },
                 "span": "18:43 451-464"
@@ -591,6 +599,7 @@
           "text": "indices",
           "span": "22:18 554-561"
         },
+        "safe": false,
         "span": "22:11 547-561"
       },
       "body": {
@@ -706,6 +715,7 @@
             "text": "split",
             "span": "25:35 633-638"
           },
+          "safe": false,
           "span": "25:27 625-638"
         },
         "typeArgs": [],
@@ -754,6 +764,7 @@
                   "text": "sorted",
                   "span": "26:15 658-664"
                 },
+                "safe": false,
                 "span": "26:9 652-664"
               },
               "typeArgs": [],
@@ -1025,6 +1036,7 @@
                     "text": "toInt",
                     "span": "30:20 833-838"
                   },
+                  "safe": false,
                   "span": "30:15 828-838"
                 },
                 "typeArgs": [],
@@ -1045,6 +1057,7 @@
                     "text": "last",
                     "span": "30:36 849-853"
                   },
+                  "safe": false,
                   "span": "30:29 842-853"
                 },
                 "typeArgs": [],

@@ -133,7 +133,7 @@ export const LEVELS: LevelDef[] = [
     script: false,
     requireVarTypes: false,
     syntax: ["nullable", "safeCall", "elvis"],
-    api: [],
+    api: ["Map.get"],
   },
   {
     level: 10,
@@ -141,12 +141,17 @@ export const LEVELS: LevelDef[] = [
     script: false,
     requireVarTypes: false,
     syntax: ["lambda", "import"],
-    api: ["repeat", "compareBy", "PriorityQueue"],
+    api: [
+      "repeat", "compareBy", "PriorityQueue",
+      "Collection.filter", "Collection.map", "Collection.forEach", "Collection.any", "Collection.all", "Collection.count",
+      "Collection.sumOf", "Collection.sortedBy", "Collection.sortedByDescending", "Collection.take",
+      "PriorityQueue.size", "PriorityQueue.isEmpty", "PriorityQueue.isNotEmpty", "PriorityQueue.add", "PriorityQueue.poll", "PriorityQueue.peek",
+    ],
   },
 ];
 
 /** The highest level the compiler can handle so far (D-28). Each level's PR raises it. */
-export const IMPLEMENTED_LEVEL = 8;
+export const IMPLEMENTED_LEVEL = 10;
 
 export const LOWEST_LEVEL = 1;
 export const HIGHEST_LEVEL = LEVELS.length;

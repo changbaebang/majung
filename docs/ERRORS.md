@@ -45,6 +45,8 @@ count는 Int(정수)로 만들었는데, String(글자)을 넣으려고 해요.
 | 레벨 밖 문법 | `override`는 레벨 6에서 배워요 | 지금 레벨에서 할 수 있는 다른 방법 안내 |
 | 레벨 1–4에서 타입 생략 | 이 레벨에서는 변수에 타입을 적어요 | `val n: Int = 3` |
 | null 가능 값을 바로 사용 | `node`는 null일 수도 있어요 | `if (node != null)` 또는 `?.` (레벨 9) |
+| 프로퍼티를 검사하고 바로 사용 | `head`는 검사한 뒤에도 바뀔 수 있어요 | `val h = head`처럼 지역 변수에 담아 검사 (레벨 9) |
+| 람다 안의 `return` | 람다는 마지막 줄의 값을 돌려줘요 | `return` 없이 마지막 줄에 값 쓰기 (레벨 10) |
 
 ## 실행 오류
 
@@ -58,6 +60,7 @@ count는 Int(정수)로 만들었는데, String(글자)을 넣으려고 해요.
 | 문자열을 수로 바꾸기 실패 | `NumberFormatException` | 바꾸려던 글자 |
 | 무한 반복 의심 | (마중 전용) | 정해진 단계 수를 넘으면 멈추고, 가장 많이 반복된 줄과 반복 조건의 변수 값을 보여 줌 |
 | `for`로 도는 동안 목록·집합·맵 바꾸기 | `ConcurrentModificationException` | 도는 중인 칸과 바뀐 곳 |
+| 빈 `PriorityQueue`에서 꺼낸 null을 사용 | `NullPointerException` | 비어 있는 큐 그림과 "먼저 isNotEmpty()로 확인해요" |
 | 너무 깊은 재귀 | `StackOverflowError` | 호출 스택 그림과 "멈추는 조건이 있나요?" |
 
 ## 경고가 아니라 힌트

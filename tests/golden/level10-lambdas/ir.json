@@ -1,0 +1,737 @@
+{
+  "kind": "Program",
+  "body": [
+    {
+      "kind": "Class",
+      "name": "Node",
+      "parent": null,
+      "params": [
+        "value",
+        "next"
+      ],
+      "superArgs": [],
+      "fields": [
+        {
+          "field": "$value",
+          "value": {
+            "kind": "Local",
+            "name": "value",
+            "type": "Int",
+            "span": "4:16 56-61"
+          },
+          "span": "4:12 52-66"
+        },
+        {
+          "field": "$next",
+          "value": {
+            "kind": "Local",
+            "name": "next",
+            "type": "Node?",
+            "span": "4:32 72-76"
+          },
+          "span": "4:28 68-83"
+        }
+      ],
+      "methods": [],
+      "span": "4:1 41-84"
+    },
+    {
+      "kind": "Function",
+      "name": "sum",
+      "params": [
+        "head"
+      ],
+      "body": [
+        {
+          "kind": "Declare",
+          "name": "cur",
+          "mutable": true,
+          "type": "Node?",
+          "value": {
+            "kind": "Local",
+            "name": "head",
+            "type": "Node?",
+            "span": "7:15 128-132"
+          },
+          "span": "7:5 118-132"
+        },
+        {
+          "kind": "Declare",
+          "name": "total",
+          "mutable": true,
+          "type": "Int",
+          "value": {
+            "kind": "Int",
+            "value": 0,
+            "type": "Int",
+            "span": "8:17 149-150"
+          },
+          "span": "8:5 137-150"
+        },
+        {
+          "kind": "While",
+          "cond": {
+            "kind": "Ne",
+            "left": {
+              "kind": "Local",
+              "name": "cur",
+              "type": "Node?",
+              "span": "9:12 162-165"
+            },
+            "right": {
+              "kind": "Null",
+              "type": "Nothing?",
+              "span": "9:19 169-173"
+            },
+            "type": "Boolean",
+            "span": "9:12 162-173"
+          },
+          "body": [
+            {
+              "kind": "Assign",
+              "name": "total",
+              "value": {
+                "kind": "IntAdd",
+                "left": {
+                  "kind": "Local",
+                  "name": "total",
+                  "type": "Int",
+                  "span": "10:9 185-190"
+                },
+                "right": {
+                  "kind": "GetField",
+                  "object": {
+                    "kind": "Local",
+                    "name": "cur",
+                    "type": "Node",
+                    "span": "10:18 194-197"
+                  },
+                  "field": "$value",
+                  "type": "Int",
+                  "span": "10:18 194-203"
+                },
+                "type": "Int",
+                "span": "10:9 185-203"
+              },
+              "span": "10:9 185-203"
+            },
+            {
+              "kind": "Assign",
+              "name": "cur",
+              "value": {
+                "kind": "GetField",
+                "object": {
+                  "kind": "Local",
+                  "name": "cur",
+                  "type": "Node",
+                  "span": "11:15 218-221"
+                },
+                "field": "$next",
+                "type": "Node?",
+                "span": "11:15 218-226"
+              },
+              "span": "11:9 212-226"
+            }
+          ],
+          "span": "9:5 155-232"
+        },
+        {
+          "kind": "Return",
+          "value": {
+            "kind": "Local",
+            "name": "total",
+            "type": "Int",
+            "span": "13:12 244-249"
+          },
+          "span": "13:5 237-249"
+        }
+      ],
+      "span": "6:1 86-251"
+    },
+    {
+      "kind": "Function",
+      "name": "main",
+      "params": [],
+      "body": [
+        {
+          "kind": "Declare",
+          "name": "list",
+          "mutable": false,
+          "type": "Node?",
+          "value": {
+            "kind": "New",
+            "className": "Node",
+            "args": [
+              {
+                "kind": "Int",
+                "value": 1,
+                "type": "Int",
+                "span": "17:28 293-294"
+              },
+              {
+                "kind": "New",
+                "className": "Node",
+                "args": [
+                  {
+                    "kind": "Int",
+                    "value": 2,
+                    "type": "Int",
+                    "span": "17:36 301-302"
+                  },
+                  {
+                    "kind": "Null",
+                    "type": "Nothing?",
+                    "span": "17:39 304-308"
+                  }
+                ],
+                "type": "Node",
+                "span": "17:31 296-309"
+              }
+            ],
+            "type": "Node",
+            "span": "17:23 288-310"
+          },
+          "span": "17:5 270-310"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "CallFunction",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "Local",
+                    "name": "list",
+                    "type": "Node?",
+                    "span": "18:17 327-331"
+                  }
+                ],
+                "type": "Int",
+                "span": "18:13 323-332"
+              }
+            ],
+            "type": "Unit",
+            "span": "18:5 315-333"
+          },
+          "span": "18:5 315-333"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Let",
+                "name": "$t2",
+                "value": {
+                  "kind": "Let",
+                  "name": "$t1",
+                  "value": {
+                    "kind": "IfValue",
+                    "cond": {
+                      "kind": "Eq",
+                      "left": {
+                        "kind": "Local",
+                        "name": "list",
+                        "type": "Node?",
+                        "span": "19:13 346-350"
+                      },
+                      "right": {
+                        "kind": "Null",
+                        "type": "Nothing?",
+                        "span": "19:13 346-356"
+                      },
+                      "type": "Boolean",
+                      "span": "19:13 346-356"
+                    },
+                    "then": {
+                      "body": [],
+                      "value": {
+                        "kind": "Null",
+                        "type": "Nothing?",
+                        "span": "19:13 346-356"
+                      }
+                    },
+                    "otherwise": {
+                      "body": [],
+                      "value": {
+                        "kind": "GetField",
+                        "object": {
+                          "kind": "Local",
+                          "name": "list",
+                          "type": "Node?",
+                          "span": "19:13 346-350"
+                        },
+                        "field": "$next",
+                        "type": "Node?",
+                        "span": "19:13 346-356"
+                      }
+                    },
+                    "type": "Node?",
+                    "span": "19:13 346-356"
+                  },
+                  "body": {
+                    "kind": "IfValue",
+                    "cond": {
+                      "kind": "Eq",
+                      "left": {
+                        "kind": "Local",
+                        "name": "$t1",
+                        "type": "Node?",
+                        "span": "19:13 346-356"
+                      },
+                      "right": {
+                        "kind": "Null",
+                        "type": "Nothing?",
+                        "span": "19:13 346-363"
+                      },
+                      "type": "Boolean",
+                      "span": "19:13 346-363"
+                    },
+                    "then": {
+                      "body": [],
+                      "value": {
+                        "kind": "Null",
+                        "type": "Nothing?",
+                        "span": "19:13 346-363"
+                      }
+                    },
+                    "otherwise": {
+                      "body": [],
+                      "value": {
+                        "kind": "GetField",
+                        "object": {
+                          "kind": "Local",
+                          "name": "$t1",
+                          "type": "Node?",
+                          "span": "19:13 346-356"
+                        },
+                        "field": "$value",
+                        "type": "Int?",
+                        "span": "19:13 346-363"
+                      }
+                    },
+                    "type": "Int?",
+                    "span": "19:13 346-363"
+                  },
+                  "type": "Int?",
+                  "span": "19:13 346-363"
+                },
+                "body": {
+                  "kind": "IfValue",
+                  "cond": {
+                    "kind": "Eq",
+                    "left": {
+                      "kind": "Local",
+                      "name": "$t2",
+                      "type": "Int?",
+                      "span": "19:13 346-363"
+                    },
+                    "right": {
+                      "kind": "Null",
+                      "type": "Nothing?",
+                      "span": "19:13 346-369"
+                    },
+                    "type": "Boolean",
+                    "span": "19:13 346-369"
+                  },
+                  "then": {
+                    "body": [],
+                    "value": {
+                      "kind": "IntNeg",
+                      "operand": {
+                        "kind": "Int",
+                        "value": 1,
+                        "type": "Int",
+                        "span": "19:35 368-369"
+                      },
+                      "type": "Int",
+                      "span": "19:34 367-369"
+                    }
+                  },
+                  "otherwise": {
+                    "body": [],
+                    "value": {
+                      "kind": "Local",
+                      "name": "$t2",
+                      "type": "Int?",
+                      "span": "19:13 346-363"
+                    }
+                  },
+                  "type": "Int",
+                  "span": "19:13 346-369"
+                },
+                "type": "Int",
+                "span": "19:13 346-369"
+              }
+            ],
+            "type": "Unit",
+            "span": "19:5 338-370"
+          },
+          "span": "19:5 338-370"
+        },
+        {
+          "kind": "Declare",
+          "name": "words",
+          "mutable": false,
+          "type": "List<String>",
+          "value": {
+            "kind": "NewList",
+            "items": [
+              {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Text",
+                    "value": "bb",
+                    "span": "20:25 395-397"
+                  }
+                ],
+                "type": "String",
+                "span": "20:24 394-398"
+              },
+              {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Text",
+                    "value": "a",
+                    "span": "20:31 401-402"
+                  }
+                ],
+                "type": "String",
+                "span": "20:30 400-403"
+              },
+              {
+                "kind": "Concat",
+                "parts": [
+                  {
+                    "kind": "Text",
+                    "value": "ccc",
+                    "span": "20:36 406-409"
+                  }
+                ],
+                "type": "String",
+                "span": "20:35 405-410"
+              }
+            ],
+            "type": "List<String>",
+            "span": "20:17 387-411"
+          },
+          "span": "20:5 375-411"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Method",
+                "of": "coll",
+                "name": "map",
+                "receiver": {
+                  "kind": "Method",
+                  "of": "coll",
+                  "name": "filter",
+                  "receiver": {
+                    "kind": "Local",
+                    "name": "words",
+                    "type": "List<String>",
+                    "span": "21:13 424-429"
+                  },
+                  "args": [
+                    {
+                      "kind": "Lambda",
+                      "params": [
+                        "it"
+                      ],
+                      "body": [],
+                      "result": {
+                        "kind": "Gt",
+                        "left": {
+                          "kind": "Method",
+                          "of": "string",
+                          "name": "length",
+                          "receiver": {
+                            "kind": "Local",
+                            "name": "it",
+                            "type": "String",
+                            "span": "21:28 439-441"
+                          },
+                          "args": [],
+                          "type": "Int",
+                          "span": "21:28 439-448"
+                        },
+                        "right": {
+                          "kind": "Int",
+                          "value": 1,
+                          "type": "Int",
+                          "span": "21:40 451-452"
+                        },
+                        "type": "Boolean",
+                        "span": "21:28 439-452"
+                      },
+                      "type": "Lambda",
+                      "span": "21:26 437-454"
+                    }
+                  ],
+                  "type": "List<String>",
+                  "span": "21:13 424-454"
+                },
+                "args": [
+                  {
+                    "kind": "Lambda",
+                    "params": [
+                      "w"
+                    ],
+                    "body": [],
+                    "result": {
+                      "kind": "Method",
+                      "of": "string",
+                      "name": "length",
+                      "receiver": {
+                        "kind": "Local",
+                        "name": "w",
+                        "type": "String",
+                        "span": "21:55 466-467"
+                      },
+                      "args": [],
+                      "type": "Int",
+                      "span": "21:55 466-474"
+                    },
+                    "type": "Lambda",
+                    "span": "21:48 459-476"
+                  }
+                ],
+                "type": "List<Int>",
+                "span": "21:13 424-476"
+              }
+            ],
+            "type": "Unit",
+            "span": "21:5 416-477"
+          },
+          "span": "21:5 416-477"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallBuiltin",
+            "name": "println",
+            "args": [
+              {
+                "kind": "Method",
+                "of": "coll",
+                "name": "sortedBy",
+                "receiver": {
+                  "kind": "Local",
+                  "name": "words",
+                  "type": "List<String>",
+                  "span": "22:13 490-495"
+                },
+                "args": [
+                  {
+                    "kind": "Lambda",
+                    "params": [
+                      "it"
+                    ],
+                    "body": [],
+                    "result": {
+                      "kind": "Method",
+                      "of": "string",
+                      "name": "length",
+                      "receiver": {
+                        "kind": "Local",
+                        "name": "it",
+                        "type": "String",
+                        "span": "22:30 507-509"
+                      },
+                      "args": [],
+                      "type": "Int",
+                      "span": "22:30 507-516"
+                    },
+                    "type": "Lambda",
+                    "span": "22:28 505-518"
+                  }
+                ],
+                "type": "List<String>",
+                "span": "22:13 490-518"
+              }
+            ],
+            "type": "Unit",
+            "span": "22:5 482-519"
+          },
+          "span": "22:5 482-519"
+        },
+        {
+          "kind": "Declare",
+          "name": "q",
+          "mutable": false,
+          "type": "PriorityQueue<String>",
+          "value": {
+            "kind": "Std",
+            "name": "priorityQueue",
+            "args": [
+              {
+                "kind": "Std",
+                "name": "compareBy",
+                "args": [
+                  {
+                    "kind": "Lambda",
+                    "params": [
+                      "it"
+                    ],
+                    "body": [],
+                    "result": {
+                      "kind": "Method",
+                      "of": "string",
+                      "name": "length",
+                      "receiver": {
+                        "kind": "Local",
+                        "name": "it",
+                        "type": "String",
+                        "span": "23:55 574-576"
+                      },
+                      "args": [],
+                      "type": "Int",
+                      "span": "23:55 574-583"
+                    },
+                    "type": "Lambda",
+                    "span": "23:53 572-585"
+                  }
+                ],
+                "type": "Comparator<String>",
+                "span": "23:35 554-585"
+              }
+            ],
+            "type": "PriorityQueue<String>",
+            "span": "23:13 532-586"
+          },
+          "span": "23:5 524-586"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "Method",
+            "of": "coll",
+            "name": "forEach",
+            "receiver": {
+              "kind": "Local",
+              "name": "words",
+              "type": "List<String>",
+              "span": "24:5 591-596"
+            },
+            "args": [
+              {
+                "kind": "Lambda",
+                "params": [
+                  "it"
+                ],
+                "body": [
+                  {
+                    "kind": "Eval",
+                    "expr": {
+                      "kind": "Method",
+                      "of": "pq",
+                      "name": "add",
+                      "receiver": {
+                        "kind": "Local",
+                        "name": "q",
+                        "type": "PriorityQueue<String>",
+                        "span": "24:21 607-608"
+                      },
+                      "args": [
+                        {
+                          "kind": "Local",
+                          "name": "it",
+                          "type": "String",
+                          "span": "24:27 613-615"
+                        }
+                      ],
+                      "type": "Boolean",
+                      "span": "24:21 607-616"
+                    },
+                    "span": "24:21 607-616"
+                  }
+                ],
+                "result": null,
+                "type": "Lambda",
+                "span": "24:19 605-618"
+              }
+            ],
+            "type": "Unit",
+            "span": "24:5 591-618"
+          },
+          "span": "24:5 591-618"
+        },
+        {
+          "kind": "While",
+          "cond": {
+            "kind": "Method",
+            "of": "pq",
+            "name": "isNotEmpty",
+            "receiver": {
+              "kind": "Local",
+              "name": "q",
+              "type": "PriorityQueue<String>",
+              "span": "25:12 630-631"
+            },
+            "args": [],
+            "type": "Boolean",
+            "span": "25:12 630-644"
+          },
+          "body": [
+            {
+              "kind": "Eval",
+              "expr": {
+                "kind": "CallBuiltin",
+                "name": "println",
+                "args": [
+                  {
+                    "kind": "Method",
+                    "of": "string",
+                    "name": "length",
+                    "receiver": {
+                      "kind": "NotNull",
+                      "value": {
+                        "kind": "Method",
+                        "of": "pq",
+                        "name": "poll",
+                        "receiver": {
+                          "kind": "Local",
+                          "name": "q",
+                          "type": "PriorityQueue<String>",
+                          "span": "26:17 664-665"
+                        },
+                        "args": [],
+                        "type": "String!",
+                        "span": "26:17 664-672"
+                      },
+                      "type": "String!",
+                      "span": "26:17 664-672"
+                    },
+                    "args": [],
+                    "type": "Int",
+                    "span": "26:17 664-679"
+                  }
+                ],
+                "type": "Unit",
+                "span": "26:9 656-680"
+              },
+              "span": "26:9 656-680"
+            }
+          ],
+          "span": "25:5 623-686"
+        }
+      ],
+      "span": "16:1 253-688"
+    }
+  ],
+  "entry": "main",
+  "span": "2:1 9-689"
+}

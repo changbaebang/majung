@@ -589,6 +589,7 @@
                           "text": "toString",
                           "span": "33:22 617-625"
                         },
+                        "safe": false,
                         "span": "33:16 611-625"
                       },
                       "typeArgs": [],
@@ -621,6 +622,7 @@
                         "text": "draw",
                         "span": "33:46 641-645"
                       },
+                      "safe": false,
                       "span": "33:41 636-645"
                     },
                     "typeArgs": [],
@@ -764,6 +766,7 @@
                             "text": "draw",
                             "span": "40:19 762-766"
                           },
+                          "safe": false,
                           "span": "40:17 760-766"
                         },
                         "typeArgs": [],
@@ -841,6 +844,7 @@
                       "text": "twice",
                       "span": "43:15 814-819"
                     },
+                    "safe": false,
                     "span": "43:13 812-819"
                   },
                   "typeArgs": [],

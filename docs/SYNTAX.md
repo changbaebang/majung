@@ -126,7 +126,11 @@ Kotlin 클래스는 기본으로 상속이 막혀 있어서 `open`을 붙여야 
 | 안전 호출 | `head?.value` |
 | 엘비스 연산자 | `head?.value ?: -1` |
 
-`!!`(강제로 null 아님 처리)는 어느 레벨에서도 쓰지 않습니다.
+| 표준 API | 쓸 수 있는 것 |
+|---|---|
+| `MutableMap` | `map[k]`, `get`으로 읽기(`V?`), `remove`가 지운 값 돌려주기 |
+
+null 검사는 지역 변수와 매개변수에만 통합니다. 프로퍼티는 `val h = head`처럼 지역 변수에 담아 검사합니다(D-75). `!!`(강제로 null 아님 처리)는 어느 레벨에서도 쓰지 않습니다.
 
 ### 레벨 10: 람다와 Kotlin 스타일
 
@@ -138,9 +142,11 @@ Kotlin 클래스는 기본으로 상속이 막혀 있어서 `open`을 붙여야 
 
 | 표준 API | 쓸 수 있는 것 |
 |---|---|
-| 컬렉션 함수 | `filter`, `map`, `forEach`, `any`, `all`, `count`, `sumOf`, `sortedBy`, `sortedByDescending`, `take`, `repeat` |
+| 컬렉션 함수 | `filter`, `map`, `forEach`, `any`, `all`, `count`, `count()`, `sumOf`, `sortedBy`, `sortedByDescending`, `take`, `repeat` |
 | 비교 | `compareBy` |
 | `PriorityQueue` | `add`, `poll`, `peek`, `size`, `isEmpty`, `isNotEmpty` |
+
+람다는 이 함수들에 넘길 때만 씁니다. 변수에 담거나 함수 타입(`(Int) -> Int`)을 쓰지 않고, 람다 안에서는 `return`을 쓰지 않습니다(D-78).
 
 `PriorityQueue`는 Kotlin 공통 표준 라이브러리가 아니라 Java(JVM) 클래스입니다. Android와 Spring에서는 늘 쓸 수 있고 알고리즘 문제에 자주 나오므로 예외로 허용합니다. 마중 런타임이 JS로 구현합니다.
 

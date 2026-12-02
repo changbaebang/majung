@@ -30,6 +30,8 @@
 | [s06_interfaces.kt](semantics/s06_interfaces.kt) | 7 | 인터페이스와 추상 클래스, 부모 하나와 인터페이스 여럿, 인터페이스 타입 목록과 `if` |
 | [s07_generics.kt](semantics/s07_generics.kt) | 8 | 제네릭 클래스와 자식, 제네릭 함수, 맵과 집합의 출력과 순서, `remove`, `keys`/`values`, `in`/`!in`, 집합·맵 `==`, `when`의 `in` |
 | [s08_map_set_order.kt](semantics/s08_map_set_order.kt) | 8 | `in`의 계산 순서, `keys`는 맵을 들여다보는 창, 도는 중 맵·집합 바꾸기, `values ==`, `0.0`과 `-0.0` 원소 |
+| [s09_null.kt](semantics/s09_null.kt) | 9 | null 출력, 상자에 담긴 `Int?`/`Double?`의 `==`, `?.`와 `?:`가 오른쪽을 계산하는 때, null 검사, `[1, null, 3]`, 맵의 `get`/`remove`, `var cur = head`의 타입 |
+| [s10_lambdas.kt](semantics/s10_lambdas.kt) | 10 | 컬렉션 함수, `sumOf`의 넘침, `count()`, `take`, `forEach`로 바깥 변수 바꾸기, `repeat`, 안정 정렬, 람다 안의 람다, `PriorityQueue`에서 같은 우선순위의 차례, 빈 큐의 `poll()` |
 
 ## 자료구조 (`data-structures/`)
 

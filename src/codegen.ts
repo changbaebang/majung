@@ -279,14 +279,28 @@ class Writer {
       case "MinOf":
         return `Math.min(${this.expr(e.left)}, ${this.expr(e.right)})`;
       case "GetIndex":
+        if (e.of === "map") return `__mj.maps.get(${this.expr(e.object)}, ${this.expr(e.index)})`;
         return `__mj.${e.of === "list" ? "get" : "charAt"}(${this.expr(e.object)}, ${this.expr(e.index)}, ${at})`;
+      case "Null":
+        return "null";
+      case "NotNull":
+        return `__mj.nn(${this.expr(e.value)}, ${at})`;
+      case "Std":
+        return `__mj.std.${e.name}(${[...e.args.map((arg) => this.expr(arg)), at].join(", ")})`;
+      case "Lambda": {
+        // Statements and the value, on one line inside an arrow function.
+        const lines: string[] = [];
+        new Writer(lines, null).statements(e.body, "");
+        const result = e.result ? [`return ${this.expr(e.result)};`] : [];
+        return `(${e.params.map(jsName).join(", ")}) => { ${[...lines, ...result].join(" ")} }`;
+      }
       case "Method": {
         const receiver = this.expr(e.receiver);
         if (e.name === "size" && e.of === "list") return `${this.operand(e.receiver)}.a.length`;
         if (e.name === "size") return `__mj.size(${receiver})`;
         if (e.name === "length") return `${this.operand(e.receiver)}.length`;
         const args = [receiver, ...e.args.map((arg) => this.expr(arg)), at];
-        const space = { list: "list", string: "text", set: "sets", map: "maps", coll: "coll" }[e.of];
+        const space = { list: "list", string: "text", set: "sets", map: "maps", coll: "coll", pq: "pq" }[e.of];
         return `__mj.${space}.${e.name}(${args.join(", ")})`;
       }
       case "Let":
@@ -311,5 +325,5 @@ class Writer {
 
 const ATOMS = new Set([
   "Int", "Double", "Boolean", "Char", "Local", "CallBuiltin", "CallFunction", "Let", "IntMul", "IntDiv", "IntRem", "Concat",
-  "Equals", "NewList", "NewSet", "NewMap", "In", "MaxOf", "MinOf", "GetIndex", "Method", "This", "GetField", "CallMethod", "CallSuper", "New",
+  "Equals", "NewList", "NewSet", "NewMap", "In", "Null", "NotNull", "Std", "MaxOf", "MinOf", "GetIndex", "Method", "This", "GetField", "CallMethod", "CallSuper", "New",
 ]);

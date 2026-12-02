@@ -1,4 +1,4 @@
-import type { Assign, Block, Call, ClassDecl, Expr, For, FunDecl, Ident, If, Index, Modifiers, Program, Range, Stmt, TypeRef, VarDecl, When } from "./ast.ts";
+import type { Assign, Block, Call, ClassDecl, Expr, For, FunDecl, Ident, If, Index, Lambda, Modifiers, Program, Range, Stmt, TypeRef, VarDecl, When } from "./ast.ts";
 import { MajungError } from "./errors.ts";
 import type { Span } from "./span.ts";
 import { apiLevel, featureLevel, levelDef, type Feature } from "./levels.ts";
@@ -28,6 +28,11 @@ import {
   UNIT,
   asSupertype,
   bindingsOf,
+  canBeNull,
+  mustCheckNull,
+  nonNull,
+  nullable,
+  NULL,
   classType,
   hasElems,
   isGenericStandardName,
@@ -37,6 +42,7 @@ import {
   isSetName,
   mapOf,
   substitute,
+  typeName,
   type ClassShape,
   type ClassType,
   type Member,
@@ -117,7 +123,17 @@ export type CheckResult = {
   classOrder: ClassDecl[];
   /** The program starts at `fun main()` (level 5 and up). */
   entry: boolean;
+  /**
+   * Values of a platform type (`E!`, from PriorityQueue.poll) used where Kotlin needs them not to be
+   * null: there a null is a NullPointerException.
+   */
+  nullChecks: Set<Expr>;
+  /** The parameters of each lambda, `it` included. */
+  lambdas: Map<Lambda, Variable[]>;
 };
+
+type Facts = Set<Variable>;
+const NO_FACTS = { t: [] as Variable[], f: [] as Variable[] };
 
 /**
  * Checks that the program uses only what its level opens (level check) and follows
@@ -150,6 +166,14 @@ class Checker {
   private inSuperArgs = false;
   /** Type parameters in scope, innermost last. */
   private readonly typeScope: Set<string>[] = [];
+  /** Local variables of a nullable type known not to be null here: Kotlin's smart cast. */
+  private facts: Facts = new Set();
+  /** Variables a stored lambda (compareBy) changes: their null checks cannot be trusted. */
+  private readonly unstable = new Set<Variable>();
+  /** Lambdas around the code being checked, each with the variables declared inside it. */
+  private readonly lambdaStack: Set<Variable>[] = [];
+  /** `import java.util.PriorityQueue` is at the top of the file. */
+  private imported = false;
 
   constructor(private readonly level: number) {
     this.result = {
@@ -164,6 +188,8 @@ class Checker {
       classes: new Map(),
       classOrder: [],
       entry: false,
+      nullChecks: new Set(),
+      lambdas: new Map(),
     };
   }
 
@@ -201,6 +227,7 @@ class Checker {
     for (const stmt of program.body) {
       if (stmt.kind === "ClassDecl") classes.push(stmt);
       else if (stmt.kind === "FunDecl") funs.push(stmt);
+      else if (stmt.kind === "Import") this.importStmt(stmt);
       else this.fail(stmt.span, "M-STMT-005", "레벨 5부터는 문장을 fun main() { } 안에 써요. 파일 맨 바깥에는 함수와 클래스만 둬요.");
     }
     for (const decl of classes) this.registerClass(decl);
@@ -237,6 +264,15 @@ class Checker {
     }
     funs.forEach((decl, index) => this.funBody(decl, funInfos[index]!, null));
     return this.result;
+  }
+
+  private importStmt(stmt: Extract<Stmt, { kind: "Import" }>): void {
+    this.need("import", stmt.span, "import");
+    if (stmt.path.map((part) => part.text).join(".") !== "java.util.PriorityQueue") {
+      this.fail(stmt.span, "M-IMPORT-001", "마중에서는 import java.util.PriorityQueue 하나만 가져와요.");
+    }
+    if (this.imported) this.fail(stmt.span, "M-IMPORT-001", "같은 import를 두 번 썼어요.");
+    this.imported = true;
   }
 
   private noModifiers(mods: Modifiers): void {
@@ -588,7 +624,7 @@ class Checker {
         if (member.kind !== "VarDecl") continue;
         const prop = info.props.get(member.name.text)!;
         const type = this.expr(member.init, prop.type ?? undefined);
-        if (prop.type) this.assignable(prop.type, type, member.init.span, prop.name);
+        if (prop.type) this.assignable(prop.type, type, member.init.span, prop.name, member.init, member.type ? "decl" : "unbox");
         else {
           this.printableOrValue(type, member.init.span);
           prop.type = type;
@@ -620,6 +656,7 @@ class Checker {
     args.forEach((arg, index) => {
       const param = params[index]!;
       const type = this.expr(arg, param.type);
+      this.platformFlow(arg, type, param.type, "unbox");
       if (!isSubtype(type, param.type)) {
         this.fail(arg.span, "M-TYPE-012", `${label}의 ${param.name}에는 ${typeNameKo(param.type)}을(를) 넣어야 하는데 ${typeNameKo(type)}이(가) 왔어요.`);
       }
@@ -663,6 +700,7 @@ class Checker {
     }
     args.forEach((arg, i) => {
       const want = substitute(params[i]!.type, bind);
+      this.platformFlow(arg, types[i]!, want, "unbox");
       if (!isSubtype(types[i]!, want)) {
         this.fail(arg.span, "M-TYPE-012", `${label}의 ${params[i]!.name}에는 ${typeNameKo(want)}을(를) 넣어야 하는데 ${typeNameKo(types[i]!)}이(가) 왔어요.`);
       }
@@ -704,6 +742,9 @@ class Checker {
         return this.fail(stmt.name.span, "M-FUN-002", "클래스는 파일 맨 바깥에서만 만들어요.");
       case "Return":
         return this.returnStmt(stmt);
+      case "Import":
+        this.need("import", stmt.span, "import");
+        return this.fail(stmt.span, "M-IMPORT-001", "import는 레벨 10부터, fun main()이 있는 파일의 맨 위에 써요.");
       case "ExprStmt":
         if (stmt.expr.kind === "If") return this.ifStatement(stmt.expr);
         if (stmt.expr.kind === "When") return this.whenStatement(stmt.expr);
@@ -712,10 +753,18 @@ class Checker {
           this.fail(stmt.span, "M-STMT-001", "계산한 값을 쓰지 않았어요. 변수에 담거나 println으로 출력해 보세요.");
         }
         return;
-      case "While":
+      case "While": {
         this.need("while", stmt.span, "while");
+        // A variable the loop changes is not known to be non-null when a round starts.
+        this.forget(stmt);
+        const entry = new Set(this.facts);
         this.condition(stmt.cond);
-        return this.loopBody(stmt.body);
+        const cond = this.nullFacts(stmt.cond);
+        this.facts = new Set([...entry, ...cond.t]);
+        this.loopBody(stmt.body);
+        this.facts = hasBreak(stmt.body.body) ? entry : new Set([...entry, ...cond.f]);
+        return;
+      }
       case "For":
         return this.forStmt(stmt);
       case "Break":
@@ -723,6 +772,9 @@ class Checker {
         const word = stmt.kind === "Break" ? "break" : "continue";
         this.need(stmt.kind === "Break" ? "break" : "continue", stmt.span, word);
         if (this.loops === 0) {
+          if (this.lambdaStack.length > 0) {
+            this.fail(stmt.span, "M-LAMBDA-002", `람다 안에서는 바깥 반복문의 ${word}를 쓰지 않아요.`);
+          }
           if (this.inValueIf) {
             this.fail(stmt.span, "M-STMT-002", `값을 내는 if나 when 안에서는 ${word}를 쓸 수 없어요. 문장으로 바꿔 보세요.`);
           }
@@ -750,7 +802,7 @@ class Checker {
   }
 
   private condition(cond: Expr): void {
-    const type = this.expr(cond);
+    const type = this.operand(cond);
     if (type.kind !== "Boolean") {
       this.fail(cond.span, "M-TYPE-005", `조건에는 Boolean(참/거짓)이 와야 하는데 ${typeNameKo(type)}이(가) 왔어요.`);
     }
@@ -759,8 +811,15 @@ class Checker {
   private ifStatement(node: If): void {
     this.need("if", node.span, "if");
     this.condition(node.cond);
+    const cond = this.nullFacts(node.cond);
+    const before = this.facts;
+    this.facts = new Set([...before, ...cond.t]);
     this.block(node.then);
+    const thenEnd = { facts: this.facts, jumps: jumps(node.then.body) };
+    this.facts = new Set([...before, ...cond.f]);
     if (node.otherwise) this.block(node.otherwise);
+    const elseEnd = { facts: this.facts, jumps: node.otherwise !== null && jumps(node.otherwise.body) };
+    this.facts = joinFacts([thenEnd, elseEnd]);
     this.result.types.set(node, UNIT);
   }
 
@@ -771,16 +830,25 @@ class Checker {
     if (!node.otherwise) {
       this.fail(node.span, "M-TYPE-008", "값으로 쓰는 if에는 else가 꼭 있어야 해요.");
     }
-    return this.branchValues("if", [node.then, node.otherwise]);
+    const cond = this.nullFacts(node.cond);
+    return this.branchValues("if", [node.then, node.otherwise], [cond.t, cond.f]);
   }
 
   /** The branches of a value `if` or `when` must each end in a value, all of the same type. */
-  private branchValues(what: "if" | "when", blocks: Block[]): Type {
+  private branchValues(what: "if" | "when", blocks: Block[], known: Variable[][]): Type {
     const outer = { loops: this.loops, inValueIf: this.inValueIf };
     this.loops = 0;
     this.inValueIf = true;
+    const before = this.facts;
+    const ends: Facts[] = [];
     try {
-      const values = blocks.map((block) => this.branchValue(block));
+      const values = blocks.map((block, i) => {
+        this.facts = new Set([...before, ...(known[i] ?? [])]);
+        const value = this.branchValue(block);
+        ends.push(this.facts);
+        return value;
+      });
+      this.facts = joinFacts(ends.map((facts) => ({ facts, jumps: false })));
       const first = values[0]!;
       const common = commonType(values.map((value) => value.type));
       if (common) return common;
@@ -801,15 +869,30 @@ class Checker {
     }
   }
 
-  /** Conditions of a `when`, and that `else` comes once and last. */
-  private whenConditions(node: When): void {
+  /**
+   * Conditions of a `when`, and that `else` comes once and last. Gives, for each entry, the
+   * variables known not to be null in its body (`when { x == null -> ...; else -> x.size }`).
+   */
+  private whenConditions(node: When): Variable[][] {
     this.need("when", node.span, "when");
     const subject = node.subject ? this.expr(node.subject) : null;
+    const known: Variable[][] = [];
+    const falseSoFar: Variable[] = [];
+    const before = this.facts;
     if (subject?.kind === "Unit") this.fail(node.subject!.span, "M-TYPE-004", "값이 없는 것(Unit)으로는 when을 쓸 수 없어요.");
     node.entries.forEach((entry, index) => {
       if (entry.isElse && index !== node.entries.length - 1) {
         this.fail(entry.span, "M-WHEN-001", "else는 when의 맨 마지막에 한 번만 써요.");
       }
+      this.facts = new Set([...before, ...falseSoFar]);
+      if (!subject && entry.conditions.length === 1 && entry.conditions[0]!.kind !== "InCheck") {
+        this.condition(entry.conditions[0]!);
+        const facts = this.nullFacts(entry.conditions[0]!);
+        known.push([...falseSoFar, ...facts.t]);
+        falseSoFar.push(...facts.f);
+        return;
+      }
+      known.push(entry.isElse ? [...falseSoFar] : []);
       for (const cond of entry.conditions) {
         if (cond.kind === "InCheck") {
           if (!subject) this.fail(cond.span, "M-WHEN-003", "in으로 시작하는 조건은 when (값) { in ... -> }처럼 대상이 있는 when에만 써요.");
@@ -821,25 +904,71 @@ class Checker {
           continue;
         }
         const type = this.expr(cond);
-        if (!sameType(subject, type)) {
+        if (!sameType(subject, type) && !(type.kind === "Null" && canBeNull(subject))) {
           this.fail(cond.span, "M-TYPE-013", `when의 대상은 ${typeNameKo(subject)}인데 이 조건은 ${typeNameKo(type)}이에요. 같은 타입끼리 비교해요.`);
         }
       }
     });
+    this.facts = before;
+    return known;
   }
 
   private whenStatement(node: When): void {
-    this.whenConditions(node);
-    for (const entry of node.entries) this.block(entry.body);
+    const known = this.whenConditions(node);
+    const before = this.facts;
+    const ends = node.entries.map((entry, i) => {
+      this.facts = new Set([...before, ...known[i]!]);
+      this.block(entry.body);
+      return { facts: this.facts, jumps: jumps(entry.body.body) };
+    });
+    // Without else, a when can match nothing and go on with what was known before it.
+    if (!node.entries.at(-1)?.isElse) ends.push({ facts: before, jumps: false });
+    this.facts = joinFacts(ends);
     this.result.types.set(node, UNIT);
   }
 
   private whenValue(node: When): Type {
-    this.whenConditions(node);
+    const known = this.whenConditions(node);
     if (!node.entries.at(-1)?.isElse) {
       this.fail(node.span, "M-WHEN-002", "값으로 쓰는 when에는 else가 꼭 있어야 해요.");
     }
-    return this.branchValues("when", node.entries.map((entry) => entry.body));
+    return this.branchValues("when", node.entries.map((entry) => entry.body), known);
+  }
+
+  /** Variables known not to be null when `cond` is true (t) and when it is false (f). */
+  private nullFacts(cond: Expr): { t: Variable[]; f: Variable[] } {
+    if (cond.kind === "Binary" && (cond.op === "==" || cond.op === "!=")) {
+      const side = cond.left.kind === "NullLit" ? cond.right : cond.right.kind === "NullLit" ? cond.left : null;
+      const variable = side?.kind === "Name" ? this.result.variables.get(side) : undefined;
+      if (!variable || !canBeNull(variable.type) || this.unstable.has(variable)) return NO_FACTS;
+      return cond.op === "!=" ? { t: [variable], f: [] } : { t: [], f: [variable] };
+    }
+    if (cond.kind === "Binary" && (cond.op === "&&" || cond.op === "||")) {
+      const a = this.nullFacts(cond.left);
+      const b = this.nullFacts(cond.right);
+      return cond.op === "&&"
+        ? { t: [...a.t, ...b.t], f: a.f.filter((v) => b.f.includes(v)) }
+        : { t: a.t.filter((v) => b.t.includes(v)), f: [...a.f, ...b.f] };
+    }
+    if (cond.kind === "Unary" && cond.op === "!") {
+      const inner = this.nullFacts(cond.operand);
+      return { t: inner.f, f: inner.t };
+    }
+    return NO_FACTS;
+  }
+
+  /** Before a loop: what the loop changes may be null again when a round starts. */
+  private forget(node: Stmt): void {
+    const names = assignedNames(node);
+    for (const variable of [...this.facts]) if (names.has(variable.name)) this.facts.delete(variable);
+  }
+
+  /**
+   * After `x = value`: what was known of x no longer holds. Kotlin may also learn that x is not null
+   * when the value is not, but 마중 waits for an `if (x != null)` (D-76).
+   */
+  private learn(variable: Variable): void {
+    this.facts.delete(variable);
   }
 
   /** A function in a script (levels 1–4): declared, then checked, before the lines below it. */
@@ -886,7 +1015,8 @@ class Checker {
       const type = fun.params.find((p) => p.name === param.name.text)!.type;
       scope.set(param.name.text, { name: param.name.text, type, mutable: false, span: param.name.span, param: true });
     }
-    const saved = { scopes: [...this.scopes], loops: this.loops, inValueIf: this.inValueIf, current: this.current, cls: this.cls };
+    const saved = { scopes: [...this.scopes], loops: this.loops, inValueIf: this.inValueIf, current: this.current, cls: this.cls, facts: this.facts };
+    this.facts = new Set();
     this.current = { fun, outside: saved.scopes };
     this.cls = cls;
     this.scopes.length = 0;
@@ -904,6 +1034,7 @@ class Checker {
       this.inValueIf = saved.inValueIf;
       this.current = saved.current;
       this.cls = saved.cls;
+      this.facts = saved.facts;
     }
     if (fun.returns.kind !== "Unit" && !alwaysReturns(decl.body!.body)) {
       this.fail(decl.name.span, "M-FUN-001", `${fun.name}은(는) ${typeNameKo(fun.returns)}을(를) 돌려주는 함수라, 끝나기 전에 꼭 return해야 해요.`);
@@ -918,6 +1049,9 @@ class Checker {
   private returnStmt(stmt: Extract<Stmt, { kind: "Return" }>): void {
     this.need("fun", stmt.span, "return");
     if (!this.current) this.fail(stmt.span, "M-STMT-004", "return은 함수 안에서만 써요.");
+    if (this.lambdaStack.length > 0) {
+      this.fail(stmt.span, "M-LAMBDA-003", "람다 안에서는 return을 쓰지 않아요. 람다는 마지막 줄의 값을 돌려줘요.");
+    }
     if (this.inValueIf) {
       this.fail(stmt.span, "M-STMT-002", "값을 내는 if나 when 안에서는 return을 쓸 수 없어요. 문장으로 바꿔 보세요.");
     }
@@ -932,6 +1066,7 @@ class Checker {
       this.fail(stmt.value.span, "M-FUN-003", "값을 돌려주지 않는 함수예요. return 뒤에 값을 쓰지 않아요. 값을 돌려주려면 fun f(): Int처럼 타입을 적어요.");
     }
     const type = this.expr(stmt.value, returns);
+    this.platformFlow(stmt.value, type, returns, "unbox");
     if (!isSubtype(type, returns)) {
       this.fail(stmt.value.span, "M-TYPE-011", `이 함수는 ${typeNameKo(returns)}을(를) 돌려줘야 하는데 ${typeNameKo(type)}이(가) 왔어요.`);
     }
@@ -962,7 +1097,7 @@ class Checker {
       this.rangeAllowed = true;
       let over: Type;
       try {
-        over = this.expr(stmt.range);
+        over = this.receiver(stmt.range, false);
       } finally {
         this.rangeAllowed = false;
       }
@@ -974,12 +1109,15 @@ class Checker {
       } else this.fail(stmt.range.span, "M-TYPE-020", `for로 돌 수 있는 것은 ${this.knows("generics") ? "범위, 목록, 집합, 문자열" : "범위, 목록, 문자열"}이에요. 지금은 ${typeNameKo(over)}이에요.`);
     }
     this.notClassName(stmt.variable.text, stmt.variable.span);
+    this.forget(stmt);
+    const entry = new Set(this.facts);
     this.inScope(() => {
       const variable: Variable = { name: stmt.variable.text, type: element, mutable: false, span: stmt.variable.span, loop: true };
       this.scopes.at(-1)!.set(variable.name, variable);
       this.result.variables.set(stmt, variable);
       this.loopBody(stmt.body);
     });
+    this.facts = entry;
   }
 
   private range(range: Range): void {
@@ -1011,10 +1149,14 @@ class Checker {
     }
     const written = decl.type ? this.typeRef(decl.type) : undefined;
     const initType = this.expr(decl.init, written);
+    if (!written && initType.kind === "Null") {
+      this.fail(decl.init.span, "M-NULL-002", `null만으로는 ${name}의 타입을 알 수 없어요. ${decl.mutable ? "var" : "val"} ${name}: Node? = null처럼 타입을 적어요.`);
+    }
     const declared = written ?? initType;
-    this.assignable(declared, initType, decl.init.span, name);
+    this.assignable(declared, initType, decl.init.span, name, decl.init, "decl");
     const variable: Variable = { name, type: declared, mutable: decl.mutable, span: decl.name.span };
     scope.set(name, variable);
+    this.lambdaStack.at(-1)?.add(variable);
     this.result.variables.set(decl, variable);
   }
 
@@ -1042,19 +1184,30 @@ class Checker {
         `${variable.name}은(는) val이라 한 번 정하면 바꿀 수 없어요. 바꾸려면 처음 만들 때 var로 만들어요.`,
       );
     }
-    const valueType = this.expr(stmt.value, variable.type);
     if (stmt.op === "=") {
-      this.assignable(variable.type, valueType, stmt.value.span, variable.name);
+      const valueType = this.expr(stmt.value, variable.type);
+      this.assignable(variable.type, valueType, stmt.value.span, variable.name, stmt.value);
+      this.learn(variable);
     } else {
+      const valueType = this.operand(stmt.value);
       const op = stmt.op.slice(0, 1) as "+" | "-" | "*" | "/" | "%";
-      const result = this.arithmetic(op, variable.type, valueType, stmt.span);
+      const result = this.arithmetic(op, this.nameType(variable), valueType, stmt.span);
       this.assignable(variable.type, result, stmt.value.span, variable.name);
     }
+    if (this.unstableIn.length > 0 && !this.lambdaStack.at(-1)!.has(variable)) this.unstableIn.at(-1)!.add(variable);
+  }
+
+  /** Variables assigned inside each stored lambda being checked (compareBy), innermost last. */
+  private readonly unstableIn: Set<Variable>[] = [];
+
+  /** A local variable's type where it is used: `Node` rather than `Node?` once checked for null. */
+  private nameType(variable: Variable): Type {
+    return this.facts.has(variable) ? nonNull(variable.type) : variable.type;
   }
 
   /** `obj.prop = x`, `this.prop += x`, or a property of the class written by its name alone. */
   private assignProp(stmt: Assign, prop: PropInfo): void {
-    const type = stmt.target.kind === "Member" ? this.propType(prop, this.result.types.get(stmt.target.object)!) : prop.type!;
+    const type = stmt.target.kind === "Member" ? this.propType(prop, nonNull(this.result.types.get(stmt.target.object)!)) : prop.type!;
     this.result.fields.set(stmt, prop);
     this.result.fields.set(stmt.target, prop);
     this.result.types.set(stmt.target, type);
@@ -1062,7 +1215,7 @@ class Checker {
       this.fail(stmt.target.span, "M-VAL-004", `${prop.owner.name}의 ${prop.name}은(는) val이라 바꿀 수 없어요. 바꾸려면 var로 만들어요.`);
     }
     const valueType = this.expr(stmt.value, type);
-    if (stmt.op === "=") this.assignable(type, valueType, stmt.value.span, prop.name);
+    if (stmt.op === "=") this.assignable(type, valueType, stmt.value.span, prop.name, stmt.value);
     else {
       const op = stmt.op.slice(0, 1) as "+" | "-" | "*" | "/" | "%";
       this.assignable(type, this.arithmetic(op, type, valueType, stmt.span), stmt.value.span, prop.name);
@@ -1112,7 +1265,8 @@ class Checker {
   /** `obj.prop` on an object of a class, as the target of an assignment. */
   private memberProp(node: Extract<Expr, { kind: "Member" }>): PropInfo {
     this.need("member", node.name.span, ". 뒤에 이름을 쓰는 것");
-    const owner = this.expr(node.object);
+    if (node.safe) this.fail(node.span, "M-NULL-004", "?.로 이어진 프로퍼티에는 값을 넣지 않아요. if (x != null) { x.p = ... }처럼 써요.");
+    const owner = this.receiver(node.object, false, node.name.text);
     if (owner.kind !== "Class") {
       if (owner.kind === "String" || hasElems(owner) || isMap(owner)) {
         this.fail(node.span, "M-TYPE-023", `${typeNameKo(owner)}의 ${node.name.text}은(는) 바꿀 수 없어요.`);
@@ -1138,7 +1292,7 @@ class Checker {
   /** `list[i] = x` and `list[i] += x`: only a MutableList (or ArrayDeque) can change. */
   private assignIndex(stmt: Assign, target: Index): void {
     this.need("index", target.span, "[ ]");
-    const owner = this.expr(target.object);
+    const owner = this.receiver(target.object, false);
     if (isMap(owner)) return this.assignMap(stmt, target, owner);
     const element = this.indexOf(target, owner);
     if (owner.kind === "String") {
@@ -1150,6 +1304,7 @@ class Checker {
     const valueType = this.expr(stmt.value, element);
     const name = "이 칸";
     if (stmt.op === "=") {
+      this.platformFlow(stmt.value, valueType, element, "element");
       this.assignable(element, valueType, stmt.value.span, name);
     } else {
       const op = stmt.op.slice(0, 1) as "+" | "-" | "*" | "/" | "%";
@@ -1168,13 +1323,22 @@ class Checker {
       this.fail(target.index.span, "M-TYPE-017", `이 맵의 키는 ${typeNameKo(owner.key)}인데 ${typeNameKo(key)}이(가) 왔어요.`);
     }
     this.result.types.set(target, owner.value);
-    this.assignable(owner.value, this.expr(stmt.value, owner.value), stmt.value.span, "맵의 값");
+    const value = this.expr(stmt.value, owner.value);
+    this.platformFlow(stmt.value, value, owner.value, "element");
+    this.assignable(owner.value, value, stmt.value.span, "맵의 값");
   }
 
   /** `object[index]`: a Char of a String or an element of a list. */
   private index(node: Index): Type {
     this.need("index", node.span, "[ ]");
-    const owner = this.expr(node.object);
+    const owner = this.receiver(node.object, false);
+    if (isMap(owner) && this.knows("nullable")) {
+      const key = this.expr(node.index, owner.key);
+      if (!isSubtype(key, owner.key)) {
+        this.fail(node.index.span, "M-TYPE-017", `이 맵의 키는 ${typeNameKo(owner.key)}인데 ${typeNameKo(key)}이(가) 왔어요.`);
+      }
+      return nullable(owner.value);
+    }
     if (isMap(owner)) {
       this.fail(
         node.span,
@@ -1214,15 +1378,29 @@ class Checker {
     return found;
   }
 
-  private assignable(target: Type, value: Type, span: Span, name: string): void {
+  private assignable(target: Type, value: Type, span: Span, name: string, expr?: Expr, how: "decl" | "unbox" = "unbox"): void {
+    if (expr) this.platformFlow(expr, value, target, how);
     if (!isSubtype(value, target)) {
       this.fail(span, "M-TYPE-001", `${name}에는 ${typeNameKo(target)}을(를) 담아야 하는데 ${typeNameKo(value)}이(가) 왔어요.`);
     }
   }
 
   private typeRef(ref: TypeRef): Type {
+    if (ref.nullable) {
+      this.need("nullable", ref.span, "null이 될 수 있는 타입(?)");
+      return nullable(this.typeRef({ ...ref, nullable: false }));
+    }
     if (ref.args.length > 0) this.need("typeArgs", ref.span, "< > 안에 타입을 쓰는 것");
-    if (ref.nullable) this.need("nullable", ref.span, "?가 붙은 타입");
+    if (ref.name === "PriorityQueue" || ref.name === "Comparator") {
+      const opens = this.knows("lambda");
+      if (opens && ref.name === "PriorityQueue" && !this.imported) {
+        this.fail(ref.span, "M-IMPORT-002", "PriorityQueue를 쓰려면 파일 맨 위에 import java.util.PriorityQueue를 써요.");
+      }
+      if (opens) {
+        if (ref.args.length !== 1) this.fail(ref.span, "M-TYPE-003", `${ref.name}에는 < > 안에 타입을 1개 적어요. 예: ${ref.name}<Int>`);
+        return { kind: ref.name, elem: this.typeRef(ref.args[0]!) };
+      }
+    }
     if (this.typeScope.some((scope) => scope.has(ref.name))) {
       if (ref.args.length > 0) this.fail(ref.span, "M-TYPE-003", `${ref.name}은(는) 타입 매개변수라 뒤에 < >를 붙이지 않아요.`);
       return { kind: "TypeParam", name: ref.name };
@@ -1280,7 +1458,8 @@ class Checker {
    * Kotlin's hashing of lists.
    */
   private keyType(type: Type, span: Span): void {
-    if (hasElems(type) || isMap(type) || type.kind === "TypeParam" || type.kind === "Unit" || type.kind === "IntRange") {
+    type = nonNull(type);
+    if (type.kind === "PriorityQueue" || type.kind === "Comparator" || hasElems(type) || isMap(type) || type.kind === "TypeParam" || type.kind === "Unit" || type.kind === "IntRange") {
       this.fail(
         span,
         "M-TYPE-025",
@@ -1293,6 +1472,61 @@ class Checker {
    * An expression whose value is used. `expected` is the type the place wants, which an empty
    * `mutableListOf()` or `ArrayDeque()` needs to know what it holds.
    */
+  /**
+   * A value of a platform type (`E!`) going where Kotlin wants a non-null one. Kotlin checks it, and
+   * a null is a NullPointerException, when the value is unboxed to Int, Double, Boolean or Char, or
+   * stored in a variable whose type is written (`decl`). Elsewhere Kotlin may let the null in
+   * without a check, so 마중 asks for an explicit null check instead (D-79).
+   */
+  private platformFlow(expr: Expr, value: Type, target: Type, how: "decl" | "unbox" | "element"): void {
+    if (value.kind !== "Nullable" || !value.platform || canBeNull(target)) return;
+    const unboxed = ["Int", "Double", "Boolean", "Char"].includes(target.kind);
+    if (how === "decl" || (how === "unbox" && unboxed)) {
+      this.result.nullChecks.add(expr);
+      return;
+    }
+    this.fail(
+      expr.span,
+      "M-NULL-003",
+      `이 값은 PriorityQueue가 비어 있으면 null이에요. val x: ${typeName(value.of)}? = ...처럼 받아 null인지 검사한 다음 넘겨요.`,
+    );
+  }
+
+  /** A value that must not be null here, as an operand of + or <, or a condition. A platform value gets a check. */
+  private operand(expr: Expr): Type {
+    const type = this.expr(expr);
+    if (type.kind === "Nullable" && type.platform) {
+      this.result.nullChecks.add(expr);
+      return type.of;
+    }
+    return type;
+  }
+
+  /** What stands before `.`, `?.` or `[ ]`: it must not be null unless the call is safe (`?.`). */
+  private receiver(object: Expr, safe: boolean, member?: string): Type {
+    const type = this.expr(object);
+    if (safe) {
+      this.need("safeCall", object.span, "?.");
+      return nonNull(type);
+    }
+    if (mustCheckNull(type)) {
+      const text = exprText(object);
+      const local = object.kind === "Name" && this.result.variables.has(object);
+      const how = member ? `${text}?.${member}처럼 ?.를 쓰거나 ` : "";
+      this.fail(
+        object.span,
+        "M-NULL-001",
+        local
+          ? `${text}은(는) null일 수도 있어요. ${how}if (${text} != null) { ... } 안에서 써요.`
+          : type.kind === "Null"
+            ? "null에는 쓸 수 있는 것이 없어요."
+            : `${text}은(는) null일 수도 있어요. ${how}val x = ${text}처럼 변수에 담아 null인지 검사한 다음 써요. 프로퍼티는 검사한 뒤에도 바뀔 수 있어서 바로 검사할 수 없어요.`,
+      );
+    }
+    if (type.kind === "Nullable") this.result.nullChecks.add(object);
+    return nonNull(type);
+  }
+
   private expr(expr: Expr, expected?: Type): Type {
     const type = this.exprType(expr, expected);
     this.result.types.set(expr, type);
@@ -1327,8 +1561,24 @@ class Checker {
         }
         const variable = this.variable(expr.name, expr.span);
         this.result.variables.set(expr, variable);
-        return variable.type;
+        return this.nameType(variable);
       }
+      case "NullLit":
+        this.need("nullable", expr.span, "null");
+        return NULL;
+      case "Elvis": {
+        this.need("elvis", expr.span, "?:");
+        const left = this.expr(expr.left);
+        const right = this.expr(expr.right, expected ?? nonNull(left));
+        const common = commonType([nonNull(left), right]);
+        if (!common) {
+          this.fail(expr.span, "M-TYPE-009", `?:의 양쪽은 타입이 같아야 해요. 지금은 ${typeNameKo(nonNull(left))}와(과) ${typeNameKo(right)}예요.`);
+        }
+        return common;
+      }
+      case "Lambda":
+        this.need("lambda", expr.span, "람다");
+        return this.fail(expr.span, "M-LAMBDA-001", "람다는 list.filter { it > 0 }처럼 람다를 받는 함수에 넘길 때만 써요.");
       case "This":
         this.need("this", expr.span, "this");
         if (!this.cls) this.fail(expr.span, "M-THIS-001", "this는 클래스 안에서만 써요.");
@@ -1338,7 +1588,7 @@ class Checker {
         this.need("super", expr.span, "super");
         return this.fail(expr.span, "M-SUPER-001", "super는 super.메서드()처럼 부모의 메서드를 부를 때만 써요.");
       case "Unary": {
-        const operand = this.expr(expr.operand);
+        const operand = this.operand(expr.operand);
         if (expr.op === "!") {
           this.need("logic", expr.span, "!");
           if (operand.kind !== "Boolean") this.fail(expr.span, "M-TYPE-002", `${typeNameKo(operand)}에는 !를 붙일 수 없어요. !는 Boolean(참/거짓)에만 써요.`);
@@ -1352,14 +1602,22 @@ class Checker {
           const left = this.expr(expr.left);
           return this.inCheck(left, expr.right, expr.op, expr.span);
         }
-        const left = this.expr(expr.left);
-        const right = this.expr(expr.right);
+        if (expr.op === "&&" || expr.op === "||") {
+          // The right side runs only when the left is true (&&) or false (||), and knows so.
+          const left = this.operand(expr.left);
+          const facts = this.nullFacts(expr.left);
+          const before = this.facts;
+          this.facts = new Set([...before, ...(expr.op === "&&" ? facts.t : facts.f)]);
+          const right = this.operand(expr.right);
+          this.facts = before;
+          return this.logic(expr.op, left, right, expr.span);
+        }
+        if (expr.op === "==" || expr.op === "!=") {
+          return this.compare(expr.op, this.expr(expr.left), this.expr(expr.right), expr.span);
+        }
+        const left = this.operand(expr.left);
+        const right = this.operand(expr.right);
         switch (expr.op) {
-          case "&&":
-          case "||":
-            return this.logic(expr.op, left, right, expr.span);
-          case "==":
-          case "!=":
           case "<":
           case "<=":
           case ">":
@@ -1437,7 +1695,8 @@ class Checker {
       (isNumber(left) && isNumber(right)) ||
       (left.kind === "Char" && right.kind === "Char") ||
       (left.kind === "String" && right.kind === "String");
-    const comparable = (isSubtype(left, right) || isSubtype(right, left)) && left.kind !== "Unit" && left.kind !== "IntRange";
+    const withNull = left.kind === "Null" || right.kind === "Null";
+    const comparable = (withNull || isSubtype(left, right) || isSubtype(right, left)) && left.kind !== "Unit" && left.kind !== "IntRange";
     const ok = op === "==" || op === "!=" ? comparable : ordered;
     if (!ok) {
       this.fail(span, "M-TYPE-002", `${typeNameKo(left)}와(과) ${typeNameKo(right)}은(는) ${op}로 비교할 수 없어요.`);
@@ -1455,6 +1714,12 @@ class Checker {
 
   private printable(type: Type, span: Span): void {
     if (type.kind === "Unit") this.fail(span, "M-TYPE-004", "값이 없는 것(Unit)은 출력하거나 문자열에 넣을 수 없어요.");
+    if (type.kind === "Null") return;
+    if (type.kind === "Nullable") return this.printable(type.of, span);
+    if (type.kind === "PriorityQueue") {
+      this.fail(span, "M-TYPE-021", "PriorityQueue는 안에 든 차례가 정렬된 차례와 달라서 출력하지 않아요. poll()로 하나씩 꺼내 출력해요.");
+    }
+    if (type.kind === "Comparator") this.fail(span, "M-TYPE-021", "비교 기준(compareBy)은 출력할 수 없어요.");
     if (hasElems(type)) return this.printable(type.elem, span);
     if (isMap(type)) {
       this.printable(type.key, span);
@@ -1486,7 +1751,13 @@ class Checker {
     const made = this.classes.get(name);
     if (call.typeArgs.length > 0) {
       this.need("typeArgs", call.span, "< > 안에 타입을 쓰는 것");
-      const generic = own?.found ? false : fun ? fun.typeParams.length > 0 : made ? made.typeParams.length > 0 : Object.hasOwn(COLLECTION_MAKERS, name);
+      const generic = own?.found
+        ? false
+        : fun
+          ? fun.typeParams.length > 0
+          : made
+            ? made.typeParams.length > 0
+            : Object.hasOwn(COLLECTION_MAKERS, name) || name === "compareBy" || name === "PriorityQueue";
       if (!generic) {
         this.fail(
           call.callee.span,
@@ -1533,6 +1804,16 @@ class Checker {
       return substitute(made.type, bind);
     }
     if (Object.hasOwn(COLLECTION_MAKERS, name)) return this.makeCollection(call, name, expected);
+    if (name === "repeat") {
+      this.apiOpen(name, call.callee.span, name);
+      if (call.args.length !== 2) this.fail(call.span, "M-CALL-001", "repeat에는 횟수와 람다를 넣어요. 예: repeat(3) { println(it) }");
+      const times = this.operand(call.args[0]!);
+      if (times.kind !== "Int") this.fail(call.args[0]!.span, "M-TYPE-012", `repeat의 횟수에는 Int(정수)를 넣어요. 지금은 ${typeNameKo(times)}이에요.`);
+      this.lambda(call.args[1]!, [INT], "Unit", true, "repeat");
+      return UNIT;
+    }
+    if (name === "compareBy") return this.compareBy(call, expected);
+    if (name === "PriorityQueue") return this.priorityQueue(call, expected);
     if (NUMBER_PAIRS.has(name)) return this.numberPair(call, name);
     const builtin = Object.hasOwn(BUILTIN_FUNCTIONS, name) ? BUILTIN_FUNCTIONS[name] : undefined;
     if (!builtin) {
@@ -1553,6 +1834,115 @@ class Checker {
     }
     for (const arg of call.args) this.printable(this.expr(arg), arg.span);
     return builtin.returns;
+  }
+
+  /** `compareBy<Task> { it.priority }`: the order of T by what the lambda gives back. */
+  private compareBy(call: Call, expected: Type | undefined): Type {
+    this.apiOpen("compareBy", call.callee.span, "compareBy");
+    if (call.args.length !== 1) this.fail(call.span, "M-CALL-001", "compareBy에는 람다 하나를 넣어요. 예: compareBy<Task> { it.priority }");
+    if (call.typeArgs.length > 1) this.fail(call.span, "M-CALL-004", "compareBy에는 < > 안에 타입을 하나만 적어요.");
+    const elem =
+      call.typeArgs.length > 0 ? this.typeRef(call.typeArgs[0]!) : expected?.kind === "Comparator" ? expected.elem : undefined;
+    if (!elem) this.fail(call.span, "M-TYPE-026", "compareBy가 무엇을 비교하는지 알 수 없어요. compareBy<Task> { ... }처럼 < > 안에 적어 주세요.");
+    // The lambda is kept and called later, so what it changes cannot be trusted afterwards.
+    this.lambda(call.args[0]!, [elem], "Ordered", false, "compareBy");
+    return { kind: "Comparator", elem };
+  }
+
+  /** `PriorityQueue<Int>()`, or with a Comparator: `PriorityQueue<Task>(compareBy { it.rank })`. */
+  private priorityQueue(call: Call, expected: Type | undefined): Type {
+    this.apiOpen("PriorityQueue", call.callee.span, "PriorityQueue");
+    if (!this.imported) {
+      this.fail(call.callee.span, "M-IMPORT-002", "PriorityQueue를 쓰려면 파일 맨 위에 import java.util.PriorityQueue를 써요.");
+    }
+    if (call.args.length > 1) this.fail(call.span, "M-CALL-001", "PriorityQueue()에는 값을 넣지 않거나 compareBy 하나를 넣어요.");
+    if (call.typeArgs.length > 1) this.fail(call.span, "M-CALL-004", "PriorityQueue에는 < > 안에 타입을 하나만 적어요.");
+    let elem = call.typeArgs.length > 0 ? this.typeRef(call.typeArgs[0]!) : expected?.kind === "PriorityQueue" ? expected.elem : undefined;
+    const comparator = call.args[0];
+    if (comparator) {
+      const type = this.expr(comparator, elem ? { kind: "Comparator", elem } : undefined);
+      if (type.kind !== "Comparator") {
+        this.fail(comparator.span, "M-TYPE-012", `PriorityQueue에는 compareBy로 만든 비교 기준을 넣어요. 지금은 ${typeNameKo(type)}이에요.`);
+      }
+      elem ??= type.elem;
+      if (!isSubtype(elem, type.elem)) {
+        this.fail(comparator.span, "M-TYPE-012", `${typeNameKo(elem)}의 우선순위 큐에 ${typeNameKo(type)}을(를) 넣었어요.`);
+      }
+    }
+    if (!elem) this.fail(call.span, "M-TYPE-014", "빈 PriorityQueue()는 안에 담을 타입을 알려 줘야 해요. 예: PriorityQueue<Int>()");
+    if (!comparator && !isOrdered(elem)) {
+      this.fail(
+        call.span,
+        "M-TYPE-030",
+        `${typeNameKo(elem)}은(는) 크기 순서가 없어서 무엇을 먼저 꺼낼지 몰라요. PriorityQueue<${typeName(elem)}>(compareBy { ... })처럼 기준을 넣어요.`,
+      );
+    }
+    return { kind: "PriorityQueue", elem };
+  }
+
+  /**
+   * A lambda handed to a standard function, given `gives` and checked against what it must give
+   * back. `inline` lambdas run right away (filter, forEach); compareBy keeps its lambda for later.
+   */
+  private lambda(node: Expr, gives: Type[], wants: "Boolean" | "Unit" | "Number" | "Ordered" | "Any", inline: boolean, label: string): Type {
+    if (node.kind !== "Lambda") {
+      this.fail(node.span, "M-LAMBDA-001", `${label}에는 { it ... }처럼 람다를 넘겨요.`);
+    }
+    this.need("lambda", node.span, "람다");
+    if (node.params.length > 0 && node.params.length !== gives.length) {
+      this.fail(node.span, "M-LAMBDA-004", `${label}의 람다는 값을 ${gives.length}개 받아요. 지금은 ${node.params.length}개예요.`);
+    }
+    const names = node.params.length > 0 ? node.params : [{ kind: "Ident" as const, text: "it", span: node.span }];
+    const params: Variable[] = names.map((param, i) => {
+      if (param.text !== "it") this.notClassName(param.text, param.span);
+      return { name: param.text, type: gives[i]!, mutable: false, span: param.span, param: true };
+    });
+    this.result.lambdas.set(node, params);
+    const saved = { loops: this.loops, inValueIf: this.inValueIf, facts: this.facts };
+    // Inside the lambda only vals keep what was known of them: a var may change before it runs.
+    this.facts = new Set([...this.facts].filter((variable) => !variable.mutable));
+    this.loops = 0;
+    this.inValueIf = false;
+    this.lambdaStack.push(new Set(params));
+    if (!inline) this.unstableIn.push(new Set());
+    let result: Type = UNIT;
+    try {
+      this.inScope(() => {
+        for (const param of params) this.scopes.at(-1)!.set(param.name, param);
+        const last = node.body.at(-1);
+        const valueLast = wants !== "Unit" && last?.kind === "ExprStmt";
+        for (const stmt of valueLast ? node.body.slice(0, -1) : node.body) this.statement(stmt);
+        if (wants === "Unit") return;
+        if (!valueLast) this.fail((last ?? node).span, "M-LAMBDA-005", `${label}의 람다는 마지막 줄에 돌려줄 값을 써요.`);
+        result = this.operand(last.expr);
+        const ok =
+          wants === "Boolean"
+            ? result.kind === "Boolean"
+            : wants === "Number"
+              ? isNumber(result)
+              : wants === "Ordered"
+                ? isOrdered(result) || result.kind === "Boolean"
+                : result.kind !== "Unit";
+        if (!ok) {
+          const want = { Boolean: "Boolean(참/거짓)", Number: "Int나 Double(수)", Ordered: "크기를 비교할 수 있는 값(수, 문자, 문자열)", Any: "값" }[wants];
+          this.fail(last.span, "M-LAMBDA-006", `${label}의 람다는 ${want}을(를) 돌려줘야 하는데 ${typeNameKo(result)}이(가) 나와요.`);
+        }
+      });
+    } finally {
+      this.lambdaStack.pop();
+      const changed = inline ? null : this.unstableIn.pop()!;
+      this.loops = saved.loops;
+      this.inValueIf = saved.inValueIf;
+      this.facts = saved.facts;
+      for (const name of assignedNames(node)) {
+        const variable = this.lookup(name);
+        if (!variable) continue;
+        this.facts.delete(variable);
+        if (changed) this.unstable.add(variable);
+      }
+    }
+    this.result.types.set(node, result);
+    return result;
   }
 
   private apiOpen(key: string, span: Span, what: string): void {
@@ -1582,7 +1972,11 @@ class Checker {
     }
     const wanted = call.typeArgs.length > 0 ? this.typeRef(call.typeArgs[0]!) : expected && hasElems(expected) ? expected.elem : undefined;
     if (call.typeArgs.length > 1) this.fail(call.span, "M-CALL-004", `${name}에는 < > 안에 타입을 하나만 적어요.`);
-    const types = call.args.map((arg) => this.expr(arg, wanted));
+    const types = call.args.map((arg) => {
+      const type = this.expr(arg, wanted);
+      if (type.kind === "Nullable" && type.platform) this.platformFlow(arg, type, nonNull(type), "element");
+      return type;
+    });
     let elem = wanted;
     if (!elem || (call.typeArgs.length === 0 && !types.every((type) => isSubtype(type, elem!)))) elem = commonType(types) ?? types[0];
     if (!elem) {
@@ -1611,6 +2005,9 @@ class Checker {
   /** The member `name` of a value, with errors that say where it does live. */
   private member(owner: Type, name: Member["name"], span: Span): Member {
     this.need("member", span, ". 뒤에 이름을 쓰는 것");
+    if (isMap(owner) && name === "get" && !this.knows("nullable")) {
+      this.fail(span, "M-LEVEL-005", "맵의 get은 키가 없을 때 null을 돌려줘요. null은 레벨 9에서 배워요. 지금은 getOrDefault(k, 기본값)을 써요.");
+    }
     const found = findMember(owner, name);
     if (found) {
       this.apiOpen(`${found.owner}.${found.name}`, span, name);
@@ -1621,9 +2018,6 @@ class Checker {
     }
     if (isSet(owner) && owner.kind === "Set" && findMember(collection("MutableSet", owner.elem), name)) {
       this.fail(span, "M-MEMBER-005", `Set(집합)은 바꿀 수 없어서 ${name}이(가) 없어요. 바꾸려면 mutableSetOf로 만들어요.`);
-    }
-    if (isMap(owner) && name === "get") {
-      this.fail(span, "M-LEVEL-005", "맵의 get은 키가 없을 때 null을 돌려줘요. null은 레벨 9에서 배워요. 지금은 getOrDefault(k, 기본값)을 써요.");
     }
     if (isCollection(owner)) {
       const elsewhere = MEMBERS.find((m) => m.owner !== "String" && m.name === name);
@@ -1668,7 +2062,7 @@ class Checker {
 
   /** A member's parameter or return type, with E for the element type and K, V for a map's. */
   private memberSlot(slot: Member["params"][number] | Member["returns"], owner: Type): Type {
-    const elem = hasElems(owner) ? owner.elem : CHAR;
+    const elem = hasElems(owner) || owner.kind === "PriorityQueue" ? owner.elem : CHAR;
     const key = isMap(owner) ? owner.key : elem;
     const value = isMap(owner) ? owner.value : elem;
     switch (slot) {
@@ -1696,6 +2090,13 @@ class Checker {
         return collection("Set", key);
       case "CollectionOfV":
         return collection("Collection", value);
+      case "NullableV":
+        return nullable(value);
+      // Before null (level 9) remove gives nothing back (D-69).
+      case "VOrNothing":
+        return this.knows("nullable") ? nullable(value) : UNIT;
+      case "PlatformE":
+        return canBeNull(elem) ? elem : { kind: "Nullable", of: elem, platform: true };
     }
   }
 
@@ -1706,7 +2107,12 @@ class Checker {
   /** `list.size`, `text.length`, `list.indices`. */
   private property(node: Extract<Expr, { kind: "Member" }>): Type {
     if (node.object.kind === "Super") this.fail(node.span, "M-SUPER-001", "super는 super.메서드()처럼 부모의 메서드를 부를 때만 써요.");
-    const owner = this.expr(node.object);
+    const owner = this.receiver(node.object, node.safe, node.name.text);
+    const type = this.propertyOf(node, owner);
+    return node.safe ? nullable(type) : type;
+  }
+
+  private propertyOf(node: Extract<Expr, { kind: "Member" }>, owner: Type): Type {
     if (owner.kind === "Class") {
       const prop = this.memberPropOf(node, owner);
       this.result.fields.set(node, prop);
@@ -1728,7 +2134,12 @@ class Checker {
   private methodCall(call: Call, callee: Extract<Expr, { kind: "Member" }>): Type {
     if (call.typeArgs.length > 0) this.fail(call.span, "M-CALL-004", "메서드에는 < >로 타입을 적지 않아요.");
     if (callee.object.kind === "Super") return this.superCall(call, callee);
-    const owner = this.expr(callee.object);
+    const owner = this.receiver(callee.object, callee.safe, `${callee.name.text}()`);
+    const type = this.methodOf(call, callee, owner);
+    return callee.safe ? nullable(type) : type;
+  }
+
+  private methodOf(call: Call, callee: Extract<Expr, { kind: "Member" }>, owner: Type): Type {
     if (owner.kind === "Class") {
       this.need("member", callee.name.span, ". 뒤에 이름을 쓰는 것");
       const method = this.classMethod(this.classes.get(owner.name)!, callee.name.text, callee.name.span, owner);
@@ -1742,6 +2153,7 @@ class Checker {
       this.fail(callee.name.span, "M-MEMBER-003", `${member.name}은(는) ( ) 없이 써요. 예: x.${member.name}`);
     }
     this.result.members.set(call, member);
+    if (member.lambda) return this.lambdaMember(call, member, owner);
     if (call.args.length !== member.params.length) {
       this.fail(call.span, "M-CALL-001", `${member.name}에는 값을 ${member.params.length}개 넣어요. 지금은 ${call.args.length}개예요.`);
     }
@@ -1749,6 +2161,7 @@ class Checker {
     call.args.forEach((arg, index) => {
       const want = this.memberSlot(member.params[index]!, owner);
       const type = this.expr(arg, want);
+      this.platformFlow(arg, type, want, member.params[index] === "Int" ? "unbox" : "element");
       if (!isSubtype(type, want)) {
         this.fail(arg.span, "M-TYPE-012", `${member.name}에는 ${typeNameKo(want)}을(를) 넣어야 하는데 ${typeNameKo(type)}이(가) 왔어요.`);
       }
@@ -1757,6 +2170,24 @@ class Checker {
       this.fail(callee.name.span, "M-TYPE-018", `${typeNameKo(elem)}은(는) 크기 순서가 없어서 ${member.name}()할 수 없어요.`);
     }
     return this.memberType(member, owner);
+  }
+
+  /** filter, map, forEach, any, all, count, sumOf, sortedBy and sortedByDescending, each with its lambda. */
+  private lambdaMember(call: Call, member: Member, owner: Type): Type {
+    const elem = (owner as { elem: Type }).elem;
+    if (member.name === "count" && call.args.length === 0) return INT;
+    if (call.args.length !== 1) {
+      this.fail(call.span, "M-CALL-001", `${member.name}에는 람다 하나를 넘겨요. 예: xs.${member.name} { ... }`);
+    }
+    const result = this.lambda(call.args[0]!, [elem], member.lambda!.wants, true, member.name);
+    switch (member.name) {
+      case "map":
+        return collection("List", result);
+      case "sumOf":
+        return result;
+      default:
+        return this.memberType(member, owner);
+    }
   }
 
   private callFunction(call: Call, fun: FunInfo, expected: Type | undefined): Type {
@@ -1819,4 +2250,60 @@ function unify(param: Type, arg: Type, vars: Set<string>, bind: Map<string, Type
     return;
   }
   if (hasElems(param) && hasElems(arg)) unify(param.elem, arg.elem, vars, bind);
+}
+
+/** Whether a block always leaves where it is: return, break or continue on every path. */
+function jumps(stmts: Stmt[]): boolean {
+  return stmts.some((stmt) => {
+    if (stmt.kind === "Return" || stmt.kind === "Break" || stmt.kind === "Continue") return true;
+    if (stmt.kind !== "ExprStmt") return false;
+    const expr = stmt.expr;
+    if (expr.kind === "If") return expr.otherwise !== null && jumps(expr.then.body) && jumps(expr.otherwise.body);
+    if (expr.kind === "When") return expr.entries.at(-1)?.isElse === true && expr.entries.every((entry) => jumps(entry.body.body));
+    return false;
+  });
+}
+
+/** What is known after paths meet: what every path that goes on knows. */
+function joinFacts(paths: { facts: Facts; jumps: boolean }[]): Facts {
+  const going = paths.filter((path) => !path.jumps);
+  if (going.length === 0) return new Set();
+  return new Set([...going[0]!.facts].filter((variable) => going.every((path) => path.facts.has(variable))));
+}
+
+/** Names given a new value (`x = ...`, `x += ...`) anywhere inside a node. */
+function assignedNames(node: unknown): Set<string> {
+  const names = new Set<string>();
+  const walk = (value: unknown) => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") {
+      const record = value as { kind?: string; target?: { kind: string; name?: string } };
+      if (record.kind === "Assign" && record.target?.kind === "Name") names.add(record.target.name!);
+      for (const [key, child] of Object.entries(value)) if (key !== "span") walk(child);
+    }
+  };
+  walk(node);
+  return names;
+}
+
+/** Whether a break inside these statements leaves this loop (not one nested inside it). */
+function hasBreak(stmts: Stmt[]): boolean {
+  const walk = (value: unknown): boolean => {
+    if (Array.isArray(value)) return value.some(walk);
+    if (!value || typeof value !== "object") return false;
+    const record = value as { kind?: string };
+    if (record.kind === "Break") return true;
+    if (record.kind === "While" || record.kind === "For" || record.kind === "Lambda") return false;
+    return Object.entries(value).some(([key, child]) => key !== "span" && walk(child));
+  };
+  return walk(stmts);
+}
+
+/** An expression as it reads in the source, for messages: `head`, `node.next`. */
+function exprText(expr: Expr): string {
+  if (expr.kind === "Name") return expr.name;
+  if (expr.kind === "This") return "this";
+  if (expr.kind === "Member") return `${exprText(expr.object)}${expr.safe ? "?." : "."}${expr.name.text}`;
+  if (expr.kind === "Call") return `${exprText(expr.callee)}()`;
+  return "이 값";
 }

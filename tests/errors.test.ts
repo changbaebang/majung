@@ -24,7 +24,7 @@ const compileErrors: [string, string, string][] = [
   // parse
   ["a declaration without a name", "val = 3\n", '2:5 parse M-PARSE-001: 변수 이름이(가) 와야 하는데 "="이(가) 있어요.'],
   ["two statements on one line", "println(1) println(2)\n", '2:12 parse M-PARSE-001: 줄 끝이(가) 와야 하는데 "println"이(가) 있어요.'],
-  ["a keyword of a level that is not built yet", "val x = null\n", '2:9 parse M-PARSE-002: "null"은(는) 레벨 9에서 배워요. 아직 마중이 지원하지 않아요.'],
+  ["a keyword of a later level", "val x: Int = null\n", "2:14 check M-LEVEL-003: null은(는) 레벨 9에서 배워요. 이 파일은 레벨 1이에요."],
   ["a class before level 5", "class A\n", "2:1 check M-LEVEL-003: class은(는) 레벨 5에서 배워요. 이 파일은 레벨 1이에요."],
   ["a function before level 3", "fun f() {\n}\n", "2:1 check M-LEVEL-003: fun은(는) 레벨 3에서 배워요. 이 파일은 레벨 1이에요."],
   ["++", "var n: Int = 1\nn++\n", "3:2 parse M-PARSE-003: ++는 쓰지 않아요. x += 1처럼 써 주세요."],
@@ -46,7 +46,7 @@ const compileErrors: [string, string, string][] = [
   ["a loop before level 2", "while (true) println(1)\n", "2:1 check M-LEVEL-003: while은(는) 레벨 2에서 배워요. 이 파일은 레벨 1이에요."],
   ["an unknown type", "val n: Integer = 1\n", "2:8 check M-TYPE-003: Integer이라는 타입을 찾을 수 없어요. Int, Double, Boolean, Char, String 중에서 골라 보세요."],
   ["a list type before level 4", "val n: List<Int> = 1\n", "2:8 check M-LEVEL-003: < > 안에 타입을 쓰는 것은(는) 레벨 4에서 배워요. 이 파일은 레벨 1이에요."],
-  ["a nullable type before level 9", "val n: Int? = 1\n", "2:8 check M-LEVEL-003: ?가 붙은 타입은(는) 레벨 9에서 배워요. 이 파일은 레벨 1이에요."],
+  ["a nullable type before level 9", "val n: Int? = 1\n", "2:8 check M-LEVEL-003: null이 될 수 있는 타입(?)은(는) 레벨 9에서 배워요. 이 파일은 레벨 1이에요."],
   ["print without a value", "print()\n", "2:1 check M-CALL-001: print에는 값을 1개 넣어요. 지금은 0개예요."],
   ["println with two values", "println(1, 2)\n", "2:1 check M-CALL-001: println에는 값을 0~1개 넣어요. 지금은 2개예요."],
   ["printing nothing", "println(println())\n", "2:9 check M-TYPE-004: 값이 없는 것(Unit)은 출력하거나 문자열에 넣을 수 없어요."],
@@ -62,10 +62,8 @@ for (const [what, body, message] of compileErrors) {
   });
 }
 
-test("a level that is not built yet", () => {
-  expect(compile("// 레벨 9\nprintln(1)\n").error?.message).toBe(
-    "1:1 level M-LEVEL-002: 레벨 9는 아직 만들고 있어요. 지금 마중은 레벨 8까지 실행할 수 있어요.",
-  );
+test("a level that does not exist", () => {
+  expect(compile("// 레벨 11\nprintln(1)\n").error?.message).toBe("1:1 level M-LEVEL-001: 레벨은 1부터 10까지예요. 지금은 11이에요.");
 });
 
 const LEVEL_2 = "// 레벨 2\n";
@@ -359,4 +357,62 @@ test("run error: removing from a map while going over its keys", () => {
 test("run error: adding to a set while going over it", () => {
   const compiled = compile(LEVEL_8 + "fun main() {\n    val s = mutableSetOf(1, 2)\n    for (x in s) {\n        s.add(9)\n    }\n}\n");
   expect(run(compiled.js!).error).toBe("4:5 run ConcurrentModificationException: for로 도는 동안 집합이 바뀌었어요. 다 돈 다음에 바꿔 보세요.");
+});
+
+const LEVEL_9 = "// 레벨 9\n";
+const LEVEL_10 = "// 레벨 10\n";
+
+const level910Errors: [string, string, string][] = [
+  ["using a nullable without a check", LEVEL_9 + "class Node(val value: Int, var next: Node?)\nfun f(n: Node?): Int {\n    return n.value\n}\nfun main() {\n}\n", "4:12 check M-NULL-001: n은(는) null일 수도 있어요. n?.value처럼 ?.를 쓰거나 if (n != null) { ... } 안에서 써요."],
+  ["a nullable property without a local", LEVEL_9 + "class Node(val value: Int, var next: Node?)\nfun f(n: Node): Int {\n    if (n.next != null) {\n        return n.next.value\n    }\n    return 0\n}\nfun main() {\n}\n", "5:16 check M-NULL-001: n.next은(는) null일 수도 있어요. n.next?.value처럼 ?.를 쓰거나 val x = n.next처럼 변수에 담아 null인지 검사한 다음 써요. 프로퍼티는 검사한 뒤에도 바뀔 수 있어서 바로 검사할 수 없어요."],
+  ["a smart cast lost by assignment", LEVEL_9 + "class Node(val value: Int, var next: Node?)\nfun f(n: Node?): Int {\n    var cur = n\n    if (cur != null) {\n        cur = cur.next\n        return cur.value\n    }\n    return 0\n}\nfun main() {\n}\n", "7:16 check M-NULL-001: cur은(는) null일 수도 있어요. cur?.value처럼 ?.를 쓰거나 if (cur != null) { ... } 안에서 써요."],
+  ["null into a non-null type", LEVEL_9 + "fun main() {\n    val x: Int = null\n}\n", "3:18 check M-TYPE-001: x에는 Int(정수)을(를) 담아야 하는데 Nothing?(null)이(가) 왔어요."],
+  ["null alone", LEVEL_9 + "fun main() {\n    var x = null\n}\n", "3:13 check M-NULL-002: null만으로는 x의 타입을 알 수 없어요. var x: Node? = null처럼 타입을 적어요."],
+  ["Int? in arithmetic", LEVEL_9 + "fun main() {\n    val x: Int? = 3\n    println(x + 1)\n}\n", "4:13 check M-TYPE-002: Int?(null일 수도 있는 정수)와(과) Int(정수)은(는) +로 계산할 수 없어요."],
+  ["elvis of different types", LEVEL_9 + "fun main() {\n    val x: Int? = 3\n    println(x ?: \"없음\")\n}\n", "4:13 check M-TYPE-009: ?:의 양쪽은 타입이 같아야 해요. 지금은 Int(정수)와(과) String(문자열)예요."],
+  ["setting through ?.", LEVEL_9 + "class Node(val value: Int, var next: Node?)\nfun main() {\n    val n: Node? = null\n    n?.next = null\n}\n", "5:5 check M-NULL-004: ?.로 이어진 프로퍼티에는 값을 넣지 않아요. if (x != null) { x.p = ... }처럼 써요."],
+  ["!!", LEVEL_9 + "fun main() {\n    val x: Int? = 3\n    println(x!!)\n}\n", "4:14 parse M-PARSE-004: !!는 마중에서 쓰지 않아요."],
+  ["nullable before level 9", "// 레벨 8\nfun main() {\n    val x: Int? = 3\n}\n", "3:12 check M-LEVEL-003: null이 될 수 있는 타입(?)은(는) 레벨 9에서 배워요. 이 파일은 레벨 8이에요."],
+  ["safe call before level 9", "// 레벨 8\nfun main() {\n    val s = \"a\"\n    println(s?.length)\n}\n", "4:13 check M-LEVEL-003: ?.은(는) 레벨 9에서 배워요. 이 파일은 레벨 8이에요."],
+  ["a lambda before level 10", LEVEL_9 + "fun main() {\n    println(listOf(1).filter { it > 0 })\n}\n", "3:23 check M-LEVEL-003: filter은(는) 레벨 10에서 배워요. 이 파일은 레벨 9이에요."],
+  ["a lambda standing alone", LEVEL_10 + "fun main() {\n    val f = { 1 }\n}\n", "3:13 check M-LAMBDA-001: 람다는 list.filter { it > 0 }처럼 람다를 받는 함수에 넘길 때만 써요."],
+  ["return in a lambda", LEVEL_10 + "fun f(): Int {\n    listOf(1).forEach {\n        return it\n    }\n    return 0\n}\nfun main() {\n}\n", "4:9 check M-LAMBDA-003: 람다 안에서는 return을 쓰지 않아요. 람다는 마지막 줄의 값을 돌려줘요."],
+  ["break in a lambda", LEVEL_10 + "fun main() {\n    for (i in 1..3) {\n        listOf(1).forEach {\n            break\n        }\n    }\n}\n", "5:13 check M-LAMBDA-002: 람다 안에서는 바깥 반복문의 break를 쓰지 않아요."],
+  ["filter that does not give a Boolean", LEVEL_10 + "fun main() {\n    println(listOf(1).filter { it + 1 })\n}\n", "3:32 check M-LAMBDA-006: filter의 람다는 Boolean(참/거짓)을(를) 돌려줘야 하는데 Int(정수)이(가) 나와요."],
+  ["two parameters for one", LEVEL_10 + "fun main() {\n    println(listOf(1).map { a, b -> a })\n}\n", "3:27 check M-LAMBDA-004: map의 람다는 값을 1개 받아요. 지금은 2개예요."],
+  ["sortedBy by objects", LEVEL_10 + "class A\nfun main() {\n    val xs = listOf(A())\n    val ys = xs.sortedBy { it }\n}\n", "5:28 check M-LAMBDA-006: sortedBy의 람다는 크기를 비교할 수 있는 값(수, 문자, 문자열)을(를) 돌려줘야 하는데 A(클래스)이(가) 나와요."],
+  ["map that gives nothing", LEVEL_10 + "fun main() {\n    val xs = listOf(1).map { println(it) }\n}\n", "3:30 check M-LAMBDA-006: map의 람다는 값을(를) 돌려줘야 하는데 Unit(값 없음)이(가) 나와요."],
+  ["PriorityQueue without import", LEVEL_10 + "fun main() {\n    val q = PriorityQueue<Int>()\n}\n", "3:13 check M-IMPORT-002: PriorityQueue를 쓰려면 파일 맨 위에 import java.util.PriorityQueue를 써요."],
+  ["another import", LEVEL_10 + "import java.util.ArrayList\nfun main() {\n}\n", "2:1 check M-IMPORT-001: 마중에서는 import java.util.PriorityQueue 하나만 가져와요."],
+  ["PriorityQueue of objects without compareBy", LEVEL_10 + "import java.util.PriorityQueue\nclass A\nfun main() {\n    val q = PriorityQueue<A>()\n}\n", "5:13 check M-TYPE-030: A(클래스)은(는) 크기 순서가 없어서 무엇을 먼저 꺼낼지 몰라요. PriorityQueue<A>(compareBy { ... })처럼 기준을 넣어요."],
+  ["printing a PriorityQueue", LEVEL_10 + "import java.util.PriorityQueue\nfun main() {\n    val q = PriorityQueue<Int>()\n    println(q)\n}\n", "5:13 check M-TYPE-021: PriorityQueue는 안에 든 차례가 정렬된 차례와 달라서 출력하지 않아요. poll()로 하나씩 꺼내 출력해요."],
+  ["for over a PriorityQueue", LEVEL_10 + "import java.util.PriorityQueue\nfun main() {\n    val q = PriorityQueue<Int>()\n    for (x in q) {\n    }\n}\n", "5:15 check M-TYPE-020: for로 돌 수 있는 것은 범위, 목록, 집합, 문자열이에요. 지금은 PriorityQueue<Int>(우선순위 큐)이에요."],
+  ["a polled object into a list", LEVEL_10 + "import java.util.PriorityQueue\nclass A(val n: Int)\nfun main() {\n    val q = PriorityQueue<A>(compareBy<A> { it.n })\n    val xs = mutableListOf<A>()\n    xs.add(q.poll())\n}\n", "7:12 check M-NULL-003: 이 값은 PriorityQueue가 비어 있으면 null이에요. val x: A? = ...처럼 받아 null인지 검사한 다음 넘겨요."],
+  ["compareBy without a type", LEVEL_10 + "fun main() {\n    val c = compareBy { 1 }\n}\n", "3:13 check M-TYPE-026: compareBy가 무엇을 비교하는지 알 수 없어요. compareBy<Task> { ... }처럼 < > 안에 적어 주세요."],
+  ["import below", LEVEL_10 + "fun main() {\n}\nimport java.util.PriorityQueue\n", "4:1 parse M-PARSE-012: import는 파일 맨 위에 써요."],
+];
+
+for (const [what, source, message] of level910Errors) {
+  test(`level 9-10 compile error: ${what}`, () => {
+    expect(compile(source).error?.message).toBe(message);
+  });
+}
+
+test("run error: a polled null used as a number", () => {
+  const source = LEVEL_10 + "import java.util.PriorityQueue\nfun main() {\n    val q = PriorityQueue<Int>()\n    val x = q.poll()\n    println(x)\n    println(x + 1)\n}\n";
+  const result = run(compile(source).js!);
+  expect(result.output).toEqual(["null"]);
+  expect(result.error).toBe("7:13 run NullPointerException: 값이 null이에요. PriorityQueue가 비어 있지 않은지 먼저 확인해 보세요.");
+});
+
+test("run error: take with a negative count", () => {
+  const result = run(compile(LEVEL_10 + "fun main() {\n    println(listOf(1).take(-1))\n}\n").js!);
+  expect(result.error).toBe("3:13 run IllegalArgumentException: take에는 0 이상의 수를 넣어요. 지금은 -1이에요.");
+});
+
+test("run error: changing a list inside forEach", () => {
+  const result = run(compile(LEVEL_10 + "fun main() {\n    val xs = mutableListOf(1, 2, 3)\n    xs.forEach { xs.add(it) }\n}\n").js!);
+  expect(result.error).toBe(
+    "4:5 run ConcurrentModificationException: for로 도는 동안 목록이 바뀌었어요. 다 돈 다음에 바꾸거나, 칸 번호(indices)로 돌아 보세요.",
+  );
 });

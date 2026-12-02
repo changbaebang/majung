@@ -92,13 +92,20 @@ export type IrExpr =
   /** `x in xs`: `contains` of a list, set or Collection, `containsKey` of a map. */
   | { kind: "In"; element: IrExpr; container: IrExpr; of: Owner; type: "Boolean"; span: Span }
   | { kind: "MaxOf" | "MinOf"; left: IrExpr; right: IrExpr; type: TypeName; span: Span }
-  | { kind: "GetIndex"; object: IrExpr; index: IrExpr; of: "list" | "string"; type: TypeName; span: Span }
+  | { kind: "GetIndex"; object: IrExpr; index: IrExpr; of: "list" | "string" | "map"; type: TypeName; span: Span }
+  | { kind: "Null"; type: TypeName; span: Span }
+  /** A platform value (`E!`) used where it must not be null: null is a NullPointerException. */
+  | { kind: "NotNull"; value: IrExpr; type: TypeName; span: Span }
+  /** `{ x -> ... }`: statements, then the value it gives back (null for none). */
+  | { kind: "Lambda"; params: string[]; body: IrStmt[]; result: IrExpr | null; type: TypeName; span: Span }
+  /** A standard function the runtime gives: repeat, compareBy, PriorityQueue(). */
+  | { kind: "Std"; name: "repeat" | "compareBy" | "priorityQueue"; args: IrExpr[]; type: TypeName; span: Span }
   /** A member of a standard type, property or method: `list.size`, `deque.removeFirst()`. */
   | { kind: "Method"; of: Owner; name: string; receiver: IrExpr; args: IrExpr[]; type: TypeName; span: Span }
   /** `body` with `name` standing for `value`, worked out once (the subject of a value `when`). */
   | { kind: "Let"; name: string; value: IrExpr; body: IrExpr; type: TypeName; span: Span };
 
 /** Which runtime value a standard member works on; `coll` is a Collection, which may be any of the others. */
-export type Owner = "list" | "string" | "set" | "map" | "coll";
+export type Owner = "list" | "string" | "set" | "map" | "coll" | "pq";
 
 export type ConcatPart = { kind: "Text"; value: string; span: Span } | { kind: "Value"; value: IrExpr; span: Span };

@@ -75,12 +75,32 @@ class Parser {
   program(): Program {
     const body: Stmt[] = [];
     this.skipNewlines();
+    // Imports come first, before anything else in the file (as in Kotlin).
+    while (this.at("import")) {
+      body.push(this.importStmt());
+      this.endOfStatement();
+    }
     while (!this.at("EOF")) {
+      if (this.at("import")) {
+        throw new MajungError("parse", this.peek().span, "M-PARSE-012", "import는 파일 맨 위에 써요.");
+      }
       body.push(this.statement());
       this.endOfStatement();
     }
     const first = this.tokens[0]!.span;
     return { kind: "Program", body, span: join(first, this.peek().span) };
+  }
+
+  private importStmt(): Stmt {
+    const keyword = this.next();
+    const path: Ident[] = [];
+    for (;;) {
+      const token = this.expect("IDENT", "가져올 이름");
+      path.push({ kind: "Ident", text: token.text, span: token.span });
+      if (!this.at(".")) break;
+      this.next();
+    }
+    return { kind: "Import", path, span: join(keyword.span, path.at(-1)!.span) };
   }
 
   /** A statement ends at a newline, or right before the } that closes its block. */
@@ -482,16 +502,33 @@ class Parser {
     return this.binaryLevel(["<", "<=", ">", ">="], () => this.inCheck());
   }
 
-  /** `x in xs`, `x !in 1..10`: looser than `..` and `until`, tighter than `<` (Kotlin's order). */
+  /** `x in xs`, `x !in 1..10`: looser than `?:`, `..` and `until`, tighter than `<` (Kotlin's order). */
   private inCheck(): Expr {
-    const left = this.infix();
+    const left = this.elvis();
     const negated = this.at("!") && this.peek(1).kind === "in";
     if (!negated && !this.at("in")) return left;
     if (negated) this.next();
     this.next();
     this.skipNewlines();
-    const right = this.infix();
+    const right = this.elvis();
     return { kind: "Binary", op: negated ? "!in" : "in", left, right, span: join(left.span, right.span) };
+  }
+
+  /** `a ?: b`, looser than `until` and `..`. A `?:` at the start of the next line goes on with it. */
+  private elvis(): Expr {
+    let left = this.infix();
+    for (;;) {
+      if (this.at("NEWLINE")) {
+        let ahead = 0;
+        while (this.peek(ahead).kind === "NEWLINE") ahead++;
+        if (this.peek(ahead).kind === "?:") this.skipNewlines();
+      }
+      if (!this.at("?:")) return left;
+      this.next();
+      this.skipNewlines();
+      const right = this.infix();
+      left = { kind: "Elvis", left, right, span: join(left.span, right.span) };
+    }
   }
 
   /** `until`, `downTo` and `step` are names in Kotlin, used here as infix operators. */
@@ -548,13 +585,20 @@ class Parser {
       if (this.at("NEWLINE")) {
         let ahead = 0;
         while (this.peek(ahead).kind === "NEWLINE") ahead++;
-        if (this.peek(ahead).kind === ".") this.skipNewlines();
+        if (this.peek(ahead).kind === "." || this.peek(ahead).kind === "?.") this.skipNewlines();
       }
-      if (this.at(".")) {
-        this.next();
-        const nameToken = this.expect("IDENT", ". 뒤의 이름");
+      if (this.at(".") || this.at("?.")) {
+        const safe = this.next().kind === "?.";
+        const nameToken = this.expect("IDENT", safe ? "?. 뒤의 이름" : ". 뒤의 이름");
         const name: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
-        expr = { kind: "Member", object: expr, name, span: join(expr.span, nameToken.span) };
+        expr = { kind: "Member", object: expr, name, safe, span: join(expr.span, nameToken.span) };
+      } else if (this.at("{") && (expr.kind === "Call" || expr.kind === "Name" || expr.kind === "Member")) {
+        // A lambda right after a call, on the same line, is its last value: list.filter { it > 0 }.
+        const lambda = this.lambda();
+        expr =
+          expr.kind === "Call"
+            ? { ...expr, args: [...expr.args, lambda], span: join(expr.span, lambda.span) }
+            : { kind: "Call", callee: expr, typeArgs: [], args: [lambda], span: join(expr.span, lambda.span) };
       } else if (this.at("[")) {
         this.next();
         const index = this.expr();
@@ -565,14 +609,45 @@ class Parser {
       } else if (expr.kind === "Name" && this.at("<")) {
         const typeArgs = this.tryTypeArgs();
         if (!typeArgs) return expr;
-        expr = this.call(expr, typeArgs);
+        if (this.at("{")) {
+          const lambda = this.lambda();
+          expr = { kind: "Call", callee: expr, typeArgs, args: [lambda], span: join(expr.span, lambda.span) };
+        } else expr = this.call(expr, typeArgs);
       } else {
         return expr;
       }
     }
   }
 
-  /** `<Int>` right before `(`, as in `mutableListOf<Int>()`. Anything else was a `<` comparison. */
+  /** `{ a, b -> ... }` or `{ ... }`. */
+  private lambda(): Expr {
+    const open = this.expect("{", "{");
+    this.skipNewlines();
+    const params: Ident[] = [];
+    let ahead = 0;
+    while (this.peek(ahead).kind === "IDENT" && (this.peek(ahead + 1).kind === "," || this.peek(ahead + 1).kind === "->")) {
+      if (this.peek(ahead + 1).kind === "->") {
+        for (let i = 0; i <= ahead; i += 2) {
+          const token = this.next();
+          params.push({ kind: "Ident", text: token.text, span: token.span });
+          this.next();
+        }
+        break;
+      }
+      ahead += 2;
+    }
+    this.skipNewlines();
+    const body: Stmt[] = [];
+    while (!this.at("}")) {
+      if (this.at("EOF")) this.unexpected("}");
+      body.push(this.statement());
+      this.endOfStatement();
+    }
+    const close = this.next();
+    return { kind: "Lambda", params, body, span: join(open.span, close.span) };
+  }
+
+  /** `<Int>` right before `(` or `{`, as in `mutableListOf<Int>()`. Anything else was a `<` comparison. */
   private tryTypeArgs(): TypeRef[] | null {
     const saved = this.pos;
     try {
@@ -582,7 +657,7 @@ class Parser {
         this.next();
         args.push(this.typeRef());
       }
-      if (this.at(">") && this.peek(1).kind === "(") {
+      if (this.at(">") && (this.peek(1).kind === "(" || this.peek(1).kind === "{")) {
         this.next();
         return args;
       }
@@ -639,6 +714,11 @@ class Parser {
       case "super":
         this.next();
         return { kind: "Super", span: token.span };
+      case "null":
+        this.next();
+        return { kind: "NullLit", span: token.span };
+      case "{":
+        return this.lambda();
       case "if":
         return this.ifExpr();
       case "when":
