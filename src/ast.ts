@@ -7,7 +7,10 @@ export type Program = { kind: "Program"; body: Stmt[]; span: Span };
 
 export type TypeRef = { kind: "TypeRef"; name: string; args: TypeRef[]; nullable: boolean; span: Span };
 
-export type Stmt = VarDecl | Assign | ExprStmt | While | For | Jump | FunDecl | Return | ClassDecl;
+export type Stmt = VarDecl | Assign | ExprStmt | While | For | Jump | FunDecl | Return | ClassDecl | Import;
+
+/** `import java.util.PriorityQueue`: the one import 마중 knows (D-10). */
+export type Import = { kind: "Import"; path: Ident[]; span: Span };
 
 /** `private`, `protected`, `open`, `override`, `abstract` in front of a declaration. */
 export type Modifiers = { visibility: "private" | "protected" | null; open: boolean; override: boolean; abstract: boolean; span: Span | null };
@@ -97,7 +100,19 @@ export type Expr =
   | Index
   | This
   | Super
-  | InCheck;
+  | InCheck
+  | NullLit
+  | Elvis
+  | Lambda;
+
+/** `null`. */
+export type NullLit = { kind: "NullLit"; span: Span };
+
+/** `a ?: b`: a, or b when a is null. */
+export type Elvis = { kind: "Elvis"; left: Expr; right: Expr; span: Span };
+
+/** `{ x -> x * 2 }` or `{ it * 2 }`. The last line, if it is a value, is what the lambda gives back. */
+export type Lambda = { kind: "Lambda"; params: Ident[]; body: Stmt[]; span: Span };
 
 export type IntLit = { kind: "IntLit"; value: number; span: Span };
 export type DoubleLit = { kind: "DoubleLit"; value: number; span: Span };
@@ -123,8 +138,8 @@ export type Unary = { kind: "Unary"; op: "-" | "!"; operand: Expr; span: Span };
 /** `f(x)`, `f<Int>()`, or a method `list.add(x)`. */
 export type Call = { kind: "Call"; callee: Name | Member; typeArgs: TypeRef[]; args: Expr[]; span: Span };
 
-/** `object.name`: a property such as `list.size`, or the method of a Call. */
-export type Member = { kind: "Member"; object: Expr; name: Ident; span: Span };
+/** `object.name`: a property such as `list.size`, or the method of a Call. `safe` is `object?.name`. */
+export type Member = { kind: "Member"; object: Expr; name: Ident; safe: boolean; span: Span };
 
 /** `in xs` or `!in 1..10` as a condition of `when (subject)`: the subject is the left side. */
 export type InCheck = { kind: "InCheck"; negated: boolean; right: Expr; span: Span };

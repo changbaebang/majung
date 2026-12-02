@@ -535,6 +535,7 @@
                               "text": "name",
                               "span": "32:15 476-480"
                             },
+                            "safe": false,
                             "span": "32:13 474-480"
                           },
                           "typeArgs": [],
@@ -568,6 +569,7 @@
                             "text": "sound",
                             "span": "32:32 493-498"
                           },
+                          "safe": false,
                           "span": "32:30 491-498"
                         },
                         "typeArgs": [],
@@ -601,6 +603,7 @@
                       "text": "legs",
                       "span": "32:50 511-515"
                     },
+                    "safe": false,
                     "span": "32:48 509-515"
                   },
                   "span": "32:13 474-515"
@@ -670,6 +673,7 @@
                       "text": "get",
                       "span": "34:15 552-555"
                     },
+                    "safe": false,
                     "span": "34:13 550-555"
                   },
                   "typeArgs": [],
@@ -842,6 +846,7 @@
                           "text": "getOrDefault",
                           "span": "38:26 691-703"
                         },
+                        "safe": false,
                         "span": "38:20 685-703"
                       },
                       "typeArgs": [],
@@ -1002,6 +1007,7 @@
                   "text": "legs",
                   "span": "43:13 824-828"
                 },
+                "safe": false,
                 "span": "43:11 822-828"
               },
               "entries": [

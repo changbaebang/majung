@@ -72,6 +72,50 @@ export const RUNTIME = String.raw`const __mj = (() => {
     }
   }
 
+  /**
+   * java.util.PriorityQueue: a binary heap in an array, with Java's own siftUp and siftDown, so
+   * things of the same priority come out in the order Java gives them.
+   */
+  class KQueue {
+    constructor(comparator) {
+      this.q = [];
+      this.cmp = comparator;
+    }
+    offer(x) {
+      let k = this.q.length;
+      this.q.push(x);
+      while (k > 0) {
+        const parent = (k - 1) >>> 1;
+        const e = this.q[parent];
+        if (this.cmp(x, e) >= 0) break;
+        this.q[k] = e;
+        k = parent;
+      }
+      this.q[k] = x;
+    }
+    poll() {
+      if (this.q.length === 0) return null;
+      const result = this.q[0];
+      const x = this.q.pop();
+      const n = this.q.length;
+      if (n > 0) {
+        let k = 0;
+        const half = n >>> 1;
+        while (k < half) {
+          let child = 2 * k + 1;
+          let c = this.q[child];
+          const right = child + 1;
+          if (right < n && this.cmp(c, this.q[right]) > 0) c = this.q[(child = right)];
+          if (this.cmp(x, c) <= 0) break;
+          this.q[k] = c;
+          k = child;
+        }
+        this.q[k] = x;
+      }
+      return result;
+    }
+  }
+
   /** What a list, set or Collection holds, in order. */
   function items(value) {
     if (value instanceof KList) return value.a;
@@ -99,6 +143,8 @@ export const RUNTIME = String.raw`const __mj = (() => {
   const isMap = (type) => /^(Map|MutableMap)</.test(type);
 
   function str(value, type) {
+    // T? and T! (a platform type): null, or the value as a T.
+    if (type.endsWith("?") || type.endsWith("!")) return value === null ? "null" : str(value, type.slice(0, -1));
     if (type === "Double") return double(value);
     if (isElems(type)) {
       const [of] = inner(type);
@@ -144,7 +190,9 @@ export const RUNTIME = String.raw`const __mj = (() => {
   }
 
   /** compareTo: numbers with -0.0 before 0.0 and NaN last, Strings and Chars by UTF-16 units. */
+  /** Kotlin's compareValues: null comes first, then compareTo (a Double as Double.compareTo does). */
   function compare(a, b) {
+    if (a === null || b === null) return a === b ? 0 : a === null ? -1 : 1;
     if (a < b) return -1;
     if (a > b) return 1;
     if (typeof a !== "number") return 0;
@@ -172,7 +220,7 @@ export const RUNTIME = String.raw`const __mj = (() => {
     set.base.mod++;
   };
 
-  return {
+  const api = {
     /** A value as Kotlin's toString writes it; the checker knows its type. */
     str,
     eq: same,
@@ -185,6 +233,7 @@ export const RUNTIME = String.raw`const __mj = (() => {
     /** size of a set, a map, or a Collection. */
     size(value) {
       if (value instanceof KList) return value.a.length;
+      if (value instanceof KQueue) return value.q.length;
       if (value instanceof KValues) return value.base.m.size;
       return value.m.size;
     },
@@ -306,8 +355,15 @@ export const RUNTIME = String.raw`const __mj = (() => {
       getOrDefault: (map, k, otherwise) => (map.m.has(key(k)) ? map.m.get(key(k)) : otherwise),
       keys: (map) => (map.keyView ??= new KSet(map.m, map)),
       values: (map) => (map.valueView ??= new KValues(map)),
+      /** m[k] and m.get(k): the value, or null when the key is not there. */
+      get: (map, k) => (map.m.has(key(k)) ? map.m.get(key(k)) : null),
+      /** The value it took out, or null (before level 9 the value is not used, D-69). */
       remove(map, k) {
-        if (map.m.delete(key(k))) map.mod++;
+        if (!map.m.has(key(k))) return null;
+        const value = map.m.get(key(k));
+        map.m.delete(key(k));
+        map.mod++;
+        return value;
       },
       clear(map) {
         map.m.clear();
@@ -315,7 +371,75 @@ export const RUNTIME = String.raw`const __mj = (() => {
       },
     },
     /** A Collection: a list, a set, or a map's values. */
+    /** A platform value (E!) used as a non-null one: null is Kotlin's NullPointerException. */
+    nn(value, line, column) {
+      if (value === null) fail(line, column, "NullPointerException", "값이 null이에요. PriorityQueue가 비어 있지 않은지 먼저 확인해 보세요.");
+      return value;
+    },
+    std: {
+      repeat(times, action) {
+        for (let i = 0; i < times; i++) action(i);
+      },
+      /** compareBy { selector }: compares what the selector gives, with compareValues. */
+      compareBy: (selector) => (a, b) => compare(selector(a), selector(b)),
+      priorityQueue: (comparator) => new KQueue(typeof comparator === "function" ? comparator : compare),
+    },
+    pq: {
+      add(queue, value, line, column) {
+        if (value === null) fail(line, column, "NullPointerException", "PriorityQueue에는 null을 넣을 수 없어요.");
+        queue.offer(value);
+        return true;
+      },
+      poll: (queue) => queue.poll(),
+      peek: (queue) => (queue.q.length === 0 ? null : queue.q[0]),
+      isEmpty: (queue) => queue.q.length === 0,
+      isNotEmpty: (queue) => queue.q.length !== 0,
+    },
     coll: {
+      filter(value, keep, line, column) {
+        const out = [];
+        for (const item of api.eachOf(value, line, column)) if (keep(item)) out.push(item);
+        return new KList(out);
+      },
+      map(value, change, line, column) {
+        const out = [];
+        for (const item of api.eachOf(value, line, column)) out.push(change(item));
+        return new KList(out);
+      },
+      forEach(value, action, line, column) {
+        for (const item of api.eachOf(value, line, column)) action(item);
+      },
+      any(value, test, line, column) {
+        for (const item of api.eachOf(value, line, column)) if (test(item)) return true;
+        return false;
+      },
+      all(value, test, line, column) {
+        for (const item of api.eachOf(value, line, column)) if (!test(item)) return false;
+        return true;
+      },
+      count(value, test, line, column) {
+        let n = 0;
+        for (const item of api.eachOf(value, line, column)) if (test(item)) n = (n + 1) | 0;
+        return n;
+      },
+      /** sumOf with Ints wraps around as Kotlin's Int does. */
+      sumOfInt(value, of, line, column) {
+        let sum = 0;
+        for (const item of api.eachOf(value, line, column)) sum = (sum + of(item)) | 0;
+        return sum;
+      },
+      sumOfDouble(value, of, line, column) {
+        let sum = 0;
+        for (const item of api.eachOf(value, line, column)) sum += of(item);
+        return sum;
+      },
+      /** A stable sort, as Kotlin's sortedBy (TimSort on a copy). */
+      sortedBy: (value, by) => new KList([...items(value)].sort((a, b) => compare(by(a), by(b)))),
+      sortedByDescending: (value, by) => new KList([...items(value)].sort((a, b) => compare(by(b), by(a)))),
+      take(value, n, line, column) {
+        if (n < 0) fail(line, column, "IllegalArgumentException", "take에는 0 이상의 수를 넣어요. 지금은 " + n + "이에요.");
+        return new KList(items(value).slice(0, n));
+      },
       isEmpty: (value) => items(value).length === 0,
       isNotEmpty: (value) => items(value).length !== 0,
       contains: (value, x) => items(value).some((item) => same(item, x)),
@@ -363,5 +487,6 @@ export const RUNTIME = String.raw`const __mj = (() => {
       return (a % b) | 0;
     },
   };
+  return api;
 })();
 `;

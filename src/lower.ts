@@ -1,8 +1,8 @@
-import type { Assign, Block, ClassDecl, Expr, Index, Member, Program, Stmt, When } from "./ast.ts";
+import type { Assign, Block, ClassDecl, Expr, Index, Lambda, Member, Program, Stmt, When } from "./ast.ts";
 import type { CheckResult } from "./check.ts";
 import type { CompareOp, ConcatPart, DoubleOp, IntOp, IrBranch, IrClass, IrExpr, IrProgram, IrStmt, Owner, TypeName } from "./ir.ts";
 import { join, formatTree } from "./span.ts";
-import { hasElems, isCollection, isMap, isSet, typeName, type Type } from "./types.ts";
+import { hasElems, isCollection, isMap, isSet, nonNull, typeName, type Type } from "./types.ts";
 
 const INT_OPS: Record<string, IntOp> = { "+": "IntAdd", "-": "IntSub", "*": "IntMul", "/": "IntDiv", "%": "IntRem" };
 const DOUBLE_OPS: Record<string, DoubleOp> = {
@@ -17,11 +17,17 @@ const COMPARE_OPS: Record<string, CompareOp> = { "==": "Eq", "!=": "Ne", "<": "L
 /** Checked AST → IR. Check has already rejected everything that is wrong, so this only translates. */
 export function lower(program: Program, checked: CheckResult): IrProgram {
   const typeOf = (expr: Expr): TypeName => typeName(checked.types.get(expr)!);
-  const ownerOf = (type: Type): Owner =>
-    isCollection(type) ? "list" : isSet(type) ? "set" : isMap(type) ? "map" : type.kind === "Collection" ? "coll" : "string";
+  const ownerOf = (type: Type): Owner => {
+    type = nonNull(type);
+    if (type.kind === "PriorityQueue") return "pq";
+    return isCollection(type) ? "list" : isSet(type) ? "set" : isMap(type) ? "map" : type.kind === "Collection" ? "coll" : "string";
+  };
   const ofWhat = (expr: Expr): Owner => ownerOf(checked.types.get(expr)!);
   /** `==` that asks equals() rather than JavaScript's ===: what collections hold, and boxed values of a T. */
-  const deepEquals = (type: Type) => hasElems(type) || isMap(type) || type.kind === "TypeParam";
+  const deepEquals = (type: Type) => {
+    type = nonNull(type);
+    return hasElems(type) || isMap(type) || type.kind === "TypeParam";
+  };
   const SIMPLE = ["Local", "Int", "Double", "Boolean", "Char"];
   /** `body` given `value` worked out once, in a name of its own unless it can simply be read again. */
   const withValue = (value: IrExpr, body: (read: IrExpr) => IrExpr): IrExpr => {
@@ -69,9 +75,57 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
     return { body: block.body.slice(0, -1).map(statement), value: expr(last.expr) };
   };
 
+  /** Every expression, with a null check where check asked for one (a platform value used as non-null). */
   const expr = (node: Expr): IrExpr => {
+    const value = exprOf(node);
+    return checked.nullChecks.has(node) ? { kind: "NotNull", value, type: value.type, span: node.span } : value;
+  };
+
+  const NULL = (span: IrExpr["span"]): IrExpr => ({ kind: "Null", type: "Nothing?", span });
+  /** `a?.b`: null when the receiver is null, otherwise what `build` makes of it; the receiver is worked out once. */
+  const receiving = (object: Expr, safe: boolean, type: TypeName, span: IrExpr["span"], build: (receiver: IrExpr) => IrExpr): IrExpr => {
+    if (!safe) return build(expr(object));
+    return withValue(expr(object), (receiver) => ({
+      kind: "IfValue",
+      cond: { kind: "Eq", left: receiver, right: NULL(span), type: "Boolean", span },
+      then: { body: [], value: NULL(span) },
+      otherwise: { body: [], value: build(receiver) },
+      type,
+      span,
+    }));
+  };
+
+  const lambda = (node: Lambda): IrExpr => {
+    const params = checked.lambdas.get(node)!.map((param) => param.name);
+    const gives = checked.types.get(node)!;
+    const last = node.body.at(-1);
+    const valued = gives.kind !== "Unit" && last?.kind === "ExprStmt";
+    return {
+      kind: "Lambda",
+      params,
+      body: (valued ? node.body.slice(0, -1) : node.body).map(statement),
+      result: valued ? expr(last.expr) : null,
+      type: "Lambda",
+      span: node.span,
+    };
+  };
+
+  const exprOf = (node: Expr): IrExpr => {
     const span = node.span;
     switch (node.kind) {
+      case "NullLit":
+        return NULL(span);
+      case "Elvis":
+        return withValue(expr(node.left), (left) => ({
+          kind: "IfValue",
+          cond: { kind: "Eq", left, right: NULL(span), type: "Boolean", span },
+          then: { body: [], value: expr(node.right) },
+          otherwise: { body: [], value: left },
+          type: typeOf(node),
+          span,
+        }));
+      case "Lambda":
+        return lambda(node);
       case "IntLit":
         return { kind: "Int", value: node.value, type: "Int", span };
       case "DoubleLit":
@@ -122,17 +176,42 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         const callee = node.callee;
         const method = checked.methods.get(node);
         if (method) {
-          const args = node.args.map(expr);
-          if (method.via === "super") return { kind: "CallSuper", method: method.method.js, args, type: typeOf(node), span };
-          const receiver: IrExpr =
-            method.via === "this" ? { kind: "This", type: method.method.owner.name, span: callee.span } : expr((callee as Member).object);
-          return { kind: "CallMethod", receiver, method: method.method.js, args, type: typeOf(node), span };
+          if (method.via === "super") return { kind: "CallSuper", method: method.method.js, args: node.args.map(expr), type: typeOf(node), span };
+          if (method.via === "this") {
+            const receiver: IrExpr = { kind: "This", type: method.method.owner.name, span: callee.span };
+            return { kind: "CallMethod", receiver, method: method.method.js, args: node.args.map(expr), type: typeOf(node), span };
+          }
+          const member = callee as Member;
+          return receiving(member.object, member.safe, typeOf(node), span, (receiver) => ({
+            kind: "CallMethod",
+            receiver,
+            method: method.method.js,
+            args: node.args.map(expr),
+            type: typeOf(node),
+            span,
+          }));
         }
         const made = checked.constructs.get(node);
         if (made) return { kind: "New", className: made.name, args: node.args.map(expr), type: typeOf(node), span };
         if (callee.kind === "Member") {
           const member = checked.members.get(node)!;
-          return { kind: "Method", of: ofWhat(callee.object), name: member.name, receiver: expr(callee.object), args: node.args.map(expr), type: typeOf(node), span };
+          // count() with no lambda is the size; sumOf adds Ints (wrapping) or Doubles.
+          const name =
+            member.name === "count" && node.args.length === 0
+              ? "size"
+              : member.name === "sumOf"
+                ? (nonNull(checked.types.get(node)!).kind === "Int" ? "sumOfInt" : "sumOfDouble")
+                : member.name;
+          const of = member.owner === "Collection" && name !== "size" ? "coll" : ofWhat(callee.object);
+          return receiving(callee.object, callee.safe, typeOf(node), span, (receiver) => ({
+            kind: "Method",
+            of,
+            name,
+            receiver,
+            args: node.args.map(expr),
+            type: typeOf(node),
+            span,
+          }));
         }
         if (checked.calls.has(node)) {
           return { kind: "CallFunction", name: callee.name, args: node.args.map(expr), type: typeOf(node), span };
@@ -142,6 +221,10 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         }
         if (callee.name === "mutableSetOf") return { kind: "NewSet", items: node.args.map(expr), type: typeOf(node), span };
         if (callee.name === "mutableMapOf") return { kind: "NewMap", type: typeOf(node), span };
+        if (callee.name === "repeat" || callee.name === "compareBy" || callee.name === "PriorityQueue") {
+          const name = callee.name === "PriorityQueue" ? "priorityQueue" : callee.name;
+          return { kind: "Std", name, args: node.args.map(expr), type: typeOf(node), span };
+        }
         if (callee.name === "maxOf" || callee.name === "minOf") {
           const [left, right] = node.args.map(expr);
           return { kind: callee.name === "maxOf" ? "MaxOf" : "MinOf", left: left!, right: right!, type: typeOf(node), span };
@@ -156,12 +239,17 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
       }
       case "Member": {
         const prop = checked.fields.get(node);
-        if (prop) return { kind: "GetField", object: expr(node.object), field: prop.field, type: typeOf(node), span };
+        if (prop) {
+          return receiving(node.object, node.safe, typeOf(node), span, (object) => ({ kind: "GetField", object, field: prop.field, type: typeOf(node), span }));
+        }
         const member = checked.members.get(node)!;
-        return { kind: "Method", of: ofWhat(node.object), name: member.name, receiver: expr(node.object), args: [], type: typeOf(node), span };
+        const of = ofWhat(node.object);
+        return receiving(node.object, node.safe, typeOf(node), span, (receiver) => ({ kind: "Method", of, name: member.name, receiver, args: [], type: typeOf(node), span }));
       }
-      case "Index":
-        return { kind: "GetIndex", object: expr(node.object), index: expr(node.index), of: ofWhat(node.object) === "list" ? "list" : "string", type: typeOf(node), span };
+      case "Index": {
+        const of = ofWhat(node.object);
+        return { kind: "GetIndex", object: expr(node.object), index: expr(node.index), of: of === "list" || of === "map" ? of : "string", type: typeOf(node), span };
+      }
       case "If":
         return {
           kind: "IfValue",
@@ -327,7 +415,7 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         }
         if (range.kind !== "Range") {
           const of = ofWhat(range);
-          if (of === "map") throw new Error("check does not let a for go over a map");
+          if (of === "map" || of === "pq") throw new Error("check does not let a for go over a map or a PriorityQueue");
           return { kind: "ForEach", name, over: expr(range), of, body: block(node.body), span: node.span };
         }
         const direction = range.op === ".." ? "up" : range.op === "until" ? "upUntil" : "down";
@@ -351,6 +439,9 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         return classDecl(node);
       case "Return":
         return { kind: "Return", value: node.value ? expr(node.value) : null, span: node.span };
+      case "Import":
+        // PriorityQueue is part of the runtime; the import only lets check see it.
+        return { kind: "Block", body: [], span: node.span };
     }
   };
 
