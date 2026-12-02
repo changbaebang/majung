@@ -16,8 +16,9 @@ export type IrClass = {
   parent: string | null;
   params: string[];
   superArgs: IrExpr[];
-  fields: { field: string; value: IrExpr; span: Span }[];
-  methods: { js: string; label: string; params: string[]; body: IrStmt[]; span: Span }[];
+  /** `name` and `type` are the Kotlin property's, for the step view. */
+  fields: { field: string; name: string; type: TypeName; value: IrExpr; span: Span }[];
+  methods: { js: string; label: string; params: string[]; paramTypes: TypeName[]; body: IrStmt[]; span: Span }[];
   span: Span;
 };
 
@@ -45,7 +46,7 @@ export type IrStmt =
   | { kind: "Break" | "Continue"; span: Span }
   /** Statements in a scope of their own, such as a `when` together with the subject it worked out first. */
   | { kind: "Block"; body: IrStmt[]; span: Span }
-  | { kind: "Function"; name: string; params: string[]; body: IrStmt[]; span: Span }
+  | { kind: "Function"; name: string; params: string[]; paramTypes: TypeName[]; body: IrStmt[]; span: Span }
   | IrClass
   | { kind: "SetField"; object: IrExpr; field: string; value: IrExpr; span: Span }
   | { kind: "Return"; value: IrExpr | null; span: Span };
@@ -97,7 +98,7 @@ export type IrExpr =
   /** A platform value (`E!`) used where it must not be null: null is a NullPointerException. */
   | { kind: "NotNull"; value: IrExpr; type: TypeName; span: Span }
   /** `{ x -> ... }`: statements, then the value it gives back (null for none). */
-  | { kind: "Lambda"; params: string[]; body: IrStmt[]; result: IrExpr | null; type: TypeName; span: Span }
+  | { kind: "Lambda"; params: string[]; paramTypes: TypeName[]; body: IrStmt[]; result: IrExpr | null; type: TypeName; span: Span }
   /** A standard function the runtime gives: repeat, compareBy, PriorityQueue(). */
   | { kind: "Std"; name: "repeat" | "compareBy" | "priorityQueue"; args: IrExpr[]; type: TypeName; span: Span }
   /** A member of a standard type, property or method: `list.size`, `deque.removeFirst()`. */

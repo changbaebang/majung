@@ -130,6 +130,8 @@ export type CheckResult = {
   nullChecks: Set<Expr>;
   /** The parameters of each lambda, `it` included. */
   lambdas: Map<Lambda, Variable[]>;
+  /** What each function declared at the top was checked as. */
+  funs: Map<FunDecl, FunInfo>;
 };
 
 type Facts = Set<Variable>;
@@ -190,6 +192,7 @@ class Checker {
       entry: false,
       nullChecks: new Set(),
       lambdas: new Map(),
+      funs: new Map(),
     };
   }
 
@@ -243,6 +246,7 @@ class Checker {
       }
       if (!decl.body) this.fail(decl.name.span, "M-ABSTRACT-004", `${fun.name}에 { } 몸통이 없어요.`);
       this.functions.set(fun.name, fun);
+      this.result.funs.set(decl, fun);
       return fun;
     });
     for (const decl of order) this.overrides(this.result.classes.get(decl)!);
@@ -984,6 +988,7 @@ class Checker {
     }
     // Declared before its body, so it can call itself.
     this.functions.set(fun.name, fun);
+    this.result.funs.set(decl, fun);
     this.declaredLater.delete(fun.name);
     this.funBody(decl, fun, null);
   }

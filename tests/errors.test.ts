@@ -123,7 +123,7 @@ for (const [what, body, message] of runErrors) {
 }
 
 test("a Double divided by zero is not an error, as in Kotlin", () => {
-  expect(run(compile(LEVEL_1 + "val z: Int = 0\nprintln(1.0 / z)\nprintln(-1.0 / z)\n").js!)).toEqual({
+  expect(run(compile(LEVEL_1 + "val z: Int = 0\nprintln(1.0 / z)\nprintln(-1.0 / z)\n").js!)).toMatchObject({
     output: ["Infinity", "-Infinity"],
     error: null,
   });
@@ -173,7 +173,7 @@ test("run error: a recursion that never stops", () => {
 
 test("a deep recursion that stops still works", () => {
   const compiled = compile(LEVEL_3 + "fun sum(n: Int): Int {\n    if (n == 0) return 0\n    return n + sum(n - 1)\n}\nprintln(sum(2000))\n");
-  expect(run(compiled.js!)).toEqual({ output: ["2001000"], error: null });
+  expect(run(compiled.js!)).toMatchObject({ output: ["2001000"], error: null });
 });
 
 const LEVEL_4 = "// 레벨 4\n";
@@ -229,7 +229,7 @@ for (const [what, body, message, printed] of level4RunErrors) {
   test(`level 4 run error: ${what}`, () => {
     const compiled = compile(LEVEL_4 + body);
     expect(compiled.error).toBeNull();
-    expect(run(compiled.js!)).toEqual({ output: printed, error: message });
+    expect(run(compiled.js!)).toMatchObject({ output: printed, error: message });
   });
 }
 

@@ -12,6 +12,8 @@
       "fields": [
         {
           "field": "$legs",
+          "name": "legs",
+          "type": "Int",
           "value": {
             "kind": "Local",
             "name": "legs",
@@ -43,6 +45,7 @@
           "js": "name",
           "label": "Cat.name",
           "params": [],
+          "paramTypes": [],
           "body": [
             {
               "kind": "Return",
@@ -67,6 +70,7 @@
           "js": "sound",
           "label": "Cat.sound",
           "params": [],
+          "paramTypes": [],
           "body": [
             {
               "kind": "Return",
@@ -101,6 +105,8 @@
       "fields": [
         {
           "field": "$Box$item",
+          "name": "item",
+          "type": "T",
           "value": {
             "kind": "Local",
             "name": "item",
@@ -115,6 +121,7 @@
           "js": "get",
           "label": "Box.get",
           "params": [],
+          "paramTypes": [],
           "body": [
             {
               "kind": "Return",
@@ -142,6 +149,9 @@
       "name": "firstOf",
       "params": [
         "xs"
+      ],
+      "paramTypes": [
+        "List<T>"
       ],
       "body": [
         {
@@ -173,6 +183,7 @@
       "kind": "Function",
       "name": "main",
       "params": [],
+      "paramTypes": [],
       "body": [
         {
           "kind": "Declare",

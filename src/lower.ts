@@ -96,13 +96,16 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
   };
 
   const lambda = (node: Lambda): IrExpr => {
-    const params = checked.lambdas.get(node)!.map((param) => param.name);
+    const declared = checked.lambdas.get(node)!;
+    const params = declared.map((param) => param.name);
+    const paramTypes = declared.map((param) => typeName(param.type));
     const gives = checked.types.get(node)!;
     const last = node.body.at(-1);
     const valued = gives.kind !== "Unit" && last?.kind === "ExprStmt";
     return {
       kind: "Lambda",
       params,
+      paramTypes,
       body: (valued ? node.body.slice(0, -1) : node.body).map(statement),
       result: valued ? expr(last.expr) : null,
       type: "Lambda",
@@ -434,7 +437,14 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
       case "Continue":
         return { kind: node.kind, span: node.span };
       case "FunDecl":
-        return { kind: "Function", name: node.name.text, params: node.params.map((param) => param.name.text), body: block(node.body!), span: node.span };
+        return {
+          kind: "Function",
+          name: node.name.text,
+          params: node.params.map((param) => param.name.text),
+          paramTypes: checked.funs.get(node)!.params.map((param) => typeName(param.type)),
+          body: block(node.body!),
+          span: node.span,
+        };
       case "ClassDecl":
         return classDecl(node);
       case "Return":
@@ -451,17 +461,27 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
     for (const param of node.params) {
       if (!param.property) continue;
       const prop = info.props.get(param.name.text)!;
-      fields.push({ field: prop.field, value: { kind: "Local", name: param.name.text, type: typeName(prop.type!), span: param.name.span }, span: param.span });
+      const type = typeName(prop.type!);
+      fields.push({ field: prop.field, name: prop.name, type, value: { kind: "Local", name: param.name.text, type, span: param.name.span }, span: param.span });
     }
     for (const member of node.members) {
-      if (member.kind === "VarDecl") fields.push({ field: info.props.get(member.name.text)!.field, value: expr(member.init), span: member.span });
+      if (member.kind !== "VarDecl") continue;
+      const prop = info.props.get(member.name.text)!;
+      fields.push({ field: prop.field, name: prop.name, type: typeName(prop.type!), value: expr(member.init), span: member.span });
     }
     // An abstract method has no body; the object's own class gives it one.
     const methods = node.members
       .filter((member) => member.kind === "FunDecl" && member.body)
       .map((member) => {
         const method = info.methods.get(member.name.text)!;
-        return { js: method.js, label: `${info.name}.${method.name}`, params: method.params.map((p) => p.name), body: block(method.decl.body!), span: member.span };
+        return {
+          js: method.js,
+          label: `${info.name}.${method.name}`,
+          params: method.params.map((p) => p.name),
+          paramTypes: method.params.map((p) => typeName(p.type)),
+          body: block(method.decl.body!),
+          span: member.span,
+        };
       });
     const parentCall = node.supers.find((sup) => sup.args !== null);
     return {

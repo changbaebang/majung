@@ -220,7 +220,98 @@ export const RUNTIME = String.raw`const __mj = (() => {
     set.base.mod++;
   };
 
+  // The step view (D-86). A program compiled with trace calls trace before each statement; when
+  // console.record is there, the variables in sight and every object they reach are written down,
+  // with each object's id kept from one step to the next.
+  const frames = [{ name: "프로그램", vars: [] }];
+  const fieldsOf = new Map();
+  const ids = new WeakMap();
+  let nextId = 1;
+  let recording = true;
+
+  const plain = (type) => (type ? type.replace(/[?!]$/, "") : "");
+  /** The Kotlin type of what sits inside: "Map<String, List<Int>>", 1 → "List<Int>". */
+  const typeInside = (type, at = 0) => (/<.*>$/.test(plain(type)) ? inner(plain(type))[at] : "");
+
+  function shown(value, type) {
+    const base = plain(type);
+    if (typeof value === "string") return base === "Char" ? "'" + value + "'" : JSON.stringify(value);
+    if (typeof value === "number") {
+      if (base === "Double") return double(value);
+      if (base === "Int") return String(value);
+      return Number.isInteger(value) && !Object.is(value, -0) ? String(value) : double(value);
+    }
+    return String(value);
+  }
+
+  function snapshot(line) {
+    const cards = [];
+    const made = new Set();
+    const value = (v, type) => {
+      if (v === null || v === undefined) return { text: "null" };
+      if (typeof v === "function") return { text: "람다" };
+      if (typeof v === "object") return { ref: card(v, type) };
+      return { text: shown(v, type) };
+    };
+    function card(o, type) {
+      let id = ids.get(o);
+      if (id === undefined) {
+        id = nextId++;
+        ids.set(o, id);
+      }
+      if (made.has(id)) return id;
+      made.add(id);
+      const c = { id, kind: "object", type: plain(type) };
+      cards.push(c);
+      if (o instanceof KList) {
+        c.kind = /^ArrayDeque</.test(c.type) ? "deque" : "list";
+        c.items = o.a.map((x) => value(x, typeInside(type)));
+      } else if (o instanceof KSet) {
+        c.kind = "set";
+        c.items = [...o.m.keys()].map((k) => value(unkey(k), typeInside(type)));
+      } else if (o instanceof KMap) {
+        c.kind = "map";
+        c.entries = [...o.m].map(([k, v]) => [value(unkey(k), typeInside(type, 0)), value(v, typeInside(type, 1))]);
+      } else if (o instanceof KValues) {
+        c.kind = "values";
+        c.items = [...o.base.m.values()].map((v) => value(v, typeInside(type)));
+      } else if (o instanceof KQueue) {
+        c.kind = "pq";
+        c.items = o.q.map((x) => value(x, typeInside(type)));
+      } else {
+        // An object of a class: the fields of its parents first, then its own.
+        c.type = o.constructor.name;
+        const chain = [];
+        for (let k = o.constructor; k && fieldsOf.has(k); k = Object.getPrototypeOf(k)) chain.unshift(k);
+        c.fields = [];
+        for (const k of chain) {
+          for (const [js, name, fieldType] of fieldsOf.get(k)) {
+            // A field that holds the same class (next, left, right) links nodes into a list or a tree.
+            const link = plain(fieldType).split("<")[0] === c.type;
+            c.fields.push({ name, value: value(o[js], fieldType), link });
+          }
+        }
+      }
+      return id;
+    }
+    const seen = frames.map((frame) => ({
+      name: frame.name,
+      vars: frame.vars.map(([name, v, type]) => ({ name, type, value: value(v, type) })),
+    }));
+    return { line, frames: seen, cards };
+  }
+
   const api = {
+    /** The fields of a class, for the step view: [js name, Kotlin name, type]. */
+    fields(constructor, list) {
+      fieldsOf.set(constructor, list);
+    },
+    /** One step: the line about to run (null at the end) and the variables in sight. */
+    trace(line, vars) {
+      if (!recording || typeof console.record !== "function") return;
+      frames[frames.length - 1].vars = vars;
+      recording = console.record(snapshot(line)) !== false;
+    },
     /** A value as Kotlin's toString writes it; the checker knows its type. */
     str,
     eq: same,
@@ -473,9 +564,11 @@ export const RUNTIME = String.raw`const __mj = (() => {
         depth = 0;
         fail(line, column, "StackOverflowError", name + "이(가) 자기 자신을 너무 많이 불렀어요. 멈추는 조건이 있는지 확인해 보세요.");
       }
+      frames.push({ name, vars: [] });
     },
     leave() {
       depth--;
+      frames.pop();
     },
     /** A range's step must be positive, as Kotlin requires. */
     step(value, line, column) {
