@@ -213,6 +213,24 @@ export const TOKEN_FEATURES: Record<string, Feature> = {
  * The level written at the top of a file (D-17): the first `레벨 N` in the comments
  * before the first line of code. Null when there is none.
  */
+/**
+ * The same source at another level: the number in the comment that readLevel reads changes, or
+ * such a comment goes on top when there is none.
+ */
+export function withLevel(source: string, level: number): string {
+  const lines = source.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    if (line === "") continue;
+    if (!line.startsWith("//")) break;
+    if (/레벨\s*\d+/.test(line)) {
+      lines[i] = lines[i]!.replace(/레벨(\s*)\d+/, `레벨$1${level}`);
+      return lines.join("\n");
+    }
+  }
+  return `// 레벨 ${level}\n${source}`;
+}
+
 export function readLevel(source: string): number | null {
   for (const raw of source.replace(/^﻿/, "").split("\n")) {
     const line = raw.trim();
