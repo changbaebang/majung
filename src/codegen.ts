@@ -65,14 +65,16 @@ class Writer {
       case "Continue":
         return this.line(`${indent}continue;`, at);
       case "SetIndex":
+        if (stmt.of === "map") return this.line(`${indent}__mj.maps.put(${this.expr(stmt.object)}, ${this.expr(stmt.index)}, ${this.expr(stmt.value)});`, at);
         return this.line(
           `${indent}__mj.set(${this.expr(stmt.object)}, ${this.expr(stmt.index)}, ${this.expr(stmt.value)}, ${stmt.span.line}, ${stmt.span.column});`,
           at,
         );
       case "ForEach": {
-        if (stmt.of === "list") {
-          // The runtime checks the list is not changed while the loop goes over it, as Kotlin does.
-          this.line(`${indent}for (const ${jsName(stmt.name)} of __mj.each(${this.expr(stmt.over)}, ${stmt.span.line}, ${stmt.span.column})) {`, at);
+        if (stmt.of !== "string") {
+          // The runtime checks what is gone over is not changed meanwhile, as Kotlin's iterators do.
+          const each = stmt.of === "list" ? "each" : "eachOf";
+          this.line(`${indent}for (const ${jsName(stmt.name)} of __mj.${each}(${this.expr(stmt.over)}, ${stmt.span.line}, ${stmt.span.column})) {`, at);
         } else {
           // A String is gone over one UTF-16 unit at a time, like Kotlin's Char.
           const n = ++this.loops;
@@ -265,6 +267,13 @@ class Writer {
         return `!__mj.eq(${this.expr(e.left)}, ${this.expr(e.right)})`;
       case "NewList":
         return `__mj.list([${e.items.map((item) => this.expr(item)).join(", ")}])`;
+      case "NewSet":
+        return `__mj.sets.make([${e.items.map((item) => this.expr(item)).join(", ")}])`;
+      case "NewMap":
+        return "__mj.maps.make()";
+      case "In":
+        // Where to look first, then the value: Kotlin's c.contains(x) works them out in that order.
+        return `__mj.isIn(${this.expr(e.container)}, ${this.expr(e.element)})`;
       case "MaxOf":
         return `Math.max(${this.expr(e.left)}, ${this.expr(e.right)})`;
       case "MinOf":
@@ -273,10 +282,12 @@ class Writer {
         return `__mj.${e.of === "list" ? "get" : "charAt"}(${this.expr(e.object)}, ${this.expr(e.index)}, ${at})`;
       case "Method": {
         const receiver = this.expr(e.receiver);
-        if (e.name === "size") return `${this.operand(e.receiver)}.a.length`;
+        if (e.name === "size" && e.of === "list") return `${this.operand(e.receiver)}.a.length`;
+        if (e.name === "size") return `__mj.size(${receiver})`;
         if (e.name === "length") return `${this.operand(e.receiver)}.length`;
         const args = [receiver, ...e.args.map((arg) => this.expr(arg)), at];
-        return `__mj.${e.of === "list" ? "list" : "text"}.${e.name}(${args.join(", ")})`;
+        const space = { list: "list", string: "text", set: "sets", map: "maps", coll: "coll" }[e.of];
+        return `__mj.${space}.${e.name}(${args.join(", ")})`;
       }
       case "Let":
         return `((${jsName(e.name)}) => ${this.expr(e.body)})(${this.expr(e.value)})`;
@@ -300,5 +311,5 @@ class Writer {
 
 const ATOMS = new Set([
   "Int", "Double", "Boolean", "Char", "Local", "CallBuiltin", "CallFunction", "Let", "IntMul", "IntDiv", "IntRem", "Concat",
-  "Equals", "NewList", "MaxOf", "MinOf", "GetIndex", "Method", "This", "GetField", "CallMethod", "CallSuper", "New",
+  "Equals", "NewList", "NewSet", "NewMap", "In", "MaxOf", "MinOf", "GetIndex", "Method", "This", "GetField", "CallMethod", "CallSuper", "New",
 ]);

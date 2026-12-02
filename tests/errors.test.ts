@@ -24,7 +24,7 @@ const compileErrors: [string, string, string][] = [
   // parse
   ["a declaration without a name", "val = 3\n", '2:5 parse M-PARSE-001: 변수 이름이(가) 와야 하는데 "="이(가) 있어요.'],
   ["two statements on one line", "println(1) println(2)\n", '2:12 parse M-PARSE-001: 줄 끝이(가) 와야 하는데 "println"이(가) 있어요.'],
-  ["a keyword of a level that is not built yet", "interface A\n", '2:1 parse M-PARSE-002: "interface"은(는) 레벨 7에서 배워요. 아직 마중이 지원하지 않아요.'],
+  ["a keyword of a level that is not built yet", "val x = null\n", '2:9 parse M-PARSE-002: "null"은(는) 레벨 9에서 배워요. 아직 마중이 지원하지 않아요.'],
   ["a class before level 5", "class A\n", "2:1 check M-LEVEL-003: class은(는) 레벨 5에서 배워요. 이 파일은 레벨 1이에요."],
   ["a function before level 3", "fun f() {\n}\n", "2:1 check M-LEVEL-003: fun은(는) 레벨 3에서 배워요. 이 파일은 레벨 1이에요."],
   ["++", "var n: Int = 1\nn++\n", "3:2 parse M-PARSE-003: ++는 쓰지 않아요. x += 1처럼 써 주세요."],
@@ -63,8 +63,8 @@ for (const [what, body, message] of compileErrors) {
 }
 
 test("a level that is not built yet", () => {
-  expect(compile("// 레벨 7\nprintln(1)\n").error?.message).toBe(
-    "1:1 level M-LEVEL-002: 레벨 7은 아직 만들고 있어요. 지금 마중은 레벨 6까지 실행할 수 있어요.",
+  expect(compile("// 레벨 9\nprintln(1)\n").error?.message).toBe(
+    "1:1 level M-LEVEL-002: 레벨 9는 아직 만들고 있어요. 지금 마중은 레벨 8까지 실행할 수 있어요.",
   );
 });
 
@@ -156,7 +156,7 @@ const level3Errors: [string, string, string][] = [
   ["a condition of another type than the subject", 'when (1) {\n    "a" -> println(1)\n}\n', "3:5 check M-TYPE-013: when의 대상은 Int(정수)인데 이 조건은 String(문자열)이에요. 같은 타입끼리 비교해요."],
   ["an Int as a condition without a subject", "when {\n    1 -> println(1)\n}\n", "3:5 check M-TYPE-005: 조건에는 Boolean(참/거짓)이 와야 하는데 Int(정수)이(가) 왔어요."],
   ["branches of different types", 'val s: String = when (1) {\n    1 -> "a"\n    else -> 2\n}\n', "4:13 check M-TYPE-009: when의 갈래들이 내는 값의 타입이 같아야 해요. 지금은 String(문자열)와(과) Int(정수)예요."],
-  ["in inside when", "when (1) {\n    in 1..3 -> println(1)\n}\n", "3:5 parse M-PARSE-008: when 안의 in은 아직 쓰지 않아요. 조건을 x >= 1 && x <= 10처럼 써 보세요."],
+  ["in inside when", "when (1) {\n    in 1..3 -> println(1)\n}\n", "3:5 check M-LEVEL-003: in은(는) 레벨 8에서 배워요. 이 파일은 레벨 3이에요."],
 ];
 
 for (const [what, body, message] of level3Errors) {
@@ -267,7 +267,7 @@ const classErrors: [string, string, string][] = [
   ["toString before level 6", LEVEL_5 + 'class A {\n    override fun toString(): String {\n        return "a"\n    }\n}\nfun main() {\n}\n', "3:5 check M-LEVEL-003: override은(는) 레벨 6에서 배워요. 이 파일은 레벨 5이에요."],
   ["inheriting a class that is not open", LEVEL_6 + "class A\nclass B : A()\nfun main() {\n}\n", "3:11 check M-OVERRIDE-006: A은(는) 상속이 막혀 있어요. 부모 클래스에 open을 붙여 open class A처럼 만들어요."],
   ["inheriting Int", LEVEL_6 + "class B : Int()\nfun main() {\n}\n", "2:11 check M-OVERRIDE-009: Int 같은 기본 타입은 상속할 수 없어요. 상속하지 말고 안에 품어(컴포지션) 써 보세요."],
-  ["a parent without ()", LEVEL_6 + "open class A\nclass B : A\nfun main() {\n}\n", "3:11 parse M-PARSE-010: 부모 클래스 이름 뒤에 ( )를 붙여요. 예: : A()"],
+  ["a parent without ()", LEVEL_6 + "open class A\nclass B : A\nfun main() {\n}\n", "3:11 check M-OVERRIDE-011: 부모 클래스 이름 뒤에 ( )를 붙여요. 예: : A()"],
   ["classes that are each other's parent", LEVEL_6 + "open class A : B()\nopen class B : A()\nfun main() {\n}\n", "2:12 check M-OVERRIDE-008: 클래스들이 서로를 부모로 삼을 수 없어요."],
   ["a method of the parent's name without override", LEVEL_6 + "open class A {\n    open fun f() {\n    }\n}\nclass B : A() {\n    fun f() {\n    }\n}\nfun main() {\n}\n", "7:9 check M-OVERRIDE-001: 부모 A에 이미 f이(가) 있어요. 다시 정의하려면 override를 붙여요."],
   ["overriding a method that is not open", LEVEL_6 + "open class A {\n    fun f() {\n    }\n}\nclass B : A() {\n    override fun f() {\n    }\n}\nfun main() {\n}\n", "7:18 check M-OVERRIDE-002: A의 f은(는) 다시 정의할 수 없게 되어 있어요. 부모 메서드에 open을 붙여요."],
@@ -303,4 +303,60 @@ test("run error: a method that calls itself forever names its class", () => {
 test("a run time error inside a method still has its place", () => {
   const compiled = compile(LEVEL_5 + "class Q {\n    private val items = ArrayDeque<Int>()\n    fun take(): Int {\n        return items.removeFirst()\n    }\n}\nfun main() {\n    println(Q().take())\n}\n");
   expect(run(compiled.js!).error).toBe("5:16 run NoSuchElementException: 비어 있어서 꺼낼 것이 없어요.");
+});
+
+const LEVEL_7 = "// 레벨 7\n";
+const LEVEL_8 = "// 레벨 8\n";
+
+const level78Errors: [string, string, string][] = [
+  ["interface before level 7", "// 레벨 6\ninterface A\nfun main() {\n}\n", "2:1 check M-LEVEL-003: interface은(는) 레벨 7에서 배워요. 이 파일은 레벨 6이에요."],
+  ["making an interface", LEVEL_7 + "interface A\nfun main() {\n    val a = A()\n}\n", "4:13 check M-ABSTRACT-002: A은(는) 인터페이스라 바로 만들 수 없어요. A을(를) 이어받은 클래스로 만들어요."],
+  ["making an abstract class", LEVEL_7 + "abstract class A\nfun main() {\n    val a = A()\n}\n", "4:13 check M-ABSTRACT-002: A은(는) abstract class라 바로 만들 수 없어요. A을(를) 이어받은 클래스로 만들어요."],
+  ["a method of the interface not made", LEVEL_7 + "interface Shape {\n    fun area(): Double\n}\nclass Sq : Shape\nfun main() {\n}\n", "5:7 check M-ABSTRACT-001: Sq은(는) Shape의 area을(를) 만들어야 해요. override fun area(...) { ... }을 더해 주세요."],
+  ["an interface with ()", LEVEL_7 + "interface A\nclass B : A()\nfun main() {\n}\n", "3:11 check M-OVERRIDE-012: A은(는) 인터페이스라 이름 뒤에 ( )를 붙이지 않아요."],
+  ["two parent classes", LEVEL_7 + "open class A\nopen class B\nclass C : A(), B()\nfun main() {\n}\n", "4:16 check M-OVERRIDE-010: 부모 클래스는 하나만 둘 수 있어요. 여러 개를 이어받으려면 인터페이스를 써요."],
+  ["a body in an interface", LEVEL_7 + "interface A {\n    fun f() {\n    }\n}\nfun main() {\n}\n", "3:13 check M-INTERFACE-002: 인터페이스의 메서드에는 { } 몸통을 쓰지 않아요. 몸통은 인터페이스를 지키는 클래스가 만들어요."],
+  ["abstract fun outside an abstract class", LEVEL_7 + "open class A {\n    abstract fun f()\n}\nfun main() {\n}\n", "3:5 check M-ABSTRACT-003: abstract 메서드는 abstract class 안에만 둬요. abstract class A처럼 만들어요."],
+  ["a method without a body", LEVEL_7 + "open class A {\n    fun f()\n}\nfun main() {\n}\n", "3:9 check M-ABSTRACT-004: f에 { } 몸통이 없어요. 몸통 없이 두려면 abstract fun으로 만들어요."],
+  ["an abstract method with a body", LEVEL_7 + "abstract class A {\n    abstract fun f() {\n    }\n}\nfun main() {\n}\n", "3:22 check M-ABSTRACT-005: abstract 메서드에는 { } 몸통을 쓰지 않아요."],
+  ["super to an abstract method", LEVEL_7 + "abstract class A {\n    abstract fun f()\n}\nclass B : A() {\n    override fun f() {\n        super.f()\n    }\n}\nfun main() {\n}\n", "7:15 check M-SUPER-003: A의 f은(는) 몸통이 없어서 super로 부를 수 없어요."],
+  ["an interface that inherits a class", LEVEL_7 + "open class A\ninterface I : A()\nfun main() {\n}\n", "3:15 check M-OVERRIDE-013: 인터페이스는 클래스를 상속할 수 없어요. 다른 인터페이스만 이어받아요."],
+  ["printing an interface value", LEVEL_7 + "interface I\nclass A : I {\n    override fun toString(): String {\n        return \"a\"\n    }\n}\nfun main() {\n    val i: I = A()\n    println(i)\n}\n", "10:13 check M-TYPE-021: I은(는) 인터페이스라 출력하는 모양이 정해져 있지 않아요. 이름을 돌려주는 메서드를 만들어 그 값을 출력해 보세요."],
+  ["implementing without override", LEVEL_7 + "interface I {\n    fun f()\n}\nclass A : I {\n    fun f() {\n    }\n}\nfun main() {\n}\n", "6:9 check M-OVERRIDE-001: 인터페이스 I에 이미 f이(가) 있어요. 다시 정의하려면 override를 붙여요."],
+  ["generics before level 8", LEVEL_7 + "class Box<T>(val x: T)\nfun main() {\n}\n", "2:11 check M-LEVEL-003: <T>은(는) 레벨 8에서 배워요. 이 파일은 레벨 7이에요."],
+  ["printing a T", LEVEL_8 + "class Box<T>(val x: T) {\n    fun show() {\n        println(x)\n    }\n}\nfun main() {\n}\n", "4:17 check M-TYPE-024: T은(는) 무엇이든 될 수 있어서 출력하는 모양을 정할 수 없어요. 출력은 T이(가) 정해진 바깥에서 해요."],
+  ["a T that cannot be told", LEVEL_8 + "class Box<T>\nfun main() {\n    val b = Box()\n}\n", "4:13 check M-TYPE-026: Box의 T이(가) 어떤 타입인지 알 수 없어요. Box<Int>(...)처럼 < > 안에 적어 주세요."],
+  ["a wrong value for T", LEVEL_8 + "class Box<T>(var x: T)\nfun main() {\n    val b = Box(1)\n    b.x = \"a\"\n}\n", "5:11 check M-TYPE-001: x에는 Int(정수)을(를) 담아야 하는데 String(문자열)이(가) 왔어요."],
+  ["Box without <>", LEVEL_8 + "class Box<T>(var x: T)\nfun f(b: Box) {\n}\nfun main() {\n}\n", "3:10 check M-TYPE-003: Box에는 < > 안에 타입을 1개 적어요. 예: Box<Int>"],
+  ["<> on a method", LEVEL_8 + "class A {\n    fun <T> f(x: T) {\n    }\n}\nfun main() {\n}\n", "3:10 check M-GENERIC-001: 메서드에는 <T>를 붙이지 않아요. 클래스 이름 뒤에 붙이거나, 클래스 밖의 함수로 만들어요."],
+  ["reading m[k]", LEVEL_8 + "fun main() {\n    val m = mutableMapOf<String, Int>()\n    println(m[\"a\"])\n}\n", "4:13 check M-LEVEL-005: 맵에서 m[k]로 값을 읽으면 키가 없을 때 null이 나와요. null은 레벨 9에서 배워요. 지금은 m.getOrDefault(k, 기본값)으로 읽어요."],
+  ["m[k] += 1", LEVEL_8 + "fun main() {\n    val m = mutableMapOf<String, Int>()\n    m[\"a\"] += 1\n}\n", "4:5 check M-TYPE-029: 맵에는 +=를 쓰지 않아요. m[k] = m.getOrDefault(k, 0) + 1처럼 써요."],
+  ["a list as a map key", LEVEL_8 + "fun main() {\n    val m = mutableMapOf<List<Int>, Int>()\n}\n", "3:13 check M-TYPE-025: 집합에 담는 값과 맵의 키에는 Int, Double, Char, String, Boolean과 직접 만든 클래스만 써요. List<Int>(목록)은(는) 쓰지 않아요."],
+  ["an empty map without types", LEVEL_8 + "fun main() {\n    val m = mutableMapOf()\n}\n", "3:13 check M-TYPE-014: 빈 mutableMapOf()는 키와 값의 타입을 알려 줘야 해요. 예: mutableMapOf<String, Int>()"],
+  ["mutableMapOf with values", LEVEL_8 + "fun main() {\n    val m = mutableMapOf<String, Int>(1)\n}\n", "3:13 check M-CALL-001: mutableMapOf()는 빈 맵으로 만들고, m[키] = 값으로 넣어요."],
+  ["in on an Int", LEVEL_8 + "fun main() {\n    println(1 in 5)\n}\n", "3:18 check M-TYPE-028: in 뒤에는 범위, 목록, 집합, 맵을 써요. 지금은 Int(정수)이에요."],
+  ["a String in a list of Int", LEVEL_8 + "fun main() {\n    println(\"a\" in listOf(1))\n}\n", "3:13 check M-TYPE-002: List<Int>(목록)에는 Int(정수)만 들어 있어서 String(문자열)이(가) 있는지 물어볼 수 없어요."],
+  ["in with step", LEVEL_8 + "fun main() {\n    println(3 in 1..9 step 2)\n}\n", "3:28 check M-TYPE-027: in 뒤의 범위에는 step을 쓰지 않아요. 1..10처럼 써요."],
+  ["for over a map", LEVEL_8 + "fun main() {\n    val m = mutableMapOf<String, Int>()\n    for (k in m) {\n    }\n}\n", "4:15 check M-TYPE-020: 맵은 for로 바로 돌지 않아요. for (k in m.keys)처럼 키를 돌아요."],
+  ["in condition without subject", LEVEL_8 + "fun main() {\n    when {\n        in 1..2 -> println(1)\n    }\n}\n", "4:9 check M-WHEN-003: in으로 시작하는 조건은 when (값) { in ... -> }처럼 대상이 있는 when에만 써요."],
+  ["get on a map", LEVEL_8 + "fun main() {\n    val m = mutableMapOf<String, Int>()\n    m.get(\"a\")\n}\n", "4:7 check M-LEVEL-005: 맵의 get은 키가 없을 때 null을 돌려줘요. null은 레벨 9에서 배워요. 지금은 getOrDefault(k, 기본값)을 써요."],
+  ["add to a read-only Set", LEVEL_8 + "fun f(s: Set<Int>) {\n    s.add(1)\n}\nfun main() {\n}\n", "3:7 check M-MEMBER-005: Set(집합)은 바꿀 수 없어서 add이(가) 없어요. 바꾸려면 mutableSetOf로 만들어요."],
+  ["mutableSetOf of lists", LEVEL_8 + "fun main() {\n    val s = mutableSetOf(listOf(1))\n}\n", "3:13 check M-TYPE-025: 집합에 담는 값과 맵의 키에는 Int, Double, Char, String, Boolean과 직접 만든 클래스만 써요. List<Int>(목록)은(는) 쓰지 않아요."],
+  ["< > on a plain function at level 8", LEVEL_8 + "fun f() {\n}\nfun main() {\n    f<Int>()\n}\n", "5:5 check M-CALL-004: f에는 < >로 타입을 적지 않아요. < >는 타입 매개변수가 있는 함수와 클래스, 목록을 만들 때 써요."],
+];
+
+for (const [what, source, message] of level78Errors) {
+  test(`level 7-8 compile error: ${what}`, () => {
+    expect(compile(source).error?.message).toBe(message);
+  });
+}
+
+test("run error: removing from a map while going over its keys", () => {
+  const compiled = compile(LEVEL_8 + 'fun main() {\n    val m = mutableMapOf<String, Int>()\n    m["a"] = 1\n    m["b"] = 2\n    for (k in m.keys) {\n        m.remove(k)\n    }\n}\n');
+  expect(run(compiled.js!).error).toBe("6:5 run ConcurrentModificationException: for로 도는 동안 맵이 바뀌었어요. 다 돈 다음에 바꿔 보세요.");
+});
+
+test("run error: adding to a set while going over it", () => {
+  const compiled = compile(LEVEL_8 + "fun main() {\n    val s = mutableSetOf(1, 2)\n    for (x in s) {\n        s.add(9)\n    }\n}\n");
+  expect(run(compiled.js!).error).toBe("4:5 run ConcurrentModificationException: for로 도는 동안 집합이 바뀌었어요. 다 돈 다음에 바꿔 보세요.");
 });

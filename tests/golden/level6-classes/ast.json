@@ -3,6 +3,7 @@
   "body": [
     {
       "kind": "ClassDecl",
+      "isInterface": false,
       "modifiers": {
         "visibility": null,
         "open": true,
@@ -15,6 +16,7 @@
         "text": "Shape",
         "span": "2:12 19-24"
       },
+      "typeParams": [],
       "params": [
         {
           "kind": "CtorParam",
@@ -41,7 +43,7 @@
           "span": "2:18 25-41"
         }
       ],
-      "parent": null,
+      "supers": [],
       "members": [
         {
           "kind": "VarDecl",
@@ -75,6 +77,7 @@
             "abstract": false,
             "span": "5:5 78-82"
           },
+          "typeParams": [],
           "name": {
             "kind": "Ident",
             "text": "area",
@@ -115,6 +118,7 @@
             "abstract": false,
             "span": null
           },
+          "typeParams": [],
           "name": {
             "kind": "Ident",
             "text": "draw",
@@ -200,6 +204,7 @@
             "abstract": false,
             "span": "14:5 218-226"
           },
+          "typeParams": [],
           "name": {
             "kind": "Ident",
             "text": "toString",
@@ -265,6 +270,7 @@
     },
     {
       "kind": "ClassDecl",
+      "isInterface": false,
       "modifiers": {
         "visibility": null,
         "open": false,
@@ -277,6 +283,7 @@
         "text": "Square",
         "span": "19:7 304-310"
       },
+      "typeParams": [],
       "params": [
         {
           "kind": "CtorParam",
@@ -303,28 +310,31 @@
           "span": "19:14 311-335"
         }
       ],
-      "parent": {
-        "kind": "SuperCall",
-        "name": {
-          "kind": "Ident",
-          "text": "Shape",
-          "span": "19:42 339-344"
-        },
-        "args": [
-          {
-            "kind": "Template",
-            "parts": [
-              {
-                "kind": "Text",
-                "value": "정사각형",
-                "span": "19:49 346-350"
-              }
-            ],
-            "span": "19:48 345-351"
-          }
-        ],
-        "span": "19:42 339-352"
-      },
+      "supers": [
+        {
+          "kind": "SuperCall",
+          "name": {
+            "kind": "Ident",
+            "text": "Shape",
+            "span": "19:42 339-344"
+          },
+          "typeArgs": [],
+          "args": [
+            {
+              "kind": "Template",
+              "parts": [
+                {
+                  "kind": "Text",
+                  "value": "정사각형",
+                  "span": "19:49 346-350"
+                }
+              ],
+              "span": "19:48 345-351"
+            }
+          ],
+          "span": "19:42 339-352"
+        }
+      ],
       "members": [
         {
           "kind": "FunDecl",
@@ -335,6 +345,7 @@
             "abstract": false,
             "span": "20:5 359-367"
           },
+          "typeParams": [],
           "name": {
             "kind": "Ident",
             "text": "area",
@@ -381,6 +392,7 @@
     },
     {
       "kind": "ClassDecl",
+      "isInterface": false,
       "modifiers": {
         "visibility": null,
         "open": false,
@@ -393,6 +405,7 @@
         "text": "Circle",
         "span": "25:7 431-437"
       },
+      "typeParams": [],
       "params": [
         {
           "kind": "CtorParam",
@@ -419,28 +432,31 @@
           "span": "25:14 438-447"
         }
       ],
-      "parent": {
-        "kind": "SuperCall",
-        "name": {
-          "kind": "Ident",
-          "text": "Shape",
-          "span": "25:27 451-456"
-        },
-        "args": [
-          {
-            "kind": "Template",
-            "parts": [
-              {
-                "kind": "Text",
-                "value": "원",
-                "span": "25:34 458-459"
-              }
-            ],
-            "span": "25:33 457-460"
-          }
-        ],
-        "span": "25:27 451-461"
-      },
+      "supers": [
+        {
+          "kind": "SuperCall",
+          "name": {
+            "kind": "Ident",
+            "text": "Shape",
+            "span": "25:27 451-456"
+          },
+          "typeArgs": [],
+          "args": [
+            {
+              "kind": "Template",
+              "parts": [
+                {
+                  "kind": "Text",
+                  "value": "원",
+                  "span": "25:34 458-459"
+                }
+              ],
+              "span": "25:33 457-460"
+            }
+          ],
+          "span": "25:27 451-461"
+        }
+      ],
       "members": [
         {
           "kind": "VarDecl",
@@ -474,6 +490,7 @@
             "abstract": false,
             "span": "28:5 496-504"
           },
+          "typeParams": [],
           "name": {
             "kind": "Ident",
             "text": "area",
@@ -534,6 +551,7 @@
             "abstract": false,
             "span": null
           },
+          "typeParams": [],
           "name": {
             "kind": "Ident",
             "text": "twice",
@@ -631,6 +649,7 @@
         "abstract": false,
         "span": null
       },
+      "typeParams": [],
       "name": {
         "kind": "Ident",
         "text": "main",

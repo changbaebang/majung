@@ -44,25 +44,34 @@ export type Param = { kind: "Param"; name: Ident; type: TypeRef; span: Span };
 export type FunDecl = {
   kind: "FunDecl";
   modifiers: Modifiers;
+  /** `fun <T> name(...)`. */
+  typeParams: Ident[];
   name: Ident;
   params: Param[];
   returns: TypeRef | null;
-  body: Block;
+  /** Null for an abstract method or a method of an interface. */
+  body: Block | null;
   span: Span;
 };
 
 /** A constructor parameter; with `val` or `var` it is also a property. */
 export type CtorParam = { kind: "CtorParam"; modifiers: Modifiers; property: "val" | "var" | null; name: Ident; type: TypeRef; span: Span };
 
-/** `class B(x: Int) : A(x)` — the parent and the values its constructor gets. */
-export type SuperCall = { kind: "SuperCall"; name: Ident; args: Expr[]; span: Span };
+/**
+ * One type after `:`. A parent class has `( )` with the values its constructor gets (`A(x)`);
+ * an interface has none (`args` is null).
+ */
+export type SuperCall = { kind: "SuperCall"; name: Ident; typeArgs: TypeRef[]; args: Expr[] | null; span: Span };
 
+/** A class, or with `isInterface` an interface. */
 export type ClassDecl = {
   kind: "ClassDecl";
+  isInterface: boolean;
   modifiers: Modifiers;
   name: Ident;
+  typeParams: Ident[];
   params: CtorParam[];
-  parent: SuperCall | null;
+  supers: SuperCall[];
   members: (VarDecl | FunDecl)[];
   span: Span;
 };
@@ -87,7 +96,8 @@ export type Expr =
   | Member
   | Index
   | This
-  | Super;
+  | Super
+  | InCheck;
 
 export type IntLit = { kind: "IntLit"; value: number; span: Span };
 export type DoubleLit = { kind: "DoubleLit"; value: number; span: Span };
@@ -103,7 +113,9 @@ export type Name = { kind: "Name"; name: string; span: Span };
 export type ArithmeticOp = "+" | "-" | "*" | "/" | "%";
 export type CompareOp = "==" | "!=" | "<" | "<=" | ">" | ">=";
 export type LogicOp = "&&" | "||";
-export type BinaryOp = ArithmeticOp | CompareOp | LogicOp;
+/** `x in xs`, `x !in 1..10`. */
+export type InOp = "in" | "!in";
+export type BinaryOp = ArithmeticOp | CompareOp | LogicOp | InOp;
 export type Binary = { kind: "Binary"; op: BinaryOp; left: Expr; right: Expr; span: Span };
 
 export type Unary = { kind: "Unary"; op: "-" | "!"; operand: Expr; span: Span };
@@ -113,6 +125,9 @@ export type Call = { kind: "Call"; callee: Name | Member; typeArgs: TypeRef[]; a
 
 /** `object.name`: a property such as `list.size`, or the method of a Call. */
 export type Member = { kind: "Member"; object: Expr; name: Ident; span: Span };
+
+/** `in xs` or `!in 1..10` as a condition of `when (subject)`: the subject is the left side. */
+export type InCheck = { kind: "InCheck"; negated: boolean; right: Expr; span: Span };
 
 /** `this` inside a class. */
 export type This = { kind: "This"; span: Span };

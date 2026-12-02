@@ -62,7 +62,7 @@
 | D-44 | 함수 안에서 바깥 변수를 쓸까 | 설계에 없음 | 정함 | AI가 정해 보고함. 쓰지 않는다(`M-NAME-003`). 필요한 값은 매개변수로 넘긴다. Kotlin 스크립트는 허락하지만, 레벨 5의 `fun main()` 안 지역 변수도 다른 함수에서 보이지 않으므로 처음부터 같은 습관을 들인다 |
 | D-45 | 반환 타입이 있는 함수가 늘 `return`하는지 | 설계에 없음 | 정함 | AI가 정해 보고함. 마지막까지 `return`이 있거나, `else`가 있는 `if`/`when`의 모든 갈래가 `return`하면 인정한다(`M-FUN-001`). `while (true)`처럼 Kotlin이 더 똑똑하게 인정하는 경우는 아직 인정하지 않는다 |
 | D-46 | 값을 내는 `if`/`when` 안의 `return` | D-38은 `break`/`continue`만 | 정함 | AI가 정해 보고함. `return`도 막는다(`M-STMT-002`). `return if (...) a else b`는 된다 |
-| D-47 | `when` | 설계에 없음 | 정함 | AI가 정해 보고함. 대상이 있으면 조건과 `==`로 비교하고 같은 타입이어야 한다(`M-TYPE-013`). 대상이 없으면 조건은 Boolean. `,`로 여러 조건. `in`, `is` 조건은 아직 없다(`M-PARSE-008`). 값으로 쓰면 `else`가 꼭 있어야 하고(`M-WHEN-002`), `else`는 맨 마지막에 한 번(`M-WHEN-001`) |
+| D-47 | `when` | 설계에 없음 | 정함 | AI가 정해 보고함. 대상이 있으면 조건과 `==`로 비교하고 같은 타입이어야 한다(`M-TYPE-013`). 대상이 없으면 조건은 Boolean. `,`로 여러 조건. `in` 조건은 레벨 8에서 연다(D-73), `is` 조건은 아직 없다. 값으로 쓰면 `else`가 꼭 있어야 하고(`M-WHEN-002`), `else`는 맨 마지막에 한 번(`M-WHEN-001`) |
 | D-48 | 끝나지 않는 재귀 | DESIGN 7절은 호출 깊이 상한 | 정함 | AI가 정해 보고함. 호출이 3000번 겹치면 `StackOverflowError`. Kotlin(JVM)은 보통 더 깊이 갈 수 있어서, 3000보다 깊지만 끝나는 재귀는 마중에서만 실패한다. 브라우저에서 안전하게 멈추려는 값이다 |
 | D-49 | 함수와 `when`의 JavaScript 모양 | 설계에 없음 | 정함 | AI가 정해 보고함. 함수는 `이름$fun`(변수와 이름이 같아도 되게), 몸통은 `__mj.enter`/`__mj.leave`로 감싼다. `when`의 대상은 이름이나 값이면 그대로, 아니면 `$when1`에 한 번 담는다 |
 | D-50 | 목록 타입끼리의 관계 | 설계에 없음 | 정함 | AI가 정해 보고함. Kotlin처럼 `ArrayDeque` ⊂ `MutableList` ⊂ `List`이고, `List`는 안에 든 타입도 하위 타입을 받는다. 대입, 인자, 반환, `==`에 쓴다. 값 `if`/`when`의 갈래는 여전히 같은 타입이어야 한다(D-37) |
@@ -74,12 +74,22 @@
 | D-56 | 목록과 문자열의 실행 오류 | DESIGN 7절 | 정함 | AI가 정해 보고함. Kotlin 예외 이름(`IndexOutOfBoundsException`, `StringIndexOutOfBoundsException`, `NoSuchElementException`, `NumberFormatException`, `ConcurrentModificationException`)과 칸 번호가 들어간 한국어 설명 |
 | D-57 | 레벨 5부터 파일의 모양 | D-5, SYNTAX 레벨 5 | 정함 | AI가 정해 보고함. 파일 맨 바깥에는 클래스와 함수만 두고(`M-STMT-005`), `fun main()`이 꼭 있어야 한다(`M-FUN-005`, `M-FUN-006`). 클래스와 함수는 Kotlin `.kt` 파일처럼 순서와 상관없이 서로 부를 수 있다. D-43의 "위쪽에서 먼저"는 레벨 1–4 스크립트에만 남는다 |
 | D-58 | 클래스로 쓸 수 있는 것 | SYNTAX 레벨 5 | 정함 | AI가 정해 보고함. 기본 생성자(`val`/`var`/`private`/`protected` 매개변수), 본문의 프로퍼티(타입 생략 가능, 위에서부터 만들어지며 아래쪽 프로퍼티는 쓸 수 없음 `M-NAME-005`), 메서드, `this`, `this.` 없이 쓰는 멤버. `init` 블록, 부 생성자, 매개변수 기본값, getter/setter, 프로퍼티 재정의는 아직 없다 |
-| D-59 | 상속 규칙 | SYNTAX 레벨 6 | 정함 | AI가 정해 보고함. `open class`만 상속할 수 있고(`M-OVERRIDE-006`), 부모 이름 뒤에 `( )`를 꼭 쓴다(`M-PARSE-010`, 인터페이스는 레벨 7). `override`는 부모의 `open`(또는 `override`) 메서드에만, 매개변수와 반환 타입이 같아야 한다. `toString`은 Kotlin의 `Any`에서 온 것으로 본다. 부모의 (private이 아닌) 프로퍼티와 같은 이름은 쓸 수 없다. `private override`는 막는다. 부모 생성자에 넘기는 값에는 생성자 매개변수만 쓴다(`M-NAME-007`) |
+| D-59 | 상속 규칙 | SYNTAX 레벨 6 | 정함 | AI가 정해 보고함. `open class`만 상속할 수 있고(`M-OVERRIDE-006`), 부모 이름 뒤에 `( )`를 꼭 쓴다(레벨 7부터 `M-OVERRIDE-011`, 인터페이스는 `( )` 없이). `override`는 부모의 `open`(또는 `override`) 메서드에만, 매개변수와 반환 타입이 같아야 한다. `toString`은 Kotlin의 `Any`에서 온 것으로 본다. 부모의 (private이 아닌) 프로퍼티와 같은 이름은 쓸 수 없다. `private override`는 막는다. 부모 생성자에 넘기는 값에는 생성자 매개변수만 쓴다(`M-NAME-007`) |
 | D-60 | `val`/`var` 없는 생성자 매개변수 | 설계에 없음 | 정함 | AI가 정해 보고함. Kotlin처럼 프로퍼티의 처음 값에만 쓸 수 있고 메서드에서는 못 쓴다. 메서드에서 쓰면 `val`을 붙이라고 안내한다(`M-NAME-008`) |
 | D-61 | 클래스와 같은 이름의 변수 | 설계에 없음 | 정함 | AI가 정해 보고함. 막는다(`M-NAME-006`). Kotlin은 허락하지만 읽기 헷갈리고, 만든 JavaScript에서 변수가 클래스를 가리게 된다 |
 | D-62 | 객체끼리 `==`와 객체 출력 | D-29 | 정함 | AI가 정해 보고함. `==`는 Kotlin의 기본 `equals`처럼 같은 객체인지 본다. `toString`이 없는 객체(또는 그런 객체의 목록)를 출력하면 `M-TYPE-021`(D-29 그대로) |
 | D-63 | 클래스의 JavaScript 모양 | D-22 | 정함 | AI가 정해 보고함. Kotlin 클래스는 JS `class`, 프로퍼티는 `$이름`, `private`은 `$클래스$이름`(D-22). `private` 메서드는 `m$클래스$이름`, JS 객체에 원래 있는 이름(`constructor` 등)과 겹치는 메서드는 `이름$`. 클래스는 부모가 먼저 오도록 차례를 바꾸고, 맨 끝에서 `main$fun()`을 부른다 |
 | D-64 | 서로 다른 자식 클래스를 함께 담기 | D-37, D-51은 같은 타입만 | 정함 | AI가 정해 보고함. `listOf(Square(), Circle())`와 값을 내는 `if`/`when`은 Kotlin처럼 가장 가까운 공통 부모 타입(`List<Shape>`)이 된다(kotlinc로 확인). 다형성 수업에 꼭 필요하다. 기본 타입끼리 섞는 것(`listOf(1, "a")`)은 여전히 오류 |
+| D-65 | 만드는 순서 7 나누기 | DESIGN 12절 순서 7 "레벨 7–10" | 정함 | 사람이 AI 제안대로 머지했다. 순서 7을 레벨 7–8(`s06`–`s08`, `d04`–`d06`, `d09`, `p04`)과 레벨 9–10(나머지)의 두 PR로 나눈다 |
+| D-66 | 인터페이스와 추상 클래스 규칙 | SYNTAX 레벨 7 | 정함 | AI가 정해 보고함. 인터페이스에는 몸통 없는 메서드만 둔다(프로퍼티 `M-INTERFACE-001`, 몸통 `M-INTERFACE-002`, `toString` `M-INTERFACE-003`). `:` 뒤에 부모 클래스는 하나만 `( )`와 함께(`M-OVERRIDE-010`, `M-OVERRIDE-011`), 인터페이스는 `( )` 없이 여럿(`M-OVERRIDE-012`). 인터페이스는 클래스를 상속하지 않는다(`M-OVERRIDE-013`). `abstract fun`은 `abstract class`에만(`M-ABSTRACT-003`), 몸통 없이(`M-ABSTRACT-005`). 인터페이스와 추상 클래스는 바로 만들 수 없다(`M-ABSTRACT-002`). 추상 클래스가 아니면 물려받은 몸통 없는 메서드를 모두 만든다(`M-ABSTRACT-001`). 몸통 없는 메서드는 `super`로 부르지 않는다(`M-SUPER-003`). 인터페이스와 추상 메서드는 JavaScript에 아무것도 남기지 않는다 |
+| D-67 | 인터페이스 타입의 값 출력 | D-29 | 정함 | AI가 정해 보고함. `val s: Shape = ...; println(s)`는 막는다(`M-TYPE-021`). 인터페이스는 `toString`을 정할 수 없어 출력 모양이 객체마다 달라진다. 이름을 돌려주는 메서드를 만들어 출력하게 안내한다 |
+| D-68 | 제네릭 범위 | SYNTAX 레벨 8 | 정함 | AI가 정해 보고함. 클래스와 파일 맨 바깥 함수에 `<T>`를 붙인다. 메서드 자신의 `<T>`(`M-GENERIC-001`), 상한(`<T : Comparable<T>>`), 변성(`out`/`in`)은 아직 없다. `T`는 `<...>`, 넘긴 값, 결과가 갈 자리 순서로 정해지고 정할 수 없으면 `M-TYPE-026`. `T` 값끼리 `==`는 Kotlin의 `equals`처럼 상자 비교(D-55). `T` 값은 출력하지 않는다(`M-TYPE-024`): JavaScript에서는 `2.0`과 `2`가 같은 수라 출력 모양을 정할 수 없다 |
+| D-69 | `MutableMap.remove`의 반환값 | 설계에 없음 | 정함 | AI가 정해 보고함. Kotlin은 지운 값이나 `null`을 돌려주는데, null은 레벨 9라 마중에서는 값이 없는 `Unit`으로 본다. 문장으로만 쓸 수 있다. 레벨 9에서 `V?`로 바꾼다 |
+| D-70 | 맵 읽기 `m[k]` | SYNTAX 레벨 8 "출력에만" | 정함 | AI가 정해 보고함. 레벨 8에서는 `m[k]`, `m.get(k)`로 읽는 것을 막고(`M-LEVEL-005`) `getOrDefault`를 안내한다. 결과가 `Int?`라 출력만 허락해도 `null` 설명이 필요하다. 쓰기 `m[k] = v`만 열고, `m[k] += 1`은 막는다(`M-TYPE-029`) |
+| D-71 | 집합의 원소와 맵의 키 | 설계에 없음 | 정함 | AI가 정해 보고함. `Int`, `Double`, `Char`, `String`, `Boolean`과 직접 만든 클래스(같은 객체인지로 비교)만 쓴다(`M-TYPE-025`). 목록, 집합, 맵, `T`는 막는다: 런타임이 Kotlin의 `hashCode`를 흉내 내지 않는다. `Double` 키의 `0.0`과 `-0.0`은 Kotlin처럼 다르게 본다 |
+| D-72 | 맵과 집합의 런타임 | D-52 | 정함 | AI가 정해 보고함. `mutableMapOf`, `mutableSetOf`는 Kotlin의 `LinkedHashMap`/`LinkedHashSet`처럼 넣은 순서를 지킨다. `keys`와 `values`는 맵을 들여다보는 창이라 맵이 바뀌면 같이 바뀐다. `values`는 자기 자신하고만 `==`. `for`로 도는 동안 모양이 바뀌면 다음 것이 남아 있을 때 `ConcurrentModificationException`, 없으면 그냥 끝난다. 이미 있는 키의 값 바꾸기, 이미 있는 원소 넣기는 바뀐 것으로 치지 않는다. 맵을 바로 `for`로 돌지는 않는다(`M-TYPE-020`, `Map.Entry`는 아직 없다) |
+| D-73 | `in`과 `!in` | SYNTAX 레벨 8 | 정함 | AI가 정해 보고함. 오른쪽에는 `..`/`until`/`downTo` 범위, 목록, 집합, 맵(키), `Collection`이 온다. 범위에 `step`은 쓰지 않는다(`M-TYPE-027`). `when (x) { in 1..9 -> }`도 연다. Kotlin처럼 오른쪽(범위의 양 끝, 목록)을 먼저, 왼쪽 값을 그다음에 계산한다(`s08`, kotlinc로 확인) |
+| D-74 | 아직 만들지 않은 레벨의 문장 | D-28 | 정함 | AI가 정해 보고함. "레벨 N은/는 아직 만들고 있어요"의 조사를 숫자 읽기에 맞춘다(9는, 7은) |
 
 ## 기록
 
@@ -103,6 +113,7 @@
 - 2026-12-01 D-43~D-49: 레벨 3을 만들며 AI가 정하고 PR에서 보고했다. 변수와 함수가 같은 이름을 쓸 수 있는지, `when`이 대상을 한 번만 계산하는지는 `examples/semantics/s03_functions.kts`로 kotlinc에서 확인한다.
 - 2026-12-01 D-50~D-56: 레벨 4를 만들며 AI가 정하고 PR에서 보고했다. 목록 출력, 정렬 순서(-0.0), 상자 비교, `"+7".toInt()`, 반복 중 변경의 특이한 끝은 `examples/semantics/s04_collections.kts`로 kotlinc에서 확인한다.
 - 2026-12-01 D-57~D-64: 레벨 5–6을 만들며 AI가 정하고 PR에서 보고했다. D-64는 D-37과 D-51을 넓힌다. 부모 메서드가 자식의 재정의를 부르는 것, 부모와 자식의 같은 이름 `private`, 프로퍼티가 만들어지는 차례, 객체 `==`, 아래쪽 함수 부르기, 공통 부모 목록은 `examples/semantics/s05_classes.kt`로 kotlinc에서 확인한다.
+- 2026-12-01 D-65~D-74: 레벨 7–8을 만들며 AI가 정하고 PR에서 보고했다. D-65는 사람이 레벨 5–6 PR을 머지하며 받아들였다. 인터페이스·추상 클래스·여러 상위 타입은 `examples/semantics/s06_interfaces.kt`, 제네릭·맵·집합·`in`은 `s07_generics.kt`, 도는 중 바꾸기·`keys` 창·`-0.0` 키·`in`의 계산 순서는 `s08_map_set_order.kt`로 kotlinc에서 확인한다. `in`의 계산 순서는 AI의 첫 짐작(왼쪽 먼저)이 틀려서 kotlinc 결과대로 고쳤다.
 
 ## 따르지 않은 AI 제안
 

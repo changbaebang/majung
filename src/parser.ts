@@ -7,7 +7,7 @@ import { featureLevel, IMPLEMENTED_LEVEL, TOKEN_FEATURES } from "./levels.ts";
 const ASSIGN_OPS = new Set<string>(["=", "+=", "-=", "*=", "/=", "%="]);
 /** Kotlin's modifiers are ordinary names except in front of a declaration. */
 const MODIFIERS = new Set(["private", "protected", "open", "override", "abstract"]);
-const DECLARATIONS = new Set<string>(["fun", "class", "val", "var"]);
+const DECLARATIONS = new Set<string>(["fun", "class", "interface", "val", "var"]);
 const NO_MODIFIERS: Modifiers = { visibility: null, open: false, override: false, abstract: false, span: null };
 
 const describe = (token: Token): string => {
@@ -122,12 +122,13 @@ class Parser {
     const mods = this.modifiers();
     const token = this.peek();
     if (mods !== NO_MODIFIERS) {
-      if (token.kind === "class") return this.classDecl(mods);
+      if (token.kind === "class" || token.kind === "interface") return this.classDecl(mods);
       if (token.kind === "fun") return this.funDecl(mods);
       return this.varDecl(mods);
     }
     switch (token.kind) {
       case "class":
+      case "interface":
         return this.classDecl(NO_MODIFIERS);
       case "val":
       case "var":
@@ -210,8 +211,24 @@ class Parser {
     return { kind: "For", variable, range, body, span: join(keyword.span, body.span) };
   }
 
+  /** `<T, U>` after `class Name` or `fun`. */
+  private typeParams(): Ident[] {
+    if (!this.at("<")) return [];
+    this.next();
+    const params: Ident[] = [];
+    for (;;) {
+      const token = this.expect("IDENT", "타입 매개변수 이름(T 같은 것)");
+      params.push({ kind: "Ident", text: token.text, span: token.span });
+      if (this.at(">")) break;
+      this.expect(",", ", 나 >");
+    }
+    this.next();
+    return params;
+  }
+
   private funDecl(modifiers: Modifiers): FunDecl {
     const keyword = this.next();
+    const typeParams = this.typeParams();
     const nameToken = this.expect("IDENT", "함수 이름");
     this.expect("(", "(");
     const params: Param[] = [];
@@ -232,19 +249,26 @@ class Parser {
     if (this.at("=")) {
       throw new MajungError("parse", this.peek().span, "M-PARSE-007", "fun f() = ... 모양은 쓰지 않아요. { return ... }처럼 써 주세요.");
     }
+    const name: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
+    // An abstract method or a method of an interface ends without a body.
+    if (this.at("NEWLINE") || this.at("}") || this.at("EOF")) {
+      const end = returns?.span ?? this.tokens[this.pos - 1]!.span;
+      return { kind: "FunDecl", modifiers, typeParams, name, params, returns, body: null, span: join(modifiers.span ?? keyword.span, end) };
+    }
     if (!this.at("{")) this.unexpected("{");
     const body = this.body();
-    const name: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
-    return { kind: "FunDecl", modifiers, name, params, returns, body, span: join(modifiers.span ?? keyword.span, body.span) };
+    return { kind: "FunDecl", modifiers, typeParams, name, params, returns, body, span: join(modifiers.span ?? keyword.span, body.span) };
   }
 
   private classDecl(modifiers: Modifiers): ClassDecl {
     const keyword = this.next();
-    const nameToken = this.expect("IDENT", "클래스 이름");
+    const isInterface = keyword.kind === "interface";
+    const nameToken = this.expect("IDENT", isInterface ? "인터페이스 이름" : "클래스 이름");
     const name: Ident = { kind: "Ident", text: nameToken.text, span: nameToken.span };
-    let last: Span = nameToken.span;
+    const typeParams = this.typeParams();
+    let last: Span = this.tokens[this.pos - 1]!.span;
     const params: CtorParam[] = [];
-    if (this.at("(")) {
+    if (!isInterface && this.at("(")) {
       this.next();
       while (!this.at(")")) {
         const first = this.peek();
@@ -264,22 +288,37 @@ class Parser {
       }
       last = this.next().span;
     }
-    let parent: SuperCall | null = null;
+    const supers: SuperCall[] = [];
     if (this.at(":")) {
       this.next();
-      const parentToken = this.expect("IDENT", "부모 클래스 이름");
-      if (!this.at("(")) {
-        throw new MajungError("parse", parentToken.span, "M-PARSE-010", `부모 클래스 이름 뒤에 ( )를 붙여요. 예: : ${parentToken.text}()`);
+      for (;;) {
+        const superToken = this.expect("IDENT", isInterface ? "인터페이스 이름" : "부모 클래스나 인터페이스 이름");
+        const superName: Ident = { kind: "Ident", text: superToken.text, span: superToken.span };
+        let typeArgs: TypeRef[] = [];
+        last = superToken.span;
+        if (this.at("<")) {
+          this.next();
+          typeArgs = [this.typeRef()];
+          while (this.at(",")) {
+            this.next();
+            typeArgs.push(this.typeRef());
+          }
+          last = this.expect(">", ">").span;
+        }
+        let args: Expr[] | null = null;
+        if (this.at("(")) {
+          this.next();
+          args = [];
+          while (!this.at(")")) {
+            args.push(this.expr());
+            if (!this.at(")")) this.expect(",", ", 나 )");
+          }
+          last = this.next().span;
+        }
+        supers.push({ kind: "SuperCall", name: superName, typeArgs, args, span: join(superToken.span, last) });
+        if (!this.at(",")) break;
+        this.next();
       }
-      this.next();
-      const args: Expr[] = [];
-      while (!this.at(")")) {
-        args.push(this.expr());
-        if (!this.at(")")) this.expect(",", ", 나 )");
-      }
-      last = this.next().span;
-      const parentName: Ident = { kind: "Ident", text: parentToken.text, span: parentToken.span };
-      parent = { kind: "SuperCall", name: parentName, args, span: join(parentToken.span, last) };
     }
     const members: (VarDecl | FunDecl)[] = [];
     if (this.at("{")) {
@@ -295,7 +334,17 @@ class Parser {
       }
       last = this.next().span;
     }
-    return { kind: "ClassDecl", modifiers, name, params, parent, members, span: join(modifiers.span ?? keyword.span, last) };
+    return {
+      kind: "ClassDecl",
+      isInterface,
+      modifiers,
+      name,
+      typeParams,
+      params,
+      supers,
+      members,
+      span: join(modifiers.span ?? keyword.span, last),
+    };
   }
 
   private whenExpr(): Expr {
@@ -314,14 +363,11 @@ class Parser {
         this.next();
         isElse = true;
       } else {
-        if (this.at("in")) {
-          throw new MajungError("parse", first.span, "M-PARSE-008", "when 안의 in은 아직 쓰지 않아요. 조건을 x >= 1 && x <= 10처럼 써 보세요.");
-        }
-        conditions.push(this.expr());
+        conditions.push(this.whenCondition());
         while (this.at(",")) {
           this.next();
           this.skipNewlines();
-          conditions.push(this.expr());
+          conditions.push(this.whenCondition());
         }
       }
       this.expect("->", "->");
@@ -331,6 +377,17 @@ class Parser {
     }
     const close = this.next();
     return { kind: "When", subject, entries, span: join(keyword.span, close.span) };
+  }
+
+  /** A `when` condition: a value, or `in xs` / `!in 1..10` about the subject. */
+  private whenCondition(): Expr {
+    const first = this.peek();
+    const negated = this.at("!") && this.peek(1).kind === "in";
+    if (!negated && !this.at("in")) return this.expr();
+    if (negated) this.next();
+    this.next();
+    const right = this.infix();
+    return { kind: "InCheck", negated, right, span: join(first.span, right.span) };
   }
 
   private ifExpr(): Expr {
@@ -422,7 +479,19 @@ class Parser {
   }
 
   private comparison(): Expr {
-    return this.binaryLevel(["<", "<=", ">", ">="], () => this.infix());
+    return this.binaryLevel(["<", "<=", ">", ">="], () => this.inCheck());
+  }
+
+  /** `x in xs`, `x !in 1..10`: looser than `..` and `until`, tighter than `<` (Kotlin's order). */
+  private inCheck(): Expr {
+    const left = this.infix();
+    const negated = this.at("!") && this.peek(1).kind === "in";
+    if (!negated && !this.at("in")) return left;
+    if (negated) this.next();
+    this.next();
+    this.skipNewlines();
+    const right = this.infix();
+    return { kind: "Binary", op: negated ? "!in" : "in", left, right, span: join(left.span, right.span) };
   }
 
   /** `until`, `downTo` and `step` are names in Kotlin, used here as infix operators. */

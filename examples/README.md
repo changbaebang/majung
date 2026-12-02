@@ -27,6 +27,9 @@
 | [s03_functions.kts](semantics/s03_functions.kts) | 3 | 반환 타입 없는 함수, 모든 갈래의 `return`, 반복문 안 `return`, 재귀 1000번, 이름이 같은 변수와 함수, `when`의 대상은 한 번만 계산, 문장 `when`은 `else` 없이 |
 | [s04_collections.kts](semantics/s04_collections.kts) | 4 | 목록 출력과 `add`/`removeAt`의 반환값, 빈 목록의 타입, 정렬(`-0.0`, 대소문자), 목록끼리 `==`, `ArrayDeque`, `split`, `toInt`, 문자열과 목록 `for`, `indices`, 반복 중 변경의 특이한 끝, `maxOf`/`minOf` |
 | [s05_classes.kt](semantics/s05_classes.kt) | 6 | 생성자 매개변수로 처음 값 정하기, 부모 메서드가 자식의 재정의를 부르기, `super`, 부모와 자식의 같은 이름 `private`, `toString`, 객체 `==`, 프로퍼티가 만들어지는 차례, 공통 부모 목록과 `if`, 아래쪽 함수 부르기 |
+| [s06_interfaces.kt](semantics/s06_interfaces.kt) | 7 | 인터페이스와 추상 클래스, 부모 하나와 인터페이스 여럿, 인터페이스 타입 목록과 `if` |
+| [s07_generics.kt](semantics/s07_generics.kt) | 8 | 제네릭 클래스와 자식, 제네릭 함수, 맵과 집합의 출력과 순서, `remove`, `keys`/`values`, `in`/`!in`, 집합·맵 `==`, `when`의 `in` |
+| [s08_map_set_order.kt](semantics/s08_map_set_order.kt) | 8 | `in`의 계산 순서, `keys`는 맵을 들여다보는 창, 도는 중 맵·집합 바꾸기, `values ==`, `0.0`과 `-0.0` 원소 |
 
 ## 자료구조 (`data-structures/`)
 

@@ -4,11 +4,34 @@ export type Primitive = { kind: "Int" } | { kind: "Double" } | { kind: "Boolean"
 
 /** List is read-only; MutableList can change; ArrayDeque is a MutableList with both ends open. */
 export type CollectionKind = "List" | "MutableList" | "ArrayDeque";
+export type SetKind = "Set" | "MutableSet";
+export type MapKind = "Map" | "MutableMap";
+/** What `map.values` gives: something to go over and look into, but not a List. */
+export type ElemKind = CollectionKind | SetKind | "Collection";
 
-/** What the type system needs to know about a class the program declares: its name and parent. */
-export type ClassShape = { name: string; parent: ClassShape | null };
+/**
+ * What the type system needs to know about a class or interface the program declares: its type
+ * parameters, and its parent class and interfaces with the type arguments it gives them.
+ */
+export type ClassShape = {
+  name: string;
+  isInterface: boolean;
+  typeParams: string[];
+  parent: ClassShape | null;
+  parentArgs: Type[];
+  interfaces: { shape: ClassShape; args: Type[] }[];
+};
 
-export type Type = Primitive | { kind: CollectionKind; elem: Type } | { kind: "IntRange" } | { kind: "Class"; name: string; shape: ClassShape };
+export type ClassType = { kind: "Class"; name: string; shape: ClassShape; args: Type[] };
+
+export type Type =
+  | Primitive
+  | { kind: ElemKind; elem: Type }
+  | { kind: MapKind; key: Type; value: Type }
+  | { kind: "IntRange" }
+  | ClassType
+  /** A type parameter such as `T` inside the class or function that declares it. */
+  | { kind: "TypeParam"; name: string };
 
 export const INT: Type = { kind: "Int" };
 export const DOUBLE: Type = { kind: "Double" };
@@ -20,6 +43,8 @@ export const INT_RANGE: Type = { kind: "IntRange" };
 
 const PRIMITIVES: Record<string, Type> = { Int: INT, Double: DOUBLE, Boolean: BOOLEAN, Char: CHAR, String: STRING };
 export const COLLECTIONS: CollectionKind[] = ["List", "MutableList", "ArrayDeque"];
+const SETS: SetKind[] = ["Set", "MutableSet"];
+const MAPS: MapKind[] = ["Map", "MutableMap"];
 
 /** The type a simple type name stands for, or undefined if 마중 does not know it. */
 export function typeNamed(name: string): Type | undefined {
@@ -27,48 +52,132 @@ export function typeNamed(name: string): Type | undefined {
 }
 
 export const isCollectionName = (name: string): name is CollectionKind => (COLLECTIONS as string[]).includes(name);
+export const isSetName = (name: string): name is SetKind => (SETS as string[]).includes(name);
+export const isMapName = (name: string): name is MapKind => (MAPS as string[]).includes(name);
+/** Every standard type that takes `<...>`. */
+export const isGenericStandardName = (name: string) => isCollectionName(name) || isSetName(name) || isMapName(name);
 
-export const collection = (kind: CollectionKind, elem: Type): Type => ({ kind, elem });
+export const collection = (kind: ElemKind, elem: Type): Type => ({ kind, elem });
+export const mapOf = (kind: MapKind, key: Type, value: Type): Type => ({ kind, key, value });
 
+/** A list: List, MutableList or ArrayDeque. These have [i] and an order. */
 export function isCollection(type: Type): type is { kind: CollectionKind; elem: Type } {
   return isCollectionName(type.kind);
 }
 
-/** Kotlin's spelling: `Int`, `MutableList<Int>`, `List<List<String>>`. */
+export function isSet(type: Type): type is { kind: SetKind; elem: Type } {
+  return isSetName(type.kind);
+}
+
+export function isMap(type: Type): type is { kind: MapKind; key: Type; value: Type } {
+  return isMapName(type.kind);
+}
+
+/** Anything with elements to go over, look into with `in`, and print as `[...]`. */
+export function hasElems(type: Type): type is { kind: ElemKind; elem: Type } {
+  return isCollection(type) || isSet(type) || type.kind === "Collection";
+}
+
+/** Kotlin's spelling: `Int`, `MutableList<Int>`, `MutableMap<String, Int>`, `Box<T>`. */
 export function typeName(type: Type): string {
-  if (isCollection(type)) return `${type.kind}<${typeName(type.elem)}>`;
-  return type.kind === "Class" ? type.name : type.kind;
+  if (hasElems(type)) return `${type.kind}<${typeName(type.elem)}>`;
+  if (isMap(type)) return `${type.kind}<${typeName(type.key)}, ${typeName(type.value)}>`;
+  if (type.kind === "Class") return type.args.length ? `${type.name}<${type.args.map(typeName).join(", ")}>` : type.name;
+  if (type.kind === "TypeParam") return type.name;
+  return type.kind;
 }
 
 export function sameType(a: Type, b: Type): boolean {
   return typeName(a) === typeName(b);
 }
 
-/** ArrayDeque is a MutableList, which is a List. List<out E> also takes a list of a subtype. */
+/** `type` with each type parameter replaced by what `bindings` says it stands for. */
+export function substitute(type: Type, bindings: Map<string, Type>): Type {
+  switch (type.kind) {
+    case "TypeParam":
+      return bindings.get(type.name) ?? type;
+    case "Class":
+      return { ...type, args: type.args.map((arg) => substitute(arg, bindings)) };
+    case "Map":
+    case "MutableMap":
+      return { kind: type.kind, key: substitute(type.key, bindings), value: substitute(type.value, bindings) };
+    default:
+      return hasElems(type) ? { kind: type.kind, elem: substitute(type.elem, bindings) } : type;
+  }
+}
+
+export function classType(shape: ClassShape, args: Type[]): ClassType {
+  return { kind: "Class", name: shape.name, shape, args };
+}
+
+/** The class's own type parameters, mapped to the arguments this type gives them. */
+export function bindingsOf(type: ClassType): Map<string, Type> {
+  return new Map(type.shape.typeParams.map((name, i) => [name, type.args[i] ?? { kind: "TypeParam", name }]));
+}
+
+/** The parent class and interfaces of a class type, with its type arguments passed on. */
+export function directSupertypes(type: ClassType): ClassType[] {
+  const bindings = bindingsOf(type);
+  const supers: ClassType[] = [];
+  if (type.shape.parent) supers.push(classType(type.shape.parent, type.shape.parentArgs.map((arg) => substitute(arg, bindings))));
+  for (const each of type.shape.interfaces) supers.push(classType(each.shape, each.args.map((arg) => substitute(arg, bindings))));
+  return supers;
+}
+
+/** `type` seen as `target`, one of its ancestors (Box<Int> as seen from Counted<Int>), nearest first. */
+export function asSupertype(type: ClassType, target: ClassShape): ClassType | undefined {
+  const queue = [type];
+  while (queue.length > 0) {
+    const next = queue.shift()!;
+    if (next.shape === target || next.name === target.name) return next;
+    queue.push(...directSupertypes(next));
+  }
+  return undefined;
+}
+
+const rankIn = <K extends string>(chain: K[], kind: K) => chain.indexOf(kind);
+
+/**
+ * Kotlin's subtyping for 마중's types: a class is its parents and interfaces (type arguments must
+ * match), ArrayDeque ⊂ MutableList ⊂ List, MutableSet ⊂ Set, MutableMap ⊂ Map, and every list and
+ * set is a Collection. List, Set, Collection and the values of Map take a subtype inside (`out`).
+ */
 export function isSubtype(sub: Type, sup: Type): boolean {
   if (sameType(sub, sup)) return true;
   if (sub.kind === "Class" && sup.kind === "Class") {
-    for (let shape: ClassShape | null = sub.shape; shape; shape = shape.parent) if (shape.name === sup.name) return true;
-    return false;
+    const seen = asSupertype(sub, sup.shape);
+    return seen !== undefined && seen.args.length === sup.args.length && seen.args.every((arg, i) => sameType(arg, sup.args[i]!));
   }
-  if (!isCollection(sub) || !isCollection(sup)) return false;
-  const rank = (kind: CollectionKind) => COLLECTIONS.indexOf(kind);
-  if (rank(sub.kind) < rank(sup.kind)) return false;
-  return sup.kind === "List" ? isSubtype(sub.elem, sup.elem) : sameType(sub.elem, sup.elem);
+  if (hasElems(sub) && sup.kind === "Collection") return isSubtype(sub.elem, sup.elem);
+  if (isCollection(sub) && isCollection(sup)) {
+    if (rankIn(COLLECTIONS, sub.kind) < rankIn(COLLECTIONS, sup.kind)) return false;
+    return sup.kind === "List" ? isSubtype(sub.elem, sup.elem) : sameType(sub.elem, sup.elem);
+  }
+  if (isSet(sub) && isSet(sup)) {
+    if (rankIn(SETS, sub.kind) < rankIn(SETS, sup.kind)) return false;
+    return sup.kind === "Set" ? isSubtype(sub.elem, sup.elem) : sameType(sub.elem, sup.elem);
+  }
+  if (isMap(sub) && isMap(sup)) {
+    if (rankIn(MAPS, sub.kind) < rankIn(MAPS, sup.kind)) return false;
+    return sameType(sub.key, sup.key) && (sup.kind === "Map" ? isSubtype(sub.value, sup.value) : sameType(sub.value, sup.value));
+  }
+  return false;
 }
 
 /**
  * One type that all of these are, as Kotlin works out for `listOf(a, b)` or the branches of an `if`:
- * the same type, or for classes the nearest parent they share. Undefined if there is none.
+ * the same type, or for classes the nearest parent or interface they share. Undefined if there is none.
  */
 export function commonType(types: Type[]): Type | undefined {
   const [first, ...rest] = types;
   if (!first) return undefined;
   if (rest.every((type) => isSubtype(type, first))) return first;
   if (first.kind !== "Class") return undefined;
-  for (let shape = first.shape.parent; shape; shape = shape.parent) {
-    const candidate: Type = { kind: "Class", name: shape.name, shape };
+  const queue = directSupertypes(first);
+  while (queue.length > 0) {
+    const candidate = queue.shift()!;
     if (types.every((type) => isSubtype(type, candidate))) return candidate;
+    queue.push(...directSupertypes(candidate));
   }
   return undefined;
 }
@@ -88,16 +197,22 @@ const KO: Record<string, string> = {
   List: "목록",
   MutableList: "바꿀 수 있는 목록",
   ArrayDeque: "덱",
+  Set: "집합",
+  MutableSet: "바꿀 수 있는 집합",
+  Map: "맵",
+  MutableMap: "바꿀 수 있는 맵",
+  Collection: "모음",
   IntRange: "범위",
-  Class: "클래스",
+  TypeParam: "타입 매개변수",
 };
 
 /** Kotlin's name with a Korean hint, for error messages: `Int(정수)`, `MutableList<Int>(바꿀 수 있는 목록)`. */
 export function typeNameKo(type: Type): string {
-  return `${typeName(type)}(${KO[type.kind]})`;
+  const hint = type.kind === "Class" ? (type.shape.isInterface ? "인터페이스" : "클래스") : KO[type.kind];
+  return `${typeName(type)}(${hint})`;
 }
 
-/** Top-level functions of the standard library that 마중 knows, other than the list makers. */
+/** Top-level functions of the standard library that 마중 knows, other than the collection makers. */
 export type BuiltinFunction = { name: string; minArgs: number; maxArgs: number; returns: Type };
 
 export const BUILTIN_FUNCTIONS: Record<string, BuiltinFunction> = {
@@ -106,10 +221,12 @@ export const BUILTIN_FUNCTIONS: Record<string, BuiltinFunction> = {
 };
 
 /** Functions that make a collection, and the collection they make. */
-export const COLLECTION_MAKERS: Record<string, CollectionKind> = {
+export const COLLECTION_MAKERS: Record<string, CollectionKind | "MutableSet" | "MutableMap"> = {
   listOf: "List",
   mutableListOf: "MutableList",
   ArrayDeque: "ArrayDeque",
+  mutableSetOf: "MutableSet",
+  mutableMapOf: "MutableMap",
 };
 
 /** maxOf and minOf take two numbers of the same type. */
@@ -117,14 +234,14 @@ export const NUMBER_PAIRS = new Set(["maxOf", "minOf"]);
 
 /**
  * Members of the standard types that 마중 opens. `owner` is where Kotlin declares it, so a member of
- * List is found on MutableList and ArrayDeque too. `E` stands for the element type.
+ * List is found on MutableList and ArrayDeque too. `E` is the element type, `K` and `V` a map's.
  */
 export type Member = {
-  owner: CollectionKind | "String";
+  owner: CollectionKind | SetKind | MapKind | "Collection" | "String";
   name: string;
   property: boolean;
-  params: ("E" | "Int" | "String")[];
-  returns: "E" | "Int" | "Boolean" | "Unit" | "IntRange" | "ListOfString" | "ListOfE";
+  params: ("E" | "K" | "V" | "Int" | "String")[];
+  returns: "E" | "V" | "Int" | "Boolean" | "Unit" | "IntRange" | "ListOfString" | "ListOfE" | "SetOfK" | "CollectionOfV";
 };
 
 export const MEMBERS: Member[] = [
@@ -144,15 +261,40 @@ export const MEMBERS: Member[] = [
   { owner: "ArrayDeque", name: "addFirst", property: false, params: ["E"], returns: "Unit" },
   { owner: "ArrayDeque", name: "removeLast", property: false, params: [], returns: "E" },
   { owner: "ArrayDeque", name: "removeFirst", property: false, params: [], returns: "E" },
+  { owner: "Collection", name: "size", property: true, params: [], returns: "Int" },
+  { owner: "Collection", name: "isEmpty", property: false, params: [], returns: "Boolean" },
+  { owner: "Collection", name: "isNotEmpty", property: false, params: [], returns: "Boolean" },
+  { owner: "Collection", name: "contains", property: false, params: ["E"], returns: "Boolean" },
+  { owner: "Set", name: "size", property: true, params: [], returns: "Int" },
+  { owner: "Set", name: "isEmpty", property: false, params: [], returns: "Boolean" },
+  { owner: "Set", name: "isNotEmpty", property: false, params: [], returns: "Boolean" },
+  { owner: "Set", name: "contains", property: false, params: ["E"], returns: "Boolean" },
+  { owner: "MutableSet", name: "add", property: false, params: ["E"], returns: "Boolean" },
+  { owner: "MutableSet", name: "remove", property: false, params: ["E"], returns: "Boolean" },
+  { owner: "MutableSet", name: "clear", property: false, params: [], returns: "Unit" },
+  { owner: "Map", name: "size", property: true, params: [], returns: "Int" },
+  { owner: "Map", name: "keys", property: true, params: [], returns: "SetOfK" },
+  { owner: "Map", name: "values", property: true, params: [], returns: "CollectionOfV" },
+  { owner: "Map", name: "isEmpty", property: false, params: [], returns: "Boolean" },
+  { owner: "Map", name: "isNotEmpty", property: false, params: [], returns: "Boolean" },
+  { owner: "Map", name: "containsKey", property: false, params: ["K"], returns: "Boolean" },
+  { owner: "Map", name: "getOrDefault", property: false, params: ["K", "V"], returns: "V" },
+  // Kotlin's remove gives back the value or null; until null (level 9) 마중 lets it give nothing (D-69).
+  { owner: "MutableMap", name: "remove", property: false, params: ["K"], returns: "Unit" },
+  { owner: "MutableMap", name: "clear", property: false, params: [], returns: "Unit" },
   { owner: "String", name: "length", property: true, params: [], returns: "Int" },
   { owner: "String", name: "split", property: false, params: ["String"], returns: "ListOfString" },
   { owner: "String", name: "toInt", property: false, params: [], returns: "Int" },
 ];
 
-/** The member `name` of a value of this type, looking up through List ← MutableList ← ArrayDeque. */
+/** The member `name` of a value of this type, looking up through each type's chain (List ← MutableList ← ArrayDeque). */
 export function findMember(type: Type, name: string): Member | undefined {
-  if (type.kind === "String") return MEMBERS.find((m) => m.owner === "String" && m.name === name);
-  if (!isCollection(type)) return undefined;
-  const reach = COLLECTIONS.slice(0, COLLECTIONS.indexOf(type.kind) + 1);
-  return MEMBERS.find((m) => m.owner !== "String" && reach.includes(m.owner) && m.name === name);
+  let reach: Member["owner"][];
+  if (type.kind === "String") reach = ["String"];
+  else if (isCollection(type)) reach = COLLECTIONS.slice(0, COLLECTIONS.indexOf(type.kind) + 1);
+  else if (isSet(type)) reach = SETS.slice(0, SETS.indexOf(type.kind) + 1);
+  else if (isMap(type)) reach = MAPS.slice(0, MAPS.indexOf(type.kind) + 1);
+  else if (type.kind === "Collection") reach = ["Collection"];
+  else return undefined;
+  return MEMBERS.find((m) => reach.includes(m.owner) && m.name === name);
 }

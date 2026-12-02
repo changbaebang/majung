@@ -37,15 +37,76 @@ export const RUNTIME = String.raw`const __mj = (() => {
     }
   }
 
-  /** The type inside <>: "List<List<Int>>" → "List<Int>". */
-  const inner = (type) => type.slice(type.indexOf("<") + 1, -1);
-  const isList = (type) => /^(List|MutableList|ArrayDeque)</.test(type);
+  /**
+   * Keys of a set or a map are kept in a JavaScript Map, which keeps the order they went in, as
+   * Kotlin's LinkedHashMap does. A JavaScript Map takes -0.0 for 0.0; Kotlin's boxed Doubles do
+   * not, so -0.0 goes in as a stand-in.
+   */
+  const NEG_ZERO = { negativeZero: true };
+  const key = (k) => (Object.is(k, -0) ? NEG_ZERO : k);
+  const unkey = (k) => (k === NEG_ZERO ? -0 : k);
+
+  /** MutableSet, and the keys of a map seen as a set (then it shares the map's keys, and changes are counted on the map). */
+  class KSet {
+    constructor(m, base) {
+      this.m = m;
+      this.base = base ?? this;
+      this.mod = 0;
+    }
+  }
+
+  /** MutableMap: keys to values, and a count of changes for for-loops. */
+  class KMap {
+    constructor() {
+      this.m = new Map();
+      this.mod = 0;
+      this.keyView = null;
+      this.valueView = null;
+    }
+  }
+
+  /** The values of a map, seen as a Collection: a view that changes with the map. */
+  class KValues {
+    constructor(base) {
+      this.base = base;
+    }
+  }
+
+  /** What a list, set or Collection holds, in order. */
+  function items(value) {
+    if (value instanceof KList) return value.a;
+    if (value instanceof KSet) return [...value.m.keys()].map(unkey);
+    return [...value.base.m.values()];
+  }
+
+  /** "Map<String, List<Int>>" → ["String", "List<Int>"]: the types inside the outer <>. */
+  function inner(type) {
+    const parts = [];
+    let depth = 0;
+    let start = type.indexOf("<") + 1;
+    for (let i = start; i < type.length - 1; i++) {
+      if (type[i] === "<") depth++;
+      else if (type[i] === ">") depth--;
+      else if (type[i] === "," && depth === 0) {
+        parts.push(type.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    parts.push(type.slice(start, type.length - 1).trim());
+    return parts;
+  }
+  const isElems = (type) => /^(List|MutableList|ArrayDeque|Set|MutableSet|Collection)</.test(type);
+  const isMap = (type) => /^(Map|MutableMap)</.test(type);
 
   function str(value, type) {
     if (type === "Double") return double(value);
-    if (isList(type)) {
-      const of = inner(type);
-      return "[" + value.a.map((item) => str(item, of)).join(", ") + "]";
+    if (isElems(type)) {
+      const [of] = inner(type);
+      return "[" + items(value).map((item) => str(item, of)).join(", ") + "]";
+    }
+    if (isMap(type)) {
+      const [k, v] = inner(type);
+      return "{" + [...value.m].map(([kk, vv]) => str(unkey(kk), k) + "=" + str(vv, v)).join(", ") + "}";
     }
     return String(value);
   }
@@ -53,7 +114,33 @@ export const RUNTIME = String.raw`const __mj = (() => {
   /** equals() as a collection uses it: Doubles are boxed, so NaN equals NaN and 0.0 does not equal -0.0. */
   function same(a, b) {
     if (a instanceof KList) return b instanceof KList && a.a.length === b.a.length && a.a.every((item, i) => same(item, b.a[i]));
+    // Two sets are equal when they hold the same things, in any order.
+    if (a instanceof KSet) return b instanceof KSet && a.m.size === b.m.size && [...a.m.keys()].every((k) => b.m.has(k));
+    if (a instanceof KMap) {
+      return b instanceof KMap && a.m.size === b.m.size && [...a.m].every(([k, v]) => b.m.has(k) && same(v, b.m.get(k)));
+    }
+    // The values of a map are equal only to themselves, as on the JVM.
     return typeof a === "number" ? Object.is(a, b) : a === b;
+  }
+
+  /**
+   * Going over a set or a map the way Kotlin's LinkedHashMap iterator does: it finds the next one
+   * before the loop body runs, ends if there was none, and otherwise a change since it started is
+   * ConcurrentModificationException.
+   */
+  function* linked(source, base, line, column, what) {
+    const expected = base.mod;
+    const it = source();
+    let next = it.next();
+    while (!next.done) {
+      const current = next.value;
+      next = it.next();
+      yield current;
+      if (next.done) return;
+      if (base.mod !== expected) {
+        fail(line, column, "ConcurrentModificationException", "for로 도는 동안 " + what + " 바뀌었어요. 다 돈 다음에 바꿔 보세요.");
+      }
+    }
   }
 
   /** compareTo: numbers with -0.0 before 0.0 and NaN last, Strings and Chars by UTF-16 units. */
@@ -81,10 +168,32 @@ export const RUNTIME = String.raw`const __mj = (() => {
     list.mod++;
   };
 
+  const setChanged = (set) => {
+    set.base.mod++;
+  };
+
   return {
     /** A value as Kotlin's toString writes it; the checker knows its type. */
     str,
     eq: same,
+    /** x in c: contains of a list, set or Collection, containsKey of a map. */
+    isIn(where, value) {
+      if (where instanceof KList) return where.a.some((item) => same(item, value));
+      if (where instanceof KSet || where instanceof KMap) return where.m.has(key(value));
+      return [...where.base.m.values()].some((item) => same(item, value));
+    },
+    /** size of a set, a map, or a Collection. */
+    size(value) {
+      if (value instanceof KList) return value.a.length;
+      if (value instanceof KValues) return value.base.m.size;
+      return value.m.size;
+    },
+    /** for over a set or a Collection. */
+    eachOf(value, line, column) {
+      if (value instanceof KList) return this.each(value, line, column);
+      if (value instanceof KSet) return linked(() => value.m.keys(), value.base, line, column, value.base === value ? "집합이" : "맵이");
+      return linked(() => value.base.m.values(), value.base, line, column, "맵이");
+    },
     get(list, index, line, column) {
       checkIndex(list.a.length, index, line, column, "목록", "IndexOutOfBoundsException");
       return list.a[index];
@@ -159,6 +268,58 @@ export const RUNTIME = String.raw`const __mj = (() => {
         return list.a.shift();
       },
     }),
+    sets: {
+      make(values) {
+        const set = new KSet(new Map());
+        for (const value of values) set.m.set(key(value), true);
+        return set;
+      },
+      isEmpty: (set) => set.m.size === 0,
+      isNotEmpty: (set) => set.m.size !== 0,
+      contains: (set, value) => set.m.has(key(value)),
+      add(set, value) {
+        if (set.m.has(key(value))) return false;
+        set.m.set(key(value), true);
+        setChanged(set);
+        return true;
+      },
+      remove(set, value) {
+        if (!set.m.delete(key(value))) return false;
+        setChanged(set);
+        return true;
+      },
+      clear(set) {
+        set.m.clear();
+        setChanged(set);
+      },
+    },
+    maps: {
+      make: () => new KMap(),
+      /** m[k] = v: a key already there keeps its place, and changing its value is not a change to the map's shape. */
+      put(map, k, v) {
+        if (!map.m.has(key(k))) map.mod++;
+        map.m.set(key(k), v);
+      },
+      isEmpty: (map) => map.m.size === 0,
+      isNotEmpty: (map) => map.m.size !== 0,
+      containsKey: (map, k) => map.m.has(key(k)),
+      getOrDefault: (map, k, otherwise) => (map.m.has(key(k)) ? map.m.get(key(k)) : otherwise),
+      keys: (map) => (map.keyView ??= new KSet(map.m, map)),
+      values: (map) => (map.valueView ??= new KValues(map)),
+      remove(map, k) {
+        if (map.m.delete(key(k))) map.mod++;
+      },
+      clear(map) {
+        map.m.clear();
+        map.mod++;
+      },
+    },
+    /** A Collection: a list, a set, or a map's values. */
+    coll: {
+      isEmpty: (value) => items(value).length === 0,
+      isNotEmpty: (value) => items(value).length !== 0,
+      contains: (value, x) => items(value).some((item) => same(item, x)),
+    },
     text: {
       split: (text, delimiter) => new KList(delimiter === "" ? ["", ...text.split(""), ""] : text.split(delimiter)),
       toInt(text, line, column) {

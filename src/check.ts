@@ -1,4 +1,4 @@
-import type { Assign, Block, Call, ClassDecl, Expr, For, FunDecl, If, Index, Modifiers, Program, Range, Stmt, TypeRef, VarDecl, When } from "./ast.ts";
+import type { Assign, Block, Call, ClassDecl, Expr, For, FunDecl, Ident, If, Index, Modifiers, Program, Range, Stmt, TypeRef, VarDecl, When } from "./ast.ts";
 import { MajungError } from "./errors.ts";
 import type { Span } from "./span.ts";
 import { apiLevel, featureLevel, levelDef, type Feature } from "./levels.ts";
@@ -26,7 +26,19 @@ import {
   BOOLEAN,
   CHAR,
   UNIT,
+  asSupertype,
+  bindingsOf,
+  classType,
+  hasElems,
+  isGenericStandardName,
+  isMap,
+  isMapName,
+  isSet,
+  isSetName,
+  mapOf,
+  substitute,
   type ClassShape,
+  type ClassType,
   type Member,
   type Type,
 } from "./types.ts";
@@ -34,8 +46,8 @@ import {
 /** A variable as the checker knows it. */
 export type Variable = { name: string; type: Type; mutable: boolean; span: Span; loop?: true; param?: true };
 
-/** A function the program declares. */
-export type FunInfo = { name: string; params: { name: string; type: Type }[]; returns: Type; span: Span };
+/** A function the program declares. `typeParams` are its own `<T>`. */
+export type FunInfo = { name: string; typeParams: string[]; params: { name: string; type: Type }[]; returns: Type; span: Span };
 
 export type Visibility = "public" | "private" | "protected";
 
@@ -57,19 +69,25 @@ export type MethodInfo = FunInfo & {
   visibility: Visibility;
   open: boolean;
   override: boolean;
+  /** Without a body: in an interface, or `abstract fun`. */
+  abstract: boolean;
   js: string;
   decl: FunDecl;
 };
 
+/** A class or an interface the program declares. */
 export type ClassInfo = ClassShape & {
   name: string;
   decl: ClassDecl;
   open: boolean;
+  /** An abstract class or an interface: it cannot be made with `Name()`. */
+  abstract: boolean;
   parent: ClassInfo | null;
   params: { name: string; type: Type }[];
   props: Map<string, PropInfo>;
   methods: Map<string, MethodInfo>;
-  type: Type;
+  /** The type the class has inside itself: `Box<T>`. */
+  type: ClassType;
   /** It or a parent declares toString, so it can be printed (D-29). */
   printable: boolean;
 };
@@ -130,6 +148,8 @@ class Checker {
   private initialized: Set<string> | null = null;
   /** While the values for the parent's constructor are checked, when the object does not exist yet. */
   private inSuperArgs = false;
+  /** Type parameters in scope, innermost last. */
+  private readonly typeScope: Set<string>[] = [];
 
   constructor(private readonly level: number) {
     this.result = {
@@ -152,6 +172,11 @@ class Checker {
   }
 
   /** Level check: the feature must be open at this file's level. */
+  /** Whether this file's level has learned a feature, so a message may speak of it. */
+  private knows(feature: Feature): boolean {
+    return featureLevel(feature) <= this.level;
+  }
+
   private need(feature: Feature, span: Span, what: string): void {
     const opens = featureLevel(feature);
     if (opens > this.level) {
@@ -179,7 +204,7 @@ class Checker {
       else this.fail(stmt.span, "M-STMT-005", "레벨 5부터는 문장을 fun main() { } 안에 써요. 파일 맨 바깥에는 함수와 클래스만 둬요.");
     }
     for (const decl of classes) this.registerClass(decl);
-    for (const decl of classes) this.resolveParent(decl);
+    for (const decl of classes) this.resolveSupers(decl);
     const order = this.inheritanceOrder(classes);
     this.result.classOrder = order;
     for (const decl of order) this.classSignatures(this.result.classes.get(decl)!);
@@ -189,6 +214,7 @@ class Checker {
       if (this.functions.has(fun.name) || this.classes.has(fun.name) || Object.hasOwn(BUILTIN_FUNCTIONS, fun.name)) {
         this.fail(decl.name.span, "M-NAME-002", `${fun.name}이라는 함수는 이미 있어요. 다른 이름을 써 주세요.`);
       }
+      if (!decl.body) this.fail(decl.name.span, "M-ABSTRACT-004", `${fun.name}에 { } 몸통이 없어요.`);
       this.functions.set(fun.name, fun);
       return fun;
     });
@@ -199,7 +225,7 @@ class Checker {
       this.fail(program.span, "M-FUN-005", "레벨 5부터는 fun main() { ... }에서 프로그램이 시작해요. main 함수를 만들어 주세요.");
     }
     this.need("main", main.span, "fun main()");
-    if (main.params.length > 0 || main.returns.kind !== "Unit") {
+    if (main.params.length > 0 || main.returns.kind !== "Unit" || main.typeParams.length > 0) {
       this.fail(main.span, "M-FUN-006", "main은 매개변수와 반환 타입 없이 fun main() { ... }처럼 만들어요.");
     }
     this.result.entry = true;
@@ -207,7 +233,7 @@ class Checker {
     for (const decl of order) this.initializers(this.result.classes.get(decl)!);
     for (const decl of order) {
       const info = this.result.classes.get(decl)!;
-      for (const method of info.methods.values()) this.funBody(method.decl, method, info);
+      for (const method of info.methods.values()) if (method.decl.body) this.funBody(method.decl, method, info);
     }
     funs.forEach((decl, index) => this.funBody(decl, funInfos[index]!, null));
     return this.result;
@@ -223,51 +249,98 @@ class Checker {
     return mods.visibility ?? "public";
   }
 
+  /** Type parameters (`T`) that type names inside `run` may use. */
+  private withTypeParams<R>(names: string[], run: () => R): R {
+    this.typeScope.push(new Set(names));
+    try {
+      return run();
+    } finally {
+      this.typeScope.pop();
+    }
+  }
+
+  private typeParamNames(params: Ident[], owner: string): string[] {
+    if (params.length > 0) this.need("generics", params[0]!.span, "<T>");
+    const names: string[] = [];
+    for (const param of params) {
+      if (names.includes(param.text)) this.fail(param.span, "M-NAME-002", `${owner}에 타입 매개변수 ${param.text}이(가) 두 번 있어요.`);
+      names.push(param.text);
+    }
+    return names;
+  }
+
   private registerClass(decl: ClassDecl): void {
-    this.need("class", decl.span, "class");
+    this.need(decl.isInterface ? "interface" : "class", decl.span, decl.isInterface ? "interface" : "class");
     const name = decl.name.text;
-    if (decl.modifiers.visibility) this.fail(decl.modifiers.span!, "M-MOD-001", "클래스에는 private, protected를 붙이지 않아요.");
-    if (decl.modifiers.override) this.fail(decl.modifiers.span!, "M-MOD-001", "클래스에는 override를 붙이지 않아요.");
-    if (decl.modifiers.abstract) this.need("abstract", decl.modifiers.span!, "abstract");
-    if (decl.modifiers.open) this.need("open", decl.modifiers.span!, "open");
+    const mods = decl.modifiers;
+    if (mods.visibility) this.fail(mods.span!, "M-MOD-001", "클래스에는 private, protected를 붙이지 않아요.");
+    if (mods.override) this.fail(mods.span!, "M-MOD-001", "클래스에는 override를 붙이지 않아요.");
+    if (decl.isInterface && (mods.open || mods.abstract)) this.fail(mods.span!, "M-MOD-001", "인터페이스에는 open이나 abstract를 붙이지 않아요. 원래 그래요.");
+    if (mods.abstract) this.need("abstract", mods.span!, "abstract");
+    if (mods.open) this.need("open", mods.span!, "open");
     const taken =
-      this.classes.has(name) || typeNamed(name) || isCollectionName(name) || Object.hasOwn(BUILTIN_FUNCTIONS, name) ||
-      Object.hasOwn(COLLECTION_MAKERS, name) || NUMBER_PAIRS.has(name) || name === "Unit";
-    if (taken) this.fail(decl.name.span, "M-NAME-002", `${name}이라는 이름은 이미 있어요. 클래스에 다른 이름을 써 주세요.`);
+      this.classes.has(name) || typeNamed(name) || isGenericStandardName(name) || Object.hasOwn(BUILTIN_FUNCTIONS, name) ||
+      Object.hasOwn(COLLECTION_MAKERS, name) || NUMBER_PAIRS.has(name) || name === "Unit" || name === "Collection";
+    if (taken) this.fail(decl.name.span, "M-NAME-002", `${name}이라는 이름은 이미 있어요. ${decl.isInterface ? "인터페이스" : "클래스"}에 다른 이름을 써 주세요.`);
+    const typeParams = this.typeParamNames(decl.typeParams, name);
     const info = {
       name,
       decl,
-      open: decl.modifiers.open,
+      isInterface: decl.isInterface,
+      typeParams,
       parent: null,
+      parentArgs: [],
+      interfaces: [],
+      open: mods.open || mods.abstract || decl.isInterface,
+      abstract: mods.abstract || decl.isInterface,
       params: [],
       props: new Map(),
       methods: new Map(),
       printable: false,
     } as unknown as ClassInfo;
-    info.type = { kind: "Class", name, shape: info };
+    info.type = classType(info, typeParams.map((param): Type => ({ kind: "TypeParam", name: param })));
     this.classes.set(name, info);
     this.result.classes.set(decl, info);
   }
 
-  private resolveParent(decl: ClassDecl): void {
+  /** The parent class (with `( )`) and the interfaces (without) after `:`. */
+  private resolveSupers(decl: ClassDecl): void {
     const info = this.result.classes.get(decl)!;
-    if (!decl.parent) return;
-    this.need("open", decl.parent.span, "상속");
-    const name = decl.parent.name.text;
-    const parent = this.classes.get(name);
-    if (!parent) {
-      if (typeNamed(name) || isCollectionName(name)) {
-        this.fail(decl.parent.name.span, "M-OVERRIDE-009", `${name} 같은 기본 타입은 상속할 수 없어요. 상속하지 말고 안에 품어(컴포지션) 써 보세요.`);
+    this.withTypeParams(info.typeParams, () => {
+      for (const sup of decl.supers) {
+        const name = sup.name.text;
+        const target = this.classes.get(name);
+        if (!target) {
+          if (typeNamed(name) || isGenericStandardName(name)) {
+            this.fail(sup.name.span, "M-OVERRIDE-009", `${name} 같은 기본 타입은 상속할 수 없어요. 상속하지 말고 안에 품어(컴포지션) 써 보세요.`);
+          }
+          this.fail(sup.name.span, "M-NAME-001", `${name}이라는 클래스나 인터페이스를 찾을 수 없어요. 철자가 맞는지 확인해 보세요.`);
+        }
+        if (sup.typeArgs.length > 0) this.need("generics", sup.span, "<T>");
+        const args = sup.typeArgs.map((arg) => this.typeRef(arg));
+        if (args.length !== target.typeParams.length) {
+          this.fail(sup.name.span, "M-TYPE-003", `${name}에는 < > 안에 타입을 ${target.typeParams.length}개 적어요.`);
+        }
+        if (target.isInterface) {
+          if (sup.args !== null) this.fail(sup.span, "M-OVERRIDE-012", `${name}은(는) 인터페이스라 이름 뒤에 ( )를 붙이지 않아요.`);
+          if (info.interfaces.some((each) => each.shape === target)) this.fail(sup.name.span, "M-NAME-002", `${name}을(를) 두 번 적었어요.`);
+          info.interfaces.push({ shape: target, args });
+          continue;
+        }
+        if (info.isInterface) this.fail(sup.name.span, "M-OVERRIDE-013", "인터페이스는 클래스를 상속할 수 없어요. 다른 인터페이스만 이어받아요.");
+        this.need("open", sup.span, "상속");
+        if (sup.args === null) this.fail(sup.name.span, "M-OVERRIDE-011", `부모 클래스 이름 뒤에 ( )를 붙여요. 예: : ${name}()`);
+        if (info.parent) this.fail(sup.name.span, "M-OVERRIDE-010", "부모 클래스는 하나만 둘 수 있어요. 여러 개를 이어받으려면 인터페이스를 써요.");
+        if (!target.open) {
+          this.fail(sup.name.span, "M-OVERRIDE-006", `${name}은(는) 상속이 막혀 있어요. 부모 클래스에 open을 붙여 open class ${name}처럼 만들어요.`);
+        }
+        info.parent = target;
+        info.parentArgs = args;
       }
-      this.fail(decl.parent.name.span, "M-NAME-001", `${name}이라는 클래스를 찾을 수 없어요. 철자가 맞는지 확인해 보세요.`);
-    }
-    if (!parent.open) {
-      this.fail(decl.parent.name.span, "M-OVERRIDE-006", `${name}은(는) 상속이 막혀 있어요. 부모 클래스에 open을 붙여 open class ${name}처럼 만들어요.`);
-    }
-    info.parent = parent;
+    });
   }
 
-  /** Parents before children; a class that is its own ancestor is an error. */
+  /** Parents and interfaces before the classes that use them; a class that is its own ancestor is an error. */
   private inheritanceOrder(classes: ClassDecl[]): ClassDecl[] {
     const order: ClassDecl[] = [];
     const state = new Map<ClassInfo, "visiting" | "done">();
@@ -278,6 +351,7 @@ class Checker {
       }
       state.set(info, "visiting");
       if (info.parent) visit(info.parent);
+      for (const each of info.interfaces) visit(each.shape as ClassInfo);
       state.set(info, "done");
       order.push(info.decl);
     };
@@ -285,7 +359,17 @@ class Checker {
     return order;
   }
 
-  /** A visible property or method on `info` or its parents, seen from inside `from` (null: outside every class). */
+  /** The class, its parents, then every interface any of them takes, nearest first. */
+  private ancestors(info: ClassInfo): ClassInfo[] {
+    const found: ClassInfo[] = [];
+    for (let c: ClassInfo | null = info; c; c = c.parent) found.push(c);
+    for (let i = 0; i < found.length; i++) {
+      for (const each of found[i]!.interfaces) if (!found.includes(each.shape as ClassInfo)) found.push(each.shape as ClassInfo);
+    }
+    return found;
+  }
+
+  /** A visible property or method on `info` or its ancestors, seen from inside `from` (null: outside every class). */
   private findMemberOf<K extends "props" | "methods">(
     info: ClassInfo,
     which: K,
@@ -293,7 +377,7 @@ class Checker {
     from: ClassInfo | null,
   ): { found: ClassInfo[K] extends Map<string, infer V> ? V : never; hidden: null } | { found: null; hidden: PropInfo | MethodInfo | null } {
     let hidden: PropInfo | MethodInfo | null = null;
-    for (let c: ClassInfo | null = info; c; c = c.parent) {
+    for (const c of this.ancestors(info)) {
       const member = c[which].get(name) as PropInfo | MethodInfo | undefined;
       if (!member) continue;
       if (this.canSee(member, from)) return { found: member as never, hidden: null };
@@ -318,76 +402,131 @@ class Checker {
     return visibility === "private" ? `$${owner.name}$${name}` : `$${name}`;
   }
 
+  /**
+   * The types a member has on a receiver: `put(x: T)` of Box is `put(x: Int)` on a Box<Int>, and on
+   * a Counted<Int> that is a Box<Int>.
+   */
+  private bindingsFor(receiver: Type, owner: ClassInfo): Map<string, Type> {
+    if (receiver.kind !== "Class") return new Map();
+    const seen = asSupertype(receiver, owner);
+    return seen ? bindingsOf(seen) : new Map();
+  }
+
   /** Constructor parameters, properties (with their written types), and method signatures. */
   private classSignatures(info: ClassInfo): void {
     const decl = info.decl;
-    const seenParams = new Set<string>();
-    const addProp = (name: string, span: Span, type: Type | null, mutable: boolean, visibility: Visibility) => {
-      if (info.props.has(name)) this.fail(span, "M-NAME-002", `${info.name}에 ${name}이라는 프로퍼티가 이미 있어요.`);
-      if (info.parent) {
-        const inherited = this.findMemberOf(info.parent, "props", name, info);
-        if (inherited.found) {
-          this.fail(span, "M-OVERRIDE-005", `부모 ${inherited.found.owner.name}에 이미 ${name}이(가) 있어요. 다른 이름을 써 주세요.`);
+    this.withTypeParams(info.typeParams, () => {
+      const seenParams = new Set<string>();
+      const addProp = (name: string, span: Span, type: Type | null, mutable: boolean, visibility: Visibility) => {
+        if (info.props.has(name)) this.fail(span, "M-NAME-002", `${info.name}에 ${name}이라는 프로퍼티가 이미 있어요.`);
+        if (info.parent) {
+          const inherited = this.findMemberOf(info.parent, "props", name, info);
+          if (inherited.found) {
+            this.fail(span, "M-OVERRIDE-005", `부모 ${inherited.found.owner.name}에 이미 ${name}이(가) 있어요. 다른 이름을 써 주세요.`);
+          }
+        }
+        info.props.set(name, { name, type, mutable, visibility, owner: info, field: this.fieldName(info, name, visibility), span });
+      };
+      for (const param of decl.params) {
+        const name = param.name.text;
+        if (seenParams.has(name)) this.fail(param.name.span, "M-NAME-002", `생성자 매개변수 ${name}이(가) 두 번 있어요.`);
+        seenParams.add(name);
+        this.notClassName(name, param.name.span);
+        const type = this.typeRef(param.type);
+        info.params.push({ name, type });
+        if (param.property) {
+          addProp(name, param.name.span, type, param.property === "var", this.visibility(param.modifiers));
+        } else if (param.modifiers.visibility) {
+          this.fail(param.modifiers.span!, "M-MOD-001", `${name}에 private을 붙이려면 private val ${name}처럼 val이나 var도 써요.`);
         }
       }
-      info.props.set(name, { name, type, mutable, visibility, owner: info, field: this.fieldName(info, name, visibility), span });
-    };
-    for (const param of decl.params) {
-      const name = param.name.text;
-      if (seenParams.has(name)) this.fail(param.name.span, "M-NAME-002", `생성자 매개변수 ${name}이(가) 두 번 있어요.`);
-      seenParams.add(name);
-      this.notClassName(name, param.name.span);
-      const type = this.typeRef(param.type);
-      info.params.push({ name, type });
-      if (param.property) {
-        addProp(name, param.name.span, type, param.property === "var", this.visibility(param.modifiers));
-      } else if (param.modifiers.visibility) {
-        this.fail(param.modifiers.span!, "M-MOD-001", `${name}에 private을 붙이려면 private val ${name}처럼 val이나 var도 써요.`);
-      }
-    }
-    for (const member of decl.members) {
-      if (member.kind === "VarDecl") {
-        const mods = member.modifiers;
-        if (mods.open || mods.override || mods.abstract) {
-          this.fail(mods.span!, "M-MOD-002", "프로퍼티에는 open, override, abstract를 붙이지 않아요. 메서드에만 붙여요.");
+      for (const member of decl.members) {
+        if (member.kind === "VarDecl") {
+          if (info.isInterface) this.fail(member.span, "M-INTERFACE-001", "인터페이스에는 프로퍼티를 두지 않아요. 메서드만 둬요.");
+          const mods = member.modifiers;
+          if (mods.open || mods.override || mods.abstract) {
+            this.fail(mods.span!, "M-MOD-002", "프로퍼티에는 open, override, abstract를 붙이지 않아요. 메서드에만 붙여요.");
+          }
+          addProp(member.name.text, member.name.span, member.type ? this.typeRef(member.type) : null, member.mutable, this.visibility(mods));
+          continue;
         }
-        addProp(member.name.text, member.name.span, member.type ? this.typeRef(member.type) : null, member.mutable, this.visibility(mods));
-      } else {
         const mods = member.modifiers;
-        if (mods.abstract) this.need("abstract", mods.span!, "abstract");
-        if (mods.open) this.need("open", mods.span!, "open");
-        if (mods.override) this.need("override", mods.span!, "override");
-        const visibility = this.visibility(mods);
+        let abstract = mods.abstract;
+        if (info.isInterface) {
+          if (mods.span) this.fail(mods.span, "M-MOD-001", "인터페이스의 메서드에는 private, open 같은 말을 붙이지 않아요.");
+          if (member.body) this.fail(member.body.span, "M-INTERFACE-002", "인터페이스의 메서드에는 { } 몸통을 쓰지 않아요. 몸통은 인터페이스를 지키는 클래스가 만들어요.");
+          abstract = true;
+        } else {
+          if (mods.abstract) this.need("abstract", mods.span!, "abstract");
+          if (mods.open) this.need("open", mods.span!, "open");
+          if (mods.override) this.need("override", mods.span!, "override");
+          if (mods.abstract && !info.abstract) {
+            this.fail(mods.span!, "M-ABSTRACT-003", `abstract 메서드는 abstract class 안에만 둬요. abstract class ${info.name}처럼 만들어요.`);
+          }
+          if (mods.abstract && member.body) this.fail(member.body.span, "M-ABSTRACT-005", "abstract 메서드에는 { } 몸통을 쓰지 않아요.");
+          if (!mods.abstract && !member.body) {
+            this.fail(member.name.span, "M-ABSTRACT-004", `${member.name.text}에 { } 몸통이 없어요. 몸통 없이 두려면 abstract fun으로 만들어요.`);
+          }
+        }
+        if (member.typeParams.length > 0) {
+          this.fail(member.typeParams[0]!.span, "M-GENERIC-001", "메서드에는 <T>를 붙이지 않아요. 클래스 이름 뒤에 붙이거나, 클래스 밖의 함수로 만들어요.");
+        }
+        const visibility = info.isInterface ? "public" : this.visibility(mods);
         if (mods.override && visibility === "private") this.fail(mods.span!, "M-MOD-001", "override하는 메서드에는 private을 붙이지 않아요.");
+        if (abstract && visibility === "private") this.fail(mods.span!, "M-MOD-001", "abstract 메서드에는 private을 붙이지 않아요.");
         const fun = this.funSignature(member);
         if (info.methods.has(fun.name)) {
           this.fail(member.name.span, "M-NAME-002", `${info.name}에 ${fun.name}이라는 메서드가 이미 있어요. 같은 이름의 메서드는 하나만 만들어요.`);
         }
         const js = visibility === "private" ? `m$${info.name}$${fun.name}` : OBJECT_NAMES.has(fun.name) ? `${fun.name}$` : fun.name;
-        info.methods.set(fun.name, { ...fun, owner: info, visibility, open: mods.open, override: mods.override, js, decl: member });
+        info.methods.set(fun.name, {
+          ...fun,
+          owner: info,
+          visibility,
+          open: mods.open || abstract,
+          override: mods.override,
+          abstract,
+          js,
+          decl: member,
+        });
       }
-    }
+    });
   }
 
-  /** `override` exactly where a parent (or Kotlin's Any, for toString) has an open method of the same shape. */
+  /** The method a class's method of this name overrides: in a parent or an interface, nearest first. */
+  private inheritedMethod(info: ClassInfo, name: string): MethodInfo | null {
+    for (const c of this.ancestors(info).slice(1)) {
+      const found = c.methods.get(name);
+      if (found && this.canSee(found, info)) return found;
+    }
+    return null;
+  }
+
+  /**
+   * `override` exactly where a parent or interface (or Kotlin's Any, for toString) has an open method
+   * of the same shape, and a class that is not abstract makes every abstract method it takes on.
+   */
   private overrides(info: ClassInfo): void {
     info.printable = info.parent?.printable ?? false;
     for (const method of info.methods.values()) {
-      const inherited = info.parent ? this.findMemberOf(info.parent, "methods", method.name, info).found : null;
+      const inherited = this.inheritedMethod(info, method.name);
       const isToString = method.name === "toString" && method.params.length === 0;
       if (!method.override) {
-        if (inherited || isToString) {
+        if (inherited || (isToString && !info.isInterface)) {
           this.fail(
             method.span,
             "M-OVERRIDE-001",
-            isToString
+            !inherited
               ? "toString은 모든 클래스에 이미 있어요. 다시 정의하려면 override fun toString(): String처럼 override를 붙여요."
-              : `부모 ${inherited!.owner.name}에 이미 ${method.name}이(가) 있어요. 다시 정의하려면 override를 붙여요.`,
+              : `${inherited.owner.isInterface ? "인터페이스" : "부모"} ${inherited.owner.name}에 이미 ${method.name}이(가) 있어요. 다시 정의하려면 override를 붙여요.`,
           );
         }
         continue;
       }
       if (!inherited) {
+        if (isToString && info.isInterface) {
+          this.fail(method.span, "M-INTERFACE-003", "인터페이스에는 toString을 두지 않아요. toString은 클래스에서 만들어요.");
+        }
         if (isToString) {
           if (method.returns.kind !== "String") this.fail(method.span, "M-OVERRIDE-003", "toString은 String을 돌려줘야 해요. override fun toString(): String");
           info.printable = true;
@@ -398,16 +537,33 @@ class Checker {
       if (!inherited.open && !inherited.override) {
         this.fail(method.span, "M-OVERRIDE-002", `${inherited.owner.name}의 ${method.name}은(는) 다시 정의할 수 없게 되어 있어요. 부모 메서드에 open을 붙여요.`);
       }
+      const bindings = this.bindingsFor(info.type, inherited.owner);
+      const want = (type: Type) => substitute(type, bindings);
       const sameParams =
-        inherited.params.length === method.params.length && inherited.params.every((param, i) => sameType(param.type, method.params[i]!.type));
-      if (!sameParams || !sameType(inherited.returns, method.returns)) {
+        inherited.params.length === method.params.length && inherited.params.every((param, i) => sameType(want(param.type), method.params[i]!.type));
+      if (!sameParams || !sameType(want(inherited.returns), method.returns)) {
         this.fail(method.span, "M-OVERRIDE-003", `다시 정의하는 ${method.name}은(는) 매개변수 타입과 반환 타입이 부모의 것과 같아야 해요.`);
+      }
+    }
+    if (info.isInterface || info.abstract) return;
+    for (const c of this.ancestors(info)) {
+      for (const method of c.methods.values()) {
+        if (!method.abstract) continue;
+        const made = this.ancestors(info).find((each) => !each.isInterface && each.methods.get(method.name) && !each.methods.get(method.name)!.abstract);
+        if (!made) {
+          this.fail(
+            info.decl.name.span,
+            "M-ABSTRACT-001",
+            `${info.name}은(는) ${c.name}의 ${method.name}을(를) 만들어야 해요. override fun ${method.name}(...) { ... }을 더해 주세요.`,
+          );
+        }
       }
     }
   }
 
   /** The values the parent's constructor gets, then each property's first value, from top to bottom. */
   private initializers(info: ClassInfo): void {
+    if (info.isInterface) return;
     const scope = new Map<string, Variable>();
     for (const param of info.params) scope.set(param.name, { name: param.name, type: param.type, mutable: false, span: info.decl.name.span, param: true });
     const saved = { scopes: [...this.scopes], cls: this.cls, initialized: this.initialized };
@@ -415,12 +571,15 @@ class Checker {
     this.scopes.push(scope);
     this.cls = info;
     this.initialized = new Set(info.decl.params.filter((param) => param.property).map((param) => param.name.text));
+    this.typeScope.push(new Set(info.typeParams));
     try {
-      const parentCall = info.decl.parent;
+      const parentCall = info.decl.supers.find((sup) => sup.args !== null);
       if (parentCall && info.parent) {
+        const bindings = bindingsOf(classType(info.parent, info.parentArgs));
+        const params = info.parent.params.map((param) => ({ name: param.name, type: substitute(param.type, bindings) }));
         this.inSuperArgs = true;
         try {
-          this.checkArgs(parentCall.args, info.parent.params, info.parent.name, parentCall.span);
+          this.checkArgs(parentCall.args!, params, info.parent.name, parentCall.span);
         } finally {
           this.inSuperArgs = false;
         }
@@ -437,6 +596,7 @@ class Checker {
         this.initialized.add(prop.name);
       }
     } finally {
+      this.typeScope.pop();
       this.scopes.length = 0;
       this.scopes.push(...saved.scopes);
       this.cls = saved.cls;
@@ -464,6 +624,50 @@ class Checker {
         this.fail(arg.span, "M-TYPE-012", `${label}의 ${param.name}에는 ${typeNameKo(param.type)}을(를) 넣어야 하는데 ${typeNameKo(type)}이(가) 왔어요.`);
       }
     });
+  }
+
+  /**
+   * Values for a call of something generic (`Box(3)`, `lastOf(xs)`): what each type parameter stands
+   * for comes from `<...>`, else from the values given, else from the place the result goes.
+   */
+  private genericArgs(
+    args: Expr[],
+    params: { name: string; type: Type }[],
+    vars: string[],
+    explicit: Type[],
+    label: string,
+    span: Span,
+    fromPlace?: (bind: Map<string, Type>) => void,
+  ): Map<string, Type> {
+    const bind = new Map<string, Type>();
+    if (explicit.length > 0) {
+      if (explicit.length !== vars.length) this.fail(span, "M-TYPE-003", `${label}에는 < > 안에 타입을 ${vars.length}개 적어요.`);
+      vars.forEach((name, i) => bind.set(name, explicit[i]!));
+    }
+    if (args.length !== params.length) {
+      this.fail(span, "M-CALL-001", `${label}에는 값을 ${params.length}개 넣어요. 지금은 ${args.length}개예요.`);
+    }
+    fromPlace?.(bind);
+    const varSet = new Set(vars);
+    const types = args.map((arg, i) => {
+      const param = params[i]!;
+      const wanted = mentions(param.type, varSet, bind) ? undefined : substitute(param.type, bind);
+      const type = this.expr(arg, wanted);
+      if (explicit.length === 0) unify(param.type, type, varSet, bind);
+      return type;
+    });
+    for (const name of vars) {
+      if (!bind.has(name)) {
+        this.fail(span, "M-TYPE-026", `${label}의 ${name}이(가) 어떤 타입인지 알 수 없어요. ${label}<Int>(...)처럼 < > 안에 적어 주세요.`);
+      }
+    }
+    args.forEach((arg, i) => {
+      const want = substitute(params[i]!.type, bind);
+      if (!isSubtype(types[i]!, want)) {
+        this.fail(arg.span, "M-TYPE-012", `${label}의 ${params[i]!.name}에는 ${typeNameKo(want)}을(를) 넣어야 하는데 ${typeNameKo(types[i]!)}이(가) 왔어요.`);
+      }
+    });
+    return bind;
   }
 
   private lookup(name: string): Variable | undefined {
@@ -607,6 +811,11 @@ class Checker {
         this.fail(entry.span, "M-WHEN-001", "else는 when의 맨 마지막에 한 번만 써요.");
       }
       for (const cond of entry.conditions) {
+        if (cond.kind === "InCheck") {
+          if (!subject) this.fail(cond.span, "M-WHEN-003", "in으로 시작하는 조건은 when (값) { in ... -> }처럼 대상이 있는 when에만 써요.");
+          this.result.types.set(cond, this.inCheck(subject, cond.right, cond.negated ? "!in" : "in", cond.span));
+          continue;
+        }
         if (!subject) {
           this.condition(cond);
           continue;
@@ -652,19 +861,22 @@ class Checker {
 
   private funSignature(decl: FunDecl): FunInfo {
     this.need("fun", decl.span, "fun");
-    const params: FunInfo["params"] = [];
-    const seen = new Set<string>();
-    for (const param of decl.params) {
-      const type = this.typeRef(param.type);
-      if (seen.has(param.name.text)) {
-        this.fail(param.name.span, "M-NAME-002", `매개변수 ${param.name.text}이(가) 두 번 있어요. 다른 이름을 써 주세요.`);
+    const typeParams = this.typeParamNames(decl.typeParams, decl.name.text);
+    return this.withTypeParams(typeParams, () => {
+      const params: FunInfo["params"] = [];
+      const seen = new Set<string>();
+      for (const param of decl.params) {
+        const type = this.typeRef(param.type);
+        if (seen.has(param.name.text)) {
+          this.fail(param.name.span, "M-NAME-002", `매개변수 ${param.name.text}이(가) 두 번 있어요. 다른 이름을 써 주세요.`);
+        }
+        this.notClassName(param.name.text, param.name.span);
+        seen.add(param.name.text);
+        params.push({ name: param.name.text, type });
       }
-      this.notClassName(param.name.text, param.name.span);
-      seen.add(param.name.text);
-      params.push({ name: param.name.text, type });
-    }
-    const returns = decl.returns ? this.returnType(decl.returns) : UNIT;
-    return { name: decl.name.text, params, returns, span: decl.name.span };
+      const returns = decl.returns ? this.returnType(decl.returns) : UNIT;
+      return { name: decl.name.text, typeParams, params, returns, span: decl.name.span };
+    });
   }
 
   /** The body of a function or method: it sees its parameters, and a method sees its class's members. */
@@ -681,9 +893,11 @@ class Checker {
     this.scopes.push(scope);
     this.loops = 0;
     this.inValueIf = false;
+    this.typeScope.push(new Set([...(cls?.typeParams ?? []), ...fun.typeParams]));
     try {
-      this.block(decl.body);
+      this.block(decl.body!);
     } finally {
+      this.typeScope.pop();
       this.scopes.length = 0;
       this.scopes.push(...saved.scopes);
       this.loops = saved.loops;
@@ -691,7 +905,7 @@ class Checker {
       this.current = saved.current;
       this.cls = saved.cls;
     }
-    if (fun.returns.kind !== "Unit" && !alwaysReturns(decl.body.body)) {
+    if (fun.returns.kind !== "Unit" && !alwaysReturns(decl.body!.body)) {
       this.fail(decl.name.span, "M-FUN-001", `${fun.name}은(는) ${typeNameKo(fun.returns)}을(를) 돌려주는 함수라, 끝나기 전에 꼭 return해야 해요.`);
     }
   }
@@ -754,8 +968,10 @@ class Checker {
       }
       if (over.kind === "IntRange") element = INT;
       else if (over.kind === "String") element = CHAR;
-      else if (isCollection(over)) element = over.elem;
-      else this.fail(stmt.range.span, "M-TYPE-020", `for로 돌 수 있는 것은 범위, 목록, 문자열이에요. 지금은 ${typeNameKo(over)}이에요.`);
+      else if (hasElems(over)) element = over.elem;
+      else if (isMap(over)) {
+        this.fail(stmt.range.span, "M-TYPE-020", "맵은 for로 바로 돌지 않아요. for (k in m.keys)처럼 키를 돌아요.");
+      } else this.fail(stmt.range.span, "M-TYPE-020", `for로 돌 수 있는 것은 ${this.knows("generics") ? "범위, 목록, 집합, 문자열" : "범위, 목록, 문자열"}이에요. 지금은 ${typeNameKo(over)}이에요.`);
     }
     this.notClassName(stmt.variable.text, stmt.variable.span);
     this.inScope(() => {
@@ -838,19 +1054,30 @@ class Checker {
 
   /** `obj.prop = x`, `this.prop += x`, or a property of the class written by its name alone. */
   private assignProp(stmt: Assign, prop: PropInfo): void {
+    const type = stmt.target.kind === "Member" ? this.propType(prop, this.result.types.get(stmt.target.object)!) : prop.type!;
     this.result.fields.set(stmt, prop);
     this.result.fields.set(stmt.target, prop);
-    this.result.types.set(stmt.target, prop.type!);
+    this.result.types.set(stmt.target, type);
     if (!prop.mutable) {
       this.fail(stmt.target.span, "M-VAL-004", `${prop.owner.name}의 ${prop.name}은(는) val이라 바꿀 수 없어요. 바꾸려면 var로 만들어요.`);
     }
-    const type = prop.type!;
     const valueType = this.expr(stmt.value, type);
     if (stmt.op === "=") this.assignable(type, valueType, stmt.value.span, prop.name);
     else {
       const op = stmt.op.slice(0, 1) as "+" | "-" | "*" | "/" | "%";
       this.assignable(type, this.arithmetic(op, type, valueType, stmt.span), stmt.value.span, prop.name);
     }
+  }
+
+  /** A property's type on a receiver: `item: T` of a Box<Int> is an Int. */
+  private propType(prop: PropInfo, receiver: Type): Type {
+    return substitute(prop.type!, this.bindingsFor(receiver, prop.owner));
+  }
+
+  /** A method's parameter and return types on a receiver. */
+  private methodOn(method: MethodInfo, receiver: Type): { params: FunInfo["params"]; returns: Type } {
+    const bind = this.bindingsFor(receiver, method.owner);
+    return { params: method.params.map((p) => ({ name: p.name, type: substitute(p.type, bind) })), returns: substitute(method.returns, bind) };
   }
 
   /** A property of the class being checked, used by its name alone (Kotlin's implicit `this.`). */
@@ -872,7 +1099,7 @@ class Checker {
 
   /** A property whose first value is known by now. */
   private readyProp(prop: PropInfo, span: Span): PropInfo {
-    if (prop.owner === this.cls || (this.cls && isSubtype(this.cls.type, prop.owner.type))) this.notBeforeSuper(span);
+    if (this.cls && this.ancestors(this.cls).includes(prop.owner)) this.notBeforeSuper(span);
     if (this.initialized && prop.owner === this.cls && !this.initialized.has(prop.name)) {
       this.fail(span, "M-NAME-005", `${prop.name}은(는) 아래쪽에서 만들어요. 위쪽에서 먼저 만든 프로퍼티만 쓸 수 있어요.`);
     }
@@ -887,7 +1114,7 @@ class Checker {
     this.need("member", node.name.span, ". 뒤에 이름을 쓰는 것");
     const owner = this.expr(node.object);
     if (owner.kind !== "Class") {
-      if (owner.kind === "String" || isCollection(owner)) {
+      if (owner.kind === "String" || hasElems(owner) || isMap(owner)) {
         this.fail(node.span, "M-TYPE-023", `${typeNameKo(owner)}의 ${node.name.text}은(는) 바꿀 수 없어요.`);
       }
       this.fail(node.name.span, "M-MEMBER-001", `${typeNameKo(owner)}에는 ${node.name.text}이(가) 없어요.`);
@@ -910,8 +1137,10 @@ class Checker {
 
   /** `list[i] = x` and `list[i] += x`: only a MutableList (or ArrayDeque) can change. */
   private assignIndex(stmt: Assign, target: Index): void {
-    const element = this.index(target);
-    const owner = this.result.types.get(target.object)!;
+    this.need("index", target.span, "[ ]");
+    const owner = this.expr(target.object);
+    if (isMap(owner)) return this.assignMap(stmt, target, owner);
+    const element = this.indexOf(target, owner);
     if (owner.kind === "String") {
       this.fail(target.span, "M-TYPE-015", "문자열 안의 글자는 바꿀 수 없어요. 새 문자열을 만들어 주세요.");
     }
@@ -928,15 +1157,40 @@ class Checker {
     }
   }
 
+  /** `m[k] = v`: a MutableMap takes a key and its value. Only `=`: reading m[k] waits for null (level 9). */
+  private assignMap(stmt: Assign, target: Index, owner: { kind: "Map" | "MutableMap"; key: Type; value: Type }): void {
+    if (owner.kind === "Map") this.fail(target.span, "M-MEMBER-005", "Map(맵)은 바꿀 수 없어요. 바꾸려면 mutableMapOf로 만들어요.");
+    if (stmt.op !== "=") {
+      this.fail(stmt.span, "M-TYPE-029", `맵에는 ${stmt.op}를 쓰지 않아요. m[k] = m.getOrDefault(k, 0) + 1처럼 써요.`);
+    }
+    const key = this.expr(target.index, owner.key);
+    if (!isSubtype(key, owner.key)) {
+      this.fail(target.index.span, "M-TYPE-017", `이 맵의 키는 ${typeNameKo(owner.key)}인데 ${typeNameKo(key)}이(가) 왔어요.`);
+    }
+    this.result.types.set(target, owner.value);
+    this.assignable(owner.value, this.expr(stmt.value, owner.value), stmt.value.span, "맵의 값");
+  }
+
   /** `object[index]`: a Char of a String or an element of a list. */
   private index(node: Index): Type {
     this.need("index", node.span, "[ ]");
     const owner = this.expr(node.object);
+    if (isMap(owner)) {
+      this.fail(
+        node.span,
+        "M-LEVEL-005",
+        "맵에서 m[k]로 값을 읽으면 키가 없을 때 null이 나와요. null은 레벨 9에서 배워요. 지금은 m.getOrDefault(k, 기본값)으로 읽어요.",
+      );
+    }
+    return this.indexOf(node, owner);
+  }
+
+  private indexOf(node: Index, owner: Type): Type {
     const indexType = this.expr(node.index);
     let element: Type;
     if (owner.kind === "String") element = CHAR;
     else if (isCollection(owner)) element = owner.elem;
-    else this.fail(node.span, "M-TYPE-016", `[ ]는 목록과 문자열에만 써요. 지금은 ${typeNameKo(owner)}이에요.`);
+    else this.fail(node.span, "M-TYPE-016", `[ ]는 ${this.knows("generics") ? "목록과 문자열, 맵" : "목록과 문자열"}에만 써요. 지금은 ${typeNameKo(owner)}이에요.`);
     if (indexType.kind !== "Int") {
       this.fail(node.index.span, "M-TYPE-017", `[ ] 안에는 Int(정수) 칸 번호를 써요. 지금은 ${typeNameKo(indexType)}이에요.`);
     }
@@ -969,21 +1223,70 @@ class Checker {
   private typeRef(ref: TypeRef): Type {
     if (ref.args.length > 0) this.need("typeArgs", ref.span, "< > 안에 타입을 쓰는 것");
     if (ref.nullable) this.need("nullable", ref.span, "?가 붙은 타입");
+    if (this.typeScope.some((scope) => scope.has(ref.name))) {
+      if (ref.args.length > 0) this.fail(ref.span, "M-TYPE-003", `${ref.name}은(는) 타입 매개변수라 뒤에 < >를 붙이지 않아요.`);
+      return { kind: "TypeParam", name: ref.name };
+    }
     const withCollections = featureLevel("typeArgs") <= this.level;
-    const known = withCollections ? "Int, Double, Boolean, Char, String, List, MutableList, ArrayDeque" : "Int, Double, Boolean, Char, String";
+    const withMaps = featureLevel("generics") <= this.level;
+    const known = withMaps
+      ? "Int, Double, Boolean, Char, String, List, MutableList, ArrayDeque, Set, MutableSet, Map, MutableMap"
+      : withCollections
+        ? "Int, Double, Boolean, Char, String, List, MutableList, ArrayDeque"
+        : "Int, Double, Boolean, Char, String";
+    const args = (count: number, example: string) => {
+      if (ref.args.length !== count) this.fail(ref.span, "M-TYPE-003", `${ref.name}에는 < > 안에 타입을 ${count}개 적어요. 예: ${example}`);
+      return ref.args.map((arg) => this.typeRef(arg));
+    };
     if (!ref.nullable && withCollections && isCollectionName(ref.name)) {
       if (ref.args.length !== 1) {
         this.fail(ref.span, "M-TYPE-003", `${ref.name}에는 안에 담을 타입을 하나 적어요. 예: ${ref.name}<Int>`);
       }
       return collection(ref.name, this.typeRef(ref.args[0]!));
     }
+    if (!ref.nullable && withMaps && (isSetName(ref.name) || ref.name === "Collection")) {
+      const [elem] = args(1, `${ref.name}<Int>`);
+      if (ref.name !== "Collection") this.keyType(elem!, ref.span);
+      return collection(ref.name as "Set" | "MutableSet" | "Collection", elem!);
+    }
+    if (!ref.nullable && withMaps && isMapName(ref.name)) {
+      const [key, value] = args(2, `${ref.name}<String, Int>`);
+      this.keyType(key!, ref.span);
+      return mapOf(ref.name, key!, value!);
+    }
     const cls = this.classes.get(ref.name);
-    if (cls && ref.args.length === 0 && !ref.nullable) return cls.type;
+    if (cls && !ref.nullable) {
+      if (ref.args.length !== cls.typeParams.length) {
+        this.fail(
+          ref.span,
+          "M-TYPE-003",
+          cls.typeParams.length === 0
+            ? `${ref.name}에는 < >를 붙이지 않아요.`
+            : `${ref.name}에는 < > 안에 타입을 ${cls.typeParams.length}개 적어요. 예: ${ref.name}<${cls.typeParams.map(() => "Int").join(", ")}>`,
+        );
+      }
+      return classType(cls, ref.args.map((arg) => this.typeRef(arg)));
+    }
     const type = typeNamed(ref.name);
     if (!type || ref.args.length > 0 || ref.nullable) {
       this.fail(ref.span, "M-TYPE-003", `${ref.name}이라는 타입을 찾을 수 없어요. ${known} 중에서 골라 보세요.`);
     }
     return type;
+  }
+
+  /**
+   * What a set holds and what a map's keys are: values that are equal by what they hold (numbers,
+   * Chars, Strings, Booleans) or by being the same object (a class). A list as a key would need
+   * Kotlin's hashing of lists.
+   */
+  private keyType(type: Type, span: Span): void {
+    if (hasElems(type) || isMap(type) || type.kind === "TypeParam" || type.kind === "Unit" || type.kind === "IntRange") {
+      this.fail(
+        span,
+        "M-TYPE-025",
+        `집합에 담는 값과 맵의 키에는 Int, Double, Char, String, Boolean과 직접 만든 클래스만 써요. ${typeNameKo(type)}은(는) 쓰지 않아요.`,
+      );
+    }
   }
 
   /**
@@ -1045,6 +1348,10 @@ class Checker {
         return operand;
       }
       case "Binary": {
+        if (expr.op === "in" || expr.op === "!in") {
+          const left = this.expr(expr.left);
+          return this.inCheck(left, expr.right, expr.op, expr.span);
+        }
         const left = this.expr(expr.left);
         const right = this.expr(expr.right);
         switch (expr.op) {
@@ -1074,8 +1381,35 @@ class Checker {
         return this.whenValue(expr);
       case "Range":
         this.need("range", expr.span, expr.op);
-        return this.fail(expr.span, "M-TYPE-006", "범위는 for (i in 1..10)처럼 for 안에서만 써요.");
+        return this.fail(
+          expr.span,
+          "M-TYPE-006",
+          this.knows("in") ? "범위는 for (i in 1..10)나 x in 1..10처럼 in 뒤에서만 써요." : "범위는 for (i in 1..10)처럼 for 안에서만 써요.",
+        );
+      case "InCheck":
+        return this.fail(expr.span, "M-WHEN-003", "in으로 시작하는 조건은 when (값) { in ... -> } 안에서만 써요.");
     }
+  }
+
+  /** `x in xs`, `x !in 1..10`, and `in ...` of a `when (x)`: whether a range, list, set or map's keys has x. */
+  private inCheck(left: Type, right: Expr, op: "in" | "!in", span: Span): Type {
+    this.need("in", span, op);
+    if (right.kind === "Range") {
+      this.range(right);
+      if (right.step) this.fail(right.step.span, "M-TYPE-027", "in 뒤의 범위에는 step을 쓰지 않아요. 1..10처럼 써요.");
+      this.result.types.set(right, INT_RANGE);
+      if (left.kind !== "Int") this.fail(span, "M-TYPE-002", `Int 범위에는 Int(정수)가 있는지만 물어봐요. 지금은 ${typeNameKo(left)}이에요.`);
+      return BOOLEAN;
+    }
+    const over = this.expr(right);
+    let elem: Type;
+    if (isMap(over)) elem = over.key;
+    else if (hasElems(over)) elem = over.elem;
+    else return this.fail(right.span, "M-TYPE-028", `${op} 뒤에는 범위, 목록, 집합, 맵을 써요. 지금은 ${typeNameKo(over)}이에요.`);
+    if (!isSubtype(left, elem)) {
+      this.fail(span, "M-TYPE-002", `${typeNameKo(over)}에는 ${typeNameKo(elem)}만 들어 있어서 ${typeNameKo(left)}이(가) 있는지 물어볼 수 없어요.`);
+    }
+    return BOOLEAN;
   }
 
   /** Kotlin's arithmetic: Int with Int stays Int, Double wins, and a String on the left takes anything with +. */
@@ -1121,7 +1455,21 @@ class Checker {
 
   private printable(type: Type, span: Span): void {
     if (type.kind === "Unit") this.fail(span, "M-TYPE-004", "값이 없는 것(Unit)은 출력하거나 문자열에 넣을 수 없어요.");
-    if (isCollection(type)) return this.printable(type.elem, span);
+    if (hasElems(type)) return this.printable(type.elem, span);
+    if (isMap(type)) {
+      this.printable(type.key, span);
+      return this.printable(type.value, span);
+    }
+    if (type.kind === "TypeParam") {
+      this.fail(span, "M-TYPE-024", `${type.name}은(는) 무엇이든 될 수 있어서 출력하는 모양을 정할 수 없어요. 출력은 ${type.name}이(가) 정해진 바깥에서 해요.`);
+    }
+    if (type.kind === "Class" && this.classes.get(type.name)!.isInterface) {
+      this.fail(
+        span,
+        "M-TYPE-021",
+        `${type.name}은(는) 인터페이스라 출력하는 모양이 정해져 있지 않아요. 이름을 돌려주는 메서드를 만들어 그 값을 출력해 보세요.`,
+      );
+    }
     if (type.kind === "Class" && !this.classes.get(type.name)!.printable) {
       this.fail(
         span,
@@ -1138,22 +1486,51 @@ class Checker {
     const made = this.classes.get(name);
     if (call.typeArgs.length > 0) {
       this.need("typeArgs", call.span, "< > 안에 타입을 쓰는 것");
-      if (fun || own?.found || made || !Object.hasOwn(COLLECTION_MAKERS, name)) {
-        this.fail(call.callee.span, "M-CALL-004", "< >로 타입을 적는 것은 listOf, mutableListOf, ArrayDeque에만 써요.");
+      const generic = own?.found ? false : fun ? fun.typeParams.length > 0 : made ? made.typeParams.length > 0 : Object.hasOwn(COLLECTION_MAKERS, name);
+      if (!generic) {
+        this.fail(
+          call.callee.span,
+          "M-CALL-004",
+          this.knows("generics")
+            ? `${name}에는 < >로 타입을 적지 않아요. < >는 타입 매개변수가 있는 함수와 클래스, 목록을 만들 때 써요.`
+            : "< >로 타입을 적는 것은 listOf, mutableListOf, ArrayDeque에만 써요.",
+        );
       }
     }
     if (own?.found) {
       this.notBeforeSuper(call.callee.span);
       this.result.methods.set(call, { method: own.found, via: "this" });
-      this.checkArgs(call.args, own.found.params, own.found.name, call.span);
-      return own.found.returns;
+      const { params, returns } = this.methodOn(own.found, this.cls!.type);
+      this.checkArgs(call.args, params, own.found.name, call.span);
+      return returns;
     }
     if (own?.hidden && !fun) this.hiddenFail(own.hidden, call.callee.span);
-    if (fun) return this.callFunction(call, fun);
+    if (fun) return this.callFunction(call, fun, expected);
     if (made) {
+      if (made.abstract) {
+        const what = made.isInterface ? "인터페이스" : "abstract class";
+        this.fail(call.callee.span, "M-ABSTRACT-002", `${name}은(는) ${what}라 바로 만들 수 없어요. ${name}을(를) 이어받은 클래스로 만들어요.`);
+      }
       this.result.constructs.set(call, made);
-      this.checkArgs(call.args, made.params, made.name, call.span);
-      return made.type;
+      if (made.typeParams.length === 0) {
+        this.checkArgs(call.args, made.params, made.name, call.span);
+        return made.type;
+      }
+      const vars = made.typeParams;
+      const bind = this.genericArgs(
+        call.args,
+        made.params,
+        vars,
+        call.typeArgs.map((arg) => this.typeRef(arg)),
+        name,
+        call.span,
+        (b) => {
+          if (expected?.kind !== "Class") return;
+          const seen = asSupertype(made.type, expected.shape);
+          if (seen) unify(seen, expected, new Set(vars), b);
+        },
+      );
+      return substitute(made.type, bind);
     }
     if (Object.hasOwn(COLLECTION_MAKERS, name)) return this.makeCollection(call, name, expected);
     if (NUMBER_PAIRS.has(name)) return this.numberPair(call, name);
@@ -1189,10 +1566,21 @@ class Checker {
   private makeCollection(call: Call, name: string, expected: Type | undefined): Type {
     const kind = COLLECTION_MAKERS[name]!;
     this.apiOpen(name, call.callee.span, name);
+    if (kind === "MutableMap") {
+      if (call.args.length > 0) this.fail(call.span, "M-CALL-001", "mutableMapOf()는 빈 맵으로 만들고, m[키] = 값으로 넣어요.");
+      if (call.typeArgs.length > 0 && call.typeArgs.length !== 2) this.fail(call.span, "M-CALL-004", "mutableMapOf에는 < > 안에 키와 값의 타입을 2개 적어요. 예: mutableMapOf<String, Int>()");
+      const [key, value] =
+        call.typeArgs.length > 0 ? call.typeArgs.map((arg) => this.typeRef(arg)) : expected && isMap(expected) ? [expected.key, expected.value] : [];
+      if (!key || !value) {
+        this.fail(call.span, "M-TYPE-014", "빈 mutableMapOf()는 키와 값의 타입을 알려 줘야 해요. 예: mutableMapOf<String, Int>()");
+      }
+      this.keyType(key, call.span);
+      return mapOf("MutableMap", key, value);
+    }
     if (kind === "ArrayDeque" && call.args.length > 0) {
       this.fail(call.span, "M-CALL-001", "ArrayDeque()에는 값을 넣지 않아요. 만든 다음에 addLast로 넣어요.");
     }
-    const wanted = call.typeArgs.length > 0 ? this.typeRef(call.typeArgs[0]!) : expected && isCollection(expected) ? expected.elem : undefined;
+    const wanted = call.typeArgs.length > 0 ? this.typeRef(call.typeArgs[0]!) : expected && hasElems(expected) ? expected.elem : undefined;
     if (call.typeArgs.length > 1) this.fail(call.span, "M-CALL-004", `${name}에는 < > 안에 타입을 하나만 적어요.`);
     const types = call.args.map((arg) => this.expr(arg, wanted));
     let elem = wanted;
@@ -1205,6 +1593,7 @@ class Checker {
         this.fail(arg.span, "M-TYPE-019", `목록에 넣는 값들은 타입이 같아야 해요. ${typeNameKo(elem!)} 목록에 ${typeNameKo(types[index]!)}이(가) 왔어요.`);
       }
     });
+    if (kind === "MutableSet") this.keyType(elem, call.span);
     return collection(kind, elem);
   }
 
@@ -1226,6 +1615,15 @@ class Checker {
     if (found) {
       this.apiOpen(`${found.owner}.${found.name}`, span, name);
       return found;
+    }
+    if (isMap(owner) && owner.kind === "Map" && findMember(mapOf("MutableMap", owner.key, owner.value), name)) {
+      this.fail(span, "M-MEMBER-005", `Map(맵)은 바꿀 수 없어서 ${name}이(가) 없어요. 바꾸려면 mutableMapOf로 만들어요.`);
+    }
+    if (isSet(owner) && owner.kind === "Set" && findMember(collection("MutableSet", owner.elem), name)) {
+      this.fail(span, "M-MEMBER-005", `Set(집합)은 바꿀 수 없어서 ${name}이(가) 없어요. 바꾸려면 mutableSetOf로 만들어요.`);
+    }
+    if (isMap(owner) && name === "get") {
+      this.fail(span, "M-LEVEL-005", "맵의 get은 키가 없을 때 null을 돌려줘요. null은 레벨 9에서 배워요. 지금은 getOrDefault(k, 기본값)을 써요.");
     }
     if (isCollection(owner)) {
       const elsewhere = MEMBERS.find((m) => m.owner !== "String" && m.name === name);
@@ -1256,21 +1654,34 @@ class Checker {
     this.need("super", callee.object.span, "super");
     if (!this.cls || !this.current) this.fail(callee.object.span, "M-SUPER-001", "super는 클래스의 메서드 안에서만 써요.");
     if (!this.cls.parent) this.fail(callee.object.span, "M-SUPER-002", `${this.cls.name}에는 부모 클래스가 없어요.`);
-    const method = this.classMethod(this.cls.parent, callee.name.text, callee.name.span, this.cls.parent.type);
-    this.result.types.set(callee.object, this.cls.parent.type);
+    const parentType = classType(this.cls.parent, this.cls.parentArgs);
+    const method = this.classMethod(this.cls.parent, callee.name.text, callee.name.span, parentType);
+    if (method.abstract) {
+      this.fail(callee.name.span, "M-SUPER-003", `${method.owner.name}의 ${method.name}은(는) 몸통이 없어서 super로 부를 수 없어요.`);
+    }
+    this.result.types.set(callee.object, parentType);
     this.result.methods.set(call, { method, via: "super" });
-    this.checkArgs(call.args, method.params, method.name, call.span);
-    return method.returns;
+    const { params, returns } = this.methodOn(method, parentType);
+    this.checkArgs(call.args, params, method.name, call.span);
+    return returns;
   }
 
-  /** The type a member gives back, with E standing for the element type. */
-  private memberType(member: Member, owner: Type): Type {
-    const elem = isCollection(owner) ? owner.elem : CHAR;
-    switch (member.returns) {
+  /** A member's parameter or return type, with E for the element type and K, V for a map's. */
+  private memberSlot(slot: Member["params"][number] | Member["returns"], owner: Type): Type {
+    const elem = hasElems(owner) ? owner.elem : CHAR;
+    const key = isMap(owner) ? owner.key : elem;
+    const value = isMap(owner) ? owner.value : elem;
+    switch (slot) {
       case "E":
         return elem;
+      case "K":
+        return key;
+      case "V":
+        return value;
       case "Int":
         return INT;
+      case "String":
+        return STRING;
       case "Boolean":
         return BOOLEAN;
       case "Unit":
@@ -1281,7 +1692,15 @@ class Checker {
         return collection("List", STRING);
       case "ListOfE":
         return collection("List", elem);
+      case "SetOfK":
+        return collection("Set", key);
+      case "CollectionOfV":
+        return collection("Collection", value);
     }
+  }
+
+  private memberType(member: Member, owner: Type): Type {
+    return this.memberSlot(member.returns, owner);
   }
 
   /** `list.size`, `text.length`, `list.indices`. */
@@ -1291,7 +1710,7 @@ class Checker {
     if (owner.kind === "Class") {
       const prop = this.memberPropOf(node, owner);
       this.result.fields.set(node, prop);
-      return prop.type!;
+      return this.propType(prop, owner);
     }
     const member = this.member(owner, node.name.text, node.name.span);
     if (!member.property) {
@@ -1307,15 +1726,16 @@ class Checker {
 
   /** `list.add(x)`, `deque.removeFirst()`, `text.split(",")`. */
   private methodCall(call: Call, callee: Extract<Expr, { kind: "Member" }>): Type {
-    if (call.typeArgs.length > 0) this.fail(call.span, "M-CALL-004", "< >로 타입을 적는 것은 listOf, mutableListOf, ArrayDeque에만 써요.");
+    if (call.typeArgs.length > 0) this.fail(call.span, "M-CALL-004", "메서드에는 < >로 타입을 적지 않아요.");
     if (callee.object.kind === "Super") return this.superCall(call, callee);
     const owner = this.expr(callee.object);
     if (owner.kind === "Class") {
       this.need("member", callee.name.span, ". 뒤에 이름을 쓰는 것");
       const method = this.classMethod(this.classes.get(owner.name)!, callee.name.text, callee.name.span, owner);
       this.result.methods.set(call, { method, via: "object" });
-      this.checkArgs(call.args, method.params, method.name, call.span);
-      return method.returns;
+      const { params, returns } = this.methodOn(method, owner);
+      this.checkArgs(call.args, params, method.name, call.span);
+      return returns;
     }
     const member = this.member(owner, callee.name.text, callee.name.span);
     if (member.property) {
@@ -1325,9 +1745,9 @@ class Checker {
     if (call.args.length !== member.params.length) {
       this.fail(call.span, "M-CALL-001", `${member.name}에는 값을 ${member.params.length}개 넣어요. 지금은 ${call.args.length}개예요.`);
     }
-    const elem = isCollection(owner) ? owner.elem : CHAR;
+    const elem = hasElems(owner) ? owner.elem : CHAR;
     call.args.forEach((arg, index) => {
-      const want = member.params[index] === "E" ? elem : member.params[index] === "Int" ? INT : STRING;
+      const want = this.memberSlot(member.params[index]!, owner);
       const type = this.expr(arg, want);
       if (!isSubtype(type, want)) {
         this.fail(arg.span, "M-TYPE-012", `${member.name}에는 ${typeNameKo(want)}을(를) 넣어야 하는데 ${typeNameKo(type)}이(가) 왔어요.`);
@@ -1339,10 +1759,17 @@ class Checker {
     return this.memberType(member, owner);
   }
 
-  private callFunction(call: Call, fun: FunInfo): Type {
+  private callFunction(call: Call, fun: FunInfo, expected: Type | undefined): Type {
     this.result.calls.set(call, fun);
-    this.checkArgs(call.args, fun.params, fun.name, call.span);
-    return fun.returns;
+    if (fun.typeParams.length === 0) {
+      this.checkArgs(call.args, fun.params, fun.name, call.span);
+      return fun.returns;
+    }
+    const vars = new Set(fun.typeParams);
+    const bind = this.genericArgs(call.args, fun.params, fun.typeParams, call.typeArgs.map((arg) => this.typeRef(arg)), fun.name, call.span, (b) => {
+      if (expected) unify(fun.returns, expected, vars, b);
+    });
+    return substitute(fun.returns, bind);
   }
 
 }
@@ -1359,4 +1786,37 @@ function alwaysReturns(stmts: Stmt[]): boolean {
     }
     return false;
   });
+}
+
+/** Whether `type` still has a type parameter of `vars` that `bind` does not settle. */
+function mentions(type: Type, vars: Set<string>, bind: Map<string, Type>): boolean {
+  if (type.kind === "TypeParam") return vars.has(type.name) && !bind.has(type.name);
+  if (type.kind === "Class") return type.args.some((arg) => mentions(arg, vars, bind));
+  if (isMap(type)) return mentions(type.key, vars, bind) || mentions(type.value, vars, bind);
+  if (hasElems(type)) return mentions(type.elem, vars, bind);
+  return false;
+}
+
+/** Learns what type parameters of `vars` stand for by matching a parameter's type with a value's type. */
+function unify(param: Type, arg: Type, vars: Set<string>, bind: Map<string, Type>): void {
+  if (param.kind === "TypeParam" && vars.has(param.name)) {
+    const before = bind.get(param.name);
+    if (!before) bind.set(param.name, arg);
+    else if (!isSubtype(arg, before)) {
+      const common = commonType([before, arg]);
+      if (common) bind.set(param.name, common);
+    }
+    return;
+  }
+  if (param.kind === "Class" && arg.kind === "Class") {
+    const seen = asSupertype(arg, param.shape);
+    if (seen) param.args.forEach((each, i) => unify(each, seen.args[i]!, vars, bind));
+    return;
+  }
+  if (isMap(param) && isMap(arg)) {
+    unify(param.key, arg.key, vars, bind);
+    unify(param.value, arg.value, vars, bind);
+    return;
+  }
+  if (hasElems(param) && hasElems(arg)) unify(param.elem, arg.elem, vars, bind);
 }

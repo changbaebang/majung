@@ -106,14 +106,16 @@ Kotlin 클래스는 기본으로 상속이 막혀 있어서 `open`을 붙여야 
 |---|---|
 | 제네릭 클래스 | `open class Stack<T> { ... }` |
 | 제네릭 함수 | `fun <T> firstOf(list: List<T>): T` |
-| 포함 검사 | `"포도" in set` |
+| 포함 검사 | `"포도" in set`, `x !in 1..9`, `when (x) { in 90..100 -> ... }` |
 
 | 표준 API | 쓸 수 있는 것 |
 |---|---|
-| `MutableMap` | `mutableMapOf`, `map[k] = v`, `map[k]`, `getOrDefault`, `containsKey`, `remove`, `keys`, `values`, `size` |
-| `MutableSet` | `mutableSetOf`, `add`, `remove`, `contains`(`in`), `size` |
+| `MutableMap` | `mutableMapOf<K, V>()`, `map[k] = v`, `getOrDefault`, `containsKey`, `remove`, `keys`, `values`, `size`, `isEmpty`, `isNotEmpty`, `clear` |
+| `MutableSet` | `mutableSetOf`, `add`, `remove`, `contains`(`in`), `size`, `isEmpty`, `isNotEmpty`, `clear` |
 
-`map[k]`는 레벨 9 전까지 출력에만 씁니다. 값으로 꺼낼 때는 `getOrDefault`를 씁니다. (`map[k]`의 타입은 `Int?`처럼 null이 될 수 있는 타입이기 때문입니다.)
+`map[k]`로 읽는 것은 레벨 9에서 배웁니다. 그 전에는 `getOrDefault`로 꺼냅니다. (`map[k]`의 타입은 `Int?`처럼 null이 될 수 있는 타입이기 때문입니다.) 집합의 원소와 맵의 키에는 `Int`, `Double`, `Char`, `String`, `Boolean`과 직접 만든 클래스를 씁니다(D-71). 맵을 `for`로 돌 때는 `for (k in map.keys)`처럼 키를 돕니다.
+
+제네릭은 클래스와 함수에 `<T>`를 붙이는 데까지입니다. `T` 값은 출력하지 않고, 정해진 바깥에서 출력합니다(D-68).
 
 ### 레벨 9: 참조와 null
 

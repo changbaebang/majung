@@ -118,7 +118,14 @@ export const LEVELS: LevelDef[] = [
     script: false,
     requireVarTypes: false,
     syntax: ["generics", "in"],
-    api: ["mutableMapOf", "mutableSetOf"],
+    api: [
+      "mutableMapOf", "mutableSetOf",
+      "Collection.size", "Collection.isEmpty", "Collection.isNotEmpty", "Collection.contains",
+      "Set.size", "Set.isEmpty", "Set.isNotEmpty", "Set.contains",
+      "MutableSet.add", "MutableSet.remove", "MutableSet.clear",
+      "Map.size", "Map.keys", "Map.values", "Map.isEmpty", "Map.isNotEmpty", "Map.containsKey", "Map.getOrDefault",
+      "MutableMap.remove", "MutableMap.clear",
+    ],
   },
   {
     level: 9,
@@ -139,7 +146,7 @@ export const LEVELS: LevelDef[] = [
 ];
 
 /** The highest level the compiler can handle so far (D-28). Each level's PR raises it. */
-export const IMPLEMENTED_LEVEL = 6;
+export const IMPLEMENTED_LEVEL = 8;
 
 export const LOWEST_LEVEL = 1;
 export const HIGHEST_LEVEL = LEVELS.length;
