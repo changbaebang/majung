@@ -8,6 +8,9 @@ import { generate, type LineMapEntry } from "./codegen.ts";
 import { MajungError } from "./errors.ts";
 import { HIGHEST_LEVEL, IMPLEMENTED_LEVEL, LOWEST_LEVEL, readLevel } from "./levels.ts";
 
+// The playground offers the levels and moves a file between them.
+export { LEVELS, readLevel, withLevel } from "./levels.ts";
+
 // web/ imports only this file, so what it needs to name is passed on from here.
 export type { Token, TokenKind } from "./lexer.ts";
 export type { Span } from "./span.ts";

@@ -99,6 +99,11 @@
 | D-81 | 레벨 9의 맵 | D-69, D-70 | 정함 | AI가 정해 보고함. 레벨 9부터 `m[k]`와 `m.get(k)`가 `V?`를 돌려주고, `remove`가 지운 값이나 `null`을 돌려준다 |
 | D-82 | 컬렉션 함수 | SYNTAX 레벨 10 | 정함 | AI가 정해 보고함. 목록, 집합, `Collection`에 쓴다. 람다 없는 `count()`는 크기다. `sumOf`는 람다가 `Int`면 `Int`(넘치면 감김), `Double`이면 `Double`이다. `sortedBy`는 같은 기준이면 원래 차례를 지키고, 기준은 수, 문자, 문자열, `Boolean`이다. `take`에 음수를 넣으면 `IllegalArgumentException`. 도는 중 바꾸면 `for`처럼 `ConcurrentModificationException` |
 | D-83 | null이 될 수 있는 객체 출력 | D-29 | 정함 | AI가 정해 보고함. `Node?`도 `Node`처럼 `toString`이 있어야 출력할 수 있다. 값이 null이면 `null`이 나오지만, null이 아니면 Kotlin은 `Node@1b6d3586` 같은 값을 출력하기 때문이다 |
+| D-84 | 플레이그라운드 PR 나누기 | DESIGN 12절 순서 8 | 정함 | 사람이 추천대로 골랐다(2026-12-02). 8a: 예제 고르기, 편집, 레벨 고르기, 컴파일 과정 탭과 양방향 강조, 실행 출력, 오류 표시, Pages 배포. 8b: 한 걸음씩 실행, 되감기, 변수와 호출 스택, 자료구조 그림 |
+| D-85 | 자료구조 그림의 모양 | DESIGN 11절 | 정함 | 사람이 추천대로 골랐다(2026-12-02). 타입으로 정한다: `List`는 칸, `ArrayDeque`는 앞·뒤가 있는 가로 줄, `Set`은 묶음, `Map`은 표, 객체는 필드 상자. 자기 클래스를 가리키는 필드가 하나면 연결 리스트, 둘이면 트리로 그린다. 카드마다 칸/스택/큐 보기를 바꿀 수 있다. 8b에서 만든다 |
+| D-86 | 실행 한도 | ELOS D-40 | 정함 | 사람이 추천대로 골랐다(2026-12-02). 프로그램은 Web Worker에서 돌고, 3초가 지나면 멈춘다. 한 걸음 실행(8b)은 걸음 20,000개까지 기록하고, 넘으면 결과만 보여 주며 알린다 |
+| D-87 | 배포 | ELOS D-11 | 정함 | 사람이 추천대로 골랐다(2026-12-02). main에 머지될 때마다 `bun test`와 `bun run build` 후 GitHub Pages에 배포한다(`.github/workflows/pages.yml`). 저장소 Settings → Pages의 Source를 GitHub Actions로 켜야 한다 |
+| D-88 | 예제 목록과 레벨 고르기 | DESIGN 11절 | 정함 | AI가 정해 보고함. `examples/`의 `basics`, `data-structures`, `problems`를 이 차례로 보여 준다. `semantics`는 Kotlin 동작을 고정하는 테스트용이라 뺀다. 레벨 고르기는 파일 맨 위 주석의 레벨 숫자를 고친다(레벨은 늘 주석 한 곳에만 있다). 레벨·타입 검사 오류는 AST 탭에 AST와 함께 보여 준다 |
 
 ## 기록
 
@@ -124,6 +129,7 @@
 - 2026-12-01 D-57~D-64: 레벨 5–6을 만들며 AI가 정하고 PR에서 보고했다. D-64는 D-37과 D-51을 넓힌다. 부모 메서드가 자식의 재정의를 부르는 것, 부모와 자식의 같은 이름 `private`, 프로퍼티가 만들어지는 차례, 객체 `==`, 아래쪽 함수 부르기, 공통 부모 목록은 `examples/semantics/s05_classes.kt`로 kotlinc에서 확인한다.
 - 2026-12-01 D-65~D-74: 레벨 7–8을 만들며 AI가 정하고 PR에서 보고했다. D-65는 사람이 레벨 5–6 PR을 머지하며 받아들였다. 인터페이스·추상 클래스·여러 상위 타입은 `examples/semantics/s06_interfaces.kt`, 제네릭·맵·집합·`in`은 `s07_generics.kt`, 도는 중 바꾸기·`keys` 창·`-0.0` 키·`in`의 계산 순서는 `s08_map_set_order.kt`로 kotlinc에서 확인한다. `in`의 계산 순서는 AI의 첫 짐작(왼쪽 먼저)이 틀려서 kotlinc 결과대로 고쳤다.
 - 2026-12-02 D-75~D-83: 레벨 9–10을 만들며 AI가 정하고 PR에서 보고했다. D-81은 D-69, D-70에서 미뤄 둔 것을 연다. null 출력, `Double?`끼리 `==`(수로 비교), `?.`와 `?:`가 오른쪽을 계산하는 때, 맵의 `get`/`remove`는 `examples/semantics/s09_null.kt`로, 람다 함수, `sumOf`의 넘침, `sortedBy`의 안정성, `PriorityQueue`에서 같은 우선순위가 나오는 차례는 `s10_lambdas.kt`로 kotlinc에서 확인한다. 이번에는 AI의 짐작이 모두 kotlinc 결과와 맞았다.
+- 2026-12-02 D-84~D-88: 플레이그라운드를 시작하며 AI가 선택지와 추천을 올렸고, 사람이 D-84~D-87을 모두 추천대로 골랐다. D-88은 AI가 정해 보고했다.
 
 ## 따르지 않은 AI 제안
 

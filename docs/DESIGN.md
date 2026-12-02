@@ -237,7 +237,7 @@ src/
   runtime.ts    __mj 런타임 소스
   compile.ts    단계를 잇는 진입점, 걸음 실행
   cli.ts        bun run majung run|compile|dump <file> [--level N]
-web/            플레이그라운드
+web/            플레이그라운드: index.html, main.ts(화면), worker.ts(실행)
 scripts/        check-examples.sh(Kotlin으로 예제 확인), build.ts, dev.ts
 examples/       레벨별 예제. // 출력:이 실행 결과의 기준
 tests/
@@ -259,7 +259,7 @@ docs/           DESIGN.md, DECISIONS.md, SYNTAX.md, ERRORS.md
 
 ## 11. 화면
 
-ELOS 플레이그라운드를 바탕으로 한다. 화면 PR에서 자세히 정한다.
+ELOS 플레이그라운드를 바탕으로 한다. 두 PR로 나눠 만든다(D-84). `web/main.ts`가 화면, `web/worker.ts`가 프로그램 실행을 맡고(D-86), 둘 다 `src/compile.ts`만 import한다.
 
 - 레벨 고르기, 예제 목록(`examples/`), 소스 편집
 - 컴파일 과정 탭: 토큰, AST, IR, JavaScript. 양방향 강조
@@ -281,5 +281,6 @@ PR 하나가 한 단계다. 사람이 머지한 뒤 다음 단계를 시작한�
 | 6 | 레벨 5–6 | `b06_class.kt`, `d01`–`d03`, `p01`–`p03`, `p05`, `p06` |
 | 7 | 레벨 7–8 (D-65) | `s06`–`s08`, `d04`–`d06`, `d09`, `p04` |
 | 7b | 레벨 9–10 | `s09`, `s10`, `d07`, `d08`, `d10`, `p07` (예제 전부) |
-| 8 | 플레이그라운드와 시각화 | 브라우저에서 예제가 한 걸음씩 실행되고 자료구조가 그려짐 |
+| 8 | 플레이그라운드 (D-84) | 브라우저에서 예제를 고르고 고쳐 실행하고, 토큰·AST·IR·JS를 소스와 맞대어 봄. Pages에 배포됨 |
+| 8b | 한 걸음 실행과 시각화 | 브라우저에서 예제가 한 걸음씩 실행되고 자료구조가 그려짐 |
 | 9 | 한국어 오류 메시지 | [ERRORS.md](ERRORS.md) 1차 목록이 테스트로 고정됨 |

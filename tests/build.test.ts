@@ -1,0 +1,25 @@
+import { expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { examples } from "../scripts/build.ts";
+import { compile, readLevel, withLevel } from "../src/compile.ts";
+
+test("the playground lists the basics, data structures and problems, not the semantics checks", async () => {
+  const listed = await examples();
+  const count = (folder: string) => readdirSync(join(import.meta.dir, "..", "examples", folder)).filter((f) => /\.kts?$/.test(f)).length;
+  expect(listed.length).toBe(count("basics") + count("data-structures") + count("problems"));
+  expect(listed.map((example) => example.group)).not.toContain("semantics");
+  expect(listed[0]).toMatchObject({ name: "b01", title: "값과 출력", group: "기본 문법", level: 1 });
+  expect(listed.find((example) => example.name === "p01")).toMatchObject({ title: "괄호 짝 맞추기", level: 5 });
+});
+
+test("every listed example compiles in the playground", async () => {
+  for (const example of await examples()) expect(compile(example.source).error).toBeNull();
+});
+
+test("choosing a level rewrites the level comment", () => {
+  expect(withLevel("// 레벨 3: 함수\nval x: Int = 1\n", 5)).toBe("// 레벨 5: 함수\nval x: Int = 1\n");
+  expect(withLevel("// 문제: 괄호\n// 레벨 5 · 스택\nfun main() {\n}\n", 9)).toBe("// 문제: 괄호\n// 레벨 9 · 스택\nfun main() {\n}\n");
+  expect(withLevel("val x: Int = 1\n", 2)).toBe("// 레벨 2\nval x: Int = 1\n");
+  expect(readLevel(withLevel("println(1)\n", 4))).toBe(4);
+});

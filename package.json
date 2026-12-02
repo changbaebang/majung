@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "bun test",
-    "majung": "bun run src/cli.ts"
+    "majung": "bun run src/cli.ts",
+    "build": "bun run scripts/build.ts",
+    "dev": "bun run scripts/dev.ts"
   }
 }
