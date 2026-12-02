@@ -90,6 +90,15 @@
 | D-72 | 맵과 집합의 런타임 | D-52 | 정함 | AI가 정해 보고함. `mutableMapOf`, `mutableSetOf`는 Kotlin의 `LinkedHashMap`/`LinkedHashSet`처럼 넣은 순서를 지킨다. `keys`와 `values`는 맵을 들여다보는 창이라 맵이 바뀌면 같이 바뀐다. `values`는 자기 자신하고만 `==`. `for`로 도는 동안 모양이 바뀌면 다음 것이 남아 있을 때 `ConcurrentModificationException`, 없으면 그냥 끝난다. 이미 있는 키의 값 바꾸기, 이미 있는 원소 넣기는 바뀐 것으로 치지 않는다. 맵을 바로 `for`로 돌지는 않는다(`M-TYPE-020`, `Map.Entry`는 아직 없다) |
 | D-73 | `in`과 `!in` | SYNTAX 레벨 8 | 정함 | AI가 정해 보고함. 오른쪽에는 `..`/`until`/`downTo` 범위, 목록, 집합, 맵(키), `Collection`이 온다. 범위에 `step`은 쓰지 않는다(`M-TYPE-027`). `when (x) { in 1..9 -> }`도 연다. Kotlin처럼 오른쪽(범위의 양 끝, 목록)을 먼저, 왼쪽 값을 그다음에 계산한다(`s08`, kotlinc로 확인) |
 | D-74 | 아직 만들지 않은 레벨의 문장 | D-28 | 정함 | AI가 정해 보고함. "레벨 N은/는 아직 만들고 있어요"의 조사를 숫자 읽기에 맞춘다(9는, 7은) |
+| D-75 | 스마트 캐스트 | SYNTAX 레벨 9 | 정함 | AI가 정해 보고함. 지역 `val`/`var`와 매개변수만 `!= null`/`== null` 검사로 null 아님이 된다. `if`, `while`, 대상 없는 `when`, `&&`/`||`의 오른쪽, 늘 빠져나가는(`return`, `break`, `continue`) `if` 갈래의 뒤에서 통한다. 프로퍼티는 검사해도 통하지 않고 `val h = head`처럼 지역 변수에 담게 안내한다(`M-NULL-001`). 반복문 안에서 값을 바꾸는 변수는 반복이 시작할 때 다시 null일 수 있다고 본다. 람다 안에서는 `var`의 검사가 통하지 않고, `compareBy`의 람다가 바꾸는 변수는 끝까지 통하지 않는다 |
+| D-76 | 대입으로 생기는 스마트 캐스트 | 설계에 없음 | 정함 | AI가 정해 보고함. 쓰지 않는다. `var x: Node? = Node(..)` 뒤의 `x.value`, `when (x) { null -> ...; else -> x.value }`는 Kotlin이 받아들일 수도 있지만 마중은 `if (x != null)`을 쓰게 한다. 확실하지 않은 Kotlin 규칙에 기대지 않으려는 것이다(`s09`에서 `var cur = head`의 타입이 `Node?`임을 kotlinc로 확인) |
+| D-77 | null이 아닌 값에 `?.`, `?:` | 설계에 없음 | 정함 | AI가 정해 보고함. Kotlin처럼 받아들인다(Kotlin은 경고만 한다). `a?.b`의 타입은 늘 null이 될 수 있는 타입이다. `?:`의 양쪽은 공통 타입이 있어야 한다(`Any`는 아직 없다, `M-TYPE-009`) |
+| D-78 | 람다의 범위 | SYNTAX 레벨 10 | 정함 | AI가 정해 보고함. 람다는 `filter`, `map`, `forEach`, `any`, `all`, `count`, `sumOf`, `sortedBy`, `sortedByDescending`, `repeat`, `compareBy`에 넘길 때만 쓴다(`M-LAMBDA-001`). 함수 타입(`(Int) -> Int`)과 변수에 담은 람다는 없다. 람다 안에서 `return`(`M-LAMBDA-003`)과 바깥 반복문의 `break`/`continue`(`M-LAMBDA-002`)는 쓰지 않는다. 마지막 줄의 값이 돌려주는 값이다 |
+| D-79 | `PriorityQueue.poll`/`peek`의 플랫폼 타입 | 설계에 없음 | 정함 | AI가 정해 보고함. Java 메서드라 Kotlin에서 `E!` 타입이다. `.`으로 쓰기, 계산·비교, 출력, `== null`, 타입을 적은 변수에 담기는 Kotlin처럼 받아들이고, null이면 그 자리에서 `NullPointerException`을 낸다. Kotlin이 검사 없이 null을 흘려보낼 수 있는 자리(목록에 넣기, 함수에 넘기기 등)는 `E?`로 받아 검사하게 한다(`M-NULL-003`) |
+| D-80 | `PriorityQueue` | D-10 | 정함 | AI가 정해 보고함. 런타임이 Java의 이진 힙(siftUp/siftDown)을 그대로 따라서 우선순위가 같은 것도 Java와 같은 차례로 나온다(`s10`, kotlinc로 확인). `add`, `poll`, `peek`, `size`, `isEmpty`, `isNotEmpty`만 연다. 출력과 `for`는 막는다(안의 차례가 정렬된 차례와 달라 헷갈린다). 기준 없이 만들 수 있는 것은 `Int`, `Double`, `Char`, `String`뿐이고, 나머지는 `compareBy`를 넘긴다(`M-TYPE-030`). `import java.util.PriorityQueue`는 파일 맨 위에 하나만(`M-IMPORT-001`, `M-IMPORT-002`, `M-PARSE-012`) |
+| D-81 | 레벨 9의 맵 | D-69, D-70 | 정함 | AI가 정해 보고함. 레벨 9부터 `m[k]`와 `m.get(k)`가 `V?`를 돌려주고, `remove`가 지운 값이나 `null`을 돌려준다 |
+| D-82 | 컬렉션 함수 | SYNTAX 레벨 10 | 정함 | AI가 정해 보고함. 목록, 집합, `Collection`에 쓴다. 람다 없는 `count()`는 크기다. `sumOf`는 람다가 `Int`면 `Int`(넘치면 감김), `Double`이면 `Double`이다. `sortedBy`는 같은 기준이면 원래 차례를 지키고, 기준은 수, 문자, 문자열, `Boolean`이다. `take`에 음수를 넣으면 `IllegalArgumentException`. 도는 중 바꾸면 `for`처럼 `ConcurrentModificationException` |
+| D-83 | null이 될 수 있는 객체 출력 | D-29 | 정함 | AI가 정해 보고함. `Node?`도 `Node`처럼 `toString`이 있어야 출력할 수 있다. 값이 null이면 `null`이 나오지만, null이 아니면 Kotlin은 `Node@1b6d3586` 같은 값을 출력하기 때문이다 |
 
 ## 기록
 
@@ -114,6 +123,7 @@
 - 2026-12-01 D-50~D-56: 레벨 4를 만들며 AI가 정하고 PR에서 보고했다. 목록 출력, 정렬 순서(-0.0), 상자 비교, `"+7".toInt()`, 반복 중 변경의 특이한 끝은 `examples/semantics/s04_collections.kts`로 kotlinc에서 확인한다.
 - 2026-12-01 D-57~D-64: 레벨 5–6을 만들며 AI가 정하고 PR에서 보고했다. D-64는 D-37과 D-51을 넓힌다. 부모 메서드가 자식의 재정의를 부르는 것, 부모와 자식의 같은 이름 `private`, 프로퍼티가 만들어지는 차례, 객체 `==`, 아래쪽 함수 부르기, 공통 부모 목록은 `examples/semantics/s05_classes.kt`로 kotlinc에서 확인한다.
 - 2026-12-01 D-65~D-74: 레벨 7–8을 만들며 AI가 정하고 PR에서 보고했다. D-65는 사람이 레벨 5–6 PR을 머지하며 받아들였다. 인터페이스·추상 클래스·여러 상위 타입은 `examples/semantics/s06_interfaces.kt`, 제네릭·맵·집합·`in`은 `s07_generics.kt`, 도는 중 바꾸기·`keys` 창·`-0.0` 키·`in`의 계산 순서는 `s08_map_set_order.kt`로 kotlinc에서 확인한다. `in`의 계산 순서는 AI의 첫 짐작(왼쪽 먼저)이 틀려서 kotlinc 결과대로 고쳤다.
+- 2026-12-02 D-75~D-83: 레벨 9–10을 만들며 AI가 정하고 PR에서 보고했다. D-81은 D-69, D-70에서 미뤄 둔 것을 연다. null 출력, `Double?`끼리 `==`(수로 비교), `?.`와 `?:`가 오른쪽을 계산하는 때, 맵의 `get`/`remove`는 `examples/semantics/s09_null.kt`로, 람다 함수, `sumOf`의 넘침, `sortedBy`의 안정성, `PriorityQueue`에서 같은 우선순위가 나오는 차례는 `s10_lambdas.kt`로 kotlinc에서 확인한다. 이번에는 AI의 짐작이 모두 kotlinc 결과와 맞았다.
 
 ## 따르지 않은 AI 제안
 

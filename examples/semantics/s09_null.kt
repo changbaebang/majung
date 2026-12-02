@@ -51,7 +51,7 @@ fun main() {
     println(head?.next?.next?.value)
     println(head?.next?.next?.value ?: 0)
     // ?.는 왼쪽이 null이면 오른쪽을 계산하지 않아요.
-    println(say("왼쪽", null)?.next)
+    println(say("왼쪽", null)?.next?.value)
     // ?:는 왼쪽이 null일 때만 오른쪽을 계산해요.
     println(say("왼쪽", head)?.value ?: say("오른쪽", null)?.value)
 

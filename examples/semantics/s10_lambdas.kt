@@ -54,7 +54,7 @@ fun main() {
         order += q.poll().name
     }
     println(order)
-    println(q.poll())
+    println(q.poll()?.name)
     println(q.isEmpty())
 
     val ints = PriorityQueue<Int>()

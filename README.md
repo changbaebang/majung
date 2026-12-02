@@ -113,7 +113,7 @@ ELOS의 파이프라인(TypeScript, Bun, 골든 테스트)을 바탕으로 다�
 
 ## 지금 상태
 
-**레벨 8까지 실행할 수 있습니다.** `val`/`var`, 계산, 문자열 템플릿, `println`/`print`(레벨 1), `if`, `while`, `for`와 범위, `break`/`continue`, 비교·논리 연산(레벨 2), 함수, `return`, 재귀, `when`(레벨 3), `List`/`MutableList`/`ArrayDeque`로 만드는 목록·스택·큐와 문자열 다루기(레벨 4), `fun main()`과 클래스(레벨 5), 상속과 `override`/`super`(레벨 6), 인터페이스와 추상 클래스(레벨 7), 제네릭과 맵·집합, `in`(레벨 8)을 Kotlin과 같은 결과로 실행합니다. ELOS의 합계 스택도 돌아갑니다. 레벨 9–10은 다음 PR에서 더합니다([docs/DESIGN.md](docs/DESIGN.md) 12절). 웹 플레이그라운드는 아직 없습니다.
+**레벨 10까지 모두 실행할 수 있습니다.** `val`/`var`, 계산, 문자열 템플릿, `println`/`print`(레벨 1), `if`, `while`, `for`와 범위, `break`/`continue`, 비교·논리 연산(레벨 2), 함수, `return`, 재귀, `when`(레벨 3), `List`/`MutableList`/`ArrayDeque`로 만드는 목록·스택·큐와 문자열 다루기(레벨 4), `fun main()`과 클래스(레벨 5), 상속과 `override`/`super`(레벨 6), 인터페이스와 추상 클래스(레벨 7), 제네릭과 맵·집합, `in`(레벨 8), null과 `?.`/`?:`(레벨 9), 람다와 `PriorityQueue`(레벨 10)를 Kotlin과 같은 결과로 실행합니다. ELOS의 합계 스택도 돌아갑니다. 다음은 플레이그라운드와 시각화입니다([docs/DESIGN.md](docs/DESIGN.md) 12절). 웹 플레이그라운드는 아직 없습니다.
 
 ```sh
 bun run majung run examples/basics/b01_values.kts       # 실행
