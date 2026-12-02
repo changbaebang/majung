@@ -1,6 +1,7 @@
 // Playground entry. Imports only src/compile.ts (AGENTS.md). What it shows: DESIGN.md section 11.
 import {
-  compile, LEVELS, readLevel, withLevel, type CompileResult, type RunResult, type Span, type Stage, type TokenKind,
+  compile, LEVELS, readLevel, STEP_LIMIT, withLevel,
+  type Card, type CompileResult, type RunResult, type Span, type Stage, type Step, type TokenKind, type Value,
 } from "../src/compile.ts";
 
 type Tab = "tokens" | "ast" | "ir" | "js";
@@ -28,6 +29,17 @@ let tab: Tab = "tokens";
 let hovered: Range | null = null;
 let worker: Worker | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
+/** The last run, and the step being shown. */
+let trace: RunResult | null = null;
+let position = 0;
+/** The timer of automatic replay, while it runs. */
+let playing: ReturnType<typeof setInterval> | null = null;
+const REPLAY_INTERVAL = 700;
+/** How each list is shown, by the name that leads to it: cells, a stack or a queue (D-85). */
+const views = new Map<string, View>();
+type View = "칸" | "스택" | "큐";
+
+const currentStep = (): Step | null => trace?.steps[position] ?? null;
 
 /** Builds an element. Text always goes in as text, never as HTML. */
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -63,6 +75,9 @@ const lineAt = (offset: number) => editor.value.slice(0, offset).split("\n").len
 function paintSource(): void {
   const text = editor.value;
   const marks: (Range & { className: string })[] = [];
+  const line = currentStep()?.line;
+  const running = line ? lineRange(line) : null;
+  if (running) marks.push({ ...running, className: "step" });
   if (hovered) marks.push({ ...hovered, className: "hover" });
   if (compiled.error) {
     const broken = lineRange(compiled.error.span.line);
@@ -177,14 +192,16 @@ function renderStage(): void {
   stage.replaceChildren(...stageView());
   stage.scrollTop = 0;
   paintStage();
-  if (tab === "js") revealProgram();
+  revealLine();
 }
 
-/** In the JS tab, scrolls the pane (not the page) to where the program starts below the runtime. */
-function revealProgram(): void {
-  const target = stage.querySelector<HTMLElement>(".js-line[data-line]");
+/** In the JS tab, scrolls the pane (not the page) to the running line, or to where the program starts below the runtime. */
+function revealLine(): void {
+  const target = stage.querySelector<HTMLElement>(".running") ?? stage.querySelector<HTMLElement>(".js-line[data-line]");
   if (!target) return;
-  stage.scrollTop += target.getBoundingClientRect().top - stage.getBoundingClientRect().top - stage.clientHeight / 3;
+  const pane = stage.getBoundingClientRect();
+  const row = target.getBoundingClientRect();
+  if (row.top < pane.top || row.bottom > pane.bottom) stage.scrollTop += row.top - pane.top - stage.clientHeight / 3;
 }
 
 /** Marks what covers the cursor or selection in the source. */
@@ -192,6 +209,7 @@ function paintStage(): void {
   const from = editor.selectionStart;
   const to = editor.selectionEnd;
   const watching = document.activeElement === editor;
+  const line = currentStep()?.line;
   let innermost: { target: HTMLElement; size: number }[] = [];
 
   for (const target of stage.querySelectorAll<HTMLElement>("[data-start]")) {
@@ -203,6 +221,7 @@ function paintStage(): void {
       : watching && start <= from && from < end && to <= end;
     target.classList.toggle("hit", covers);
     target.classList.remove("hit-inner");
+    target.classList.toggle("running", !!target.dataset.line && Number(target.dataset.line) === line);
     if (!covers) continue;
     const size = end - start;
     if (innermost.length === 0 || size < innermost[0]!.size) innermost = [{ target, size }];
@@ -213,6 +232,202 @@ function paintStage(): void {
 
 // Run pane
 
+/** Names that lead to each object at this step, nearest call first. */
+function namesOf(step: Step): Map<number, string[]> {
+  const names = new Map<number, string[]>();
+  for (const frame of [...step.frames].reverse()) {
+    for (const { name, value } of frame.vars) {
+      if (!("ref" in value)) continue;
+      const list = names.get(value.ref) ?? [];
+      if (!list.includes(name)) list.push(name);
+      names.set(value.ref, list);
+    }
+  }
+  return names;
+}
+
+/**
+ * Draws the objects of a step (D-85). Each object is drawn once, where it is first reached from
+ * the variables, nearest call first; when it is reached again a `→ name` stands for it. Lists,
+ * deques, sets and maps go by their type; objects whose class holds itself become a chain (one
+ * such field) or a tree (two).
+ */
+class Drawing {
+  private readonly cards: Map<number, Card>;
+  private readonly before: Map<number, Card>;
+  private readonly names: Map<number, string[]>;
+  private readonly drawn = new Set<number>();
+
+  constructor(step: Step, previous: Step | null) {
+    this.cards = new Map(step.cards.map((card) => [card.id, card]));
+    this.before = new Map((previous?.cards ?? []).map((card) => [card.id, card]));
+    this.names = namesOf(step);
+  }
+
+  /** The cards for the variables, one for each object they reach first. */
+  top(step: Step): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    for (const frame of [...step.frames].reverse()) {
+      for (const { value } of frame.vars) {
+        if (!("ref" in value) || this.drawn.has(value.ref)) continue;
+        const card = this.cards.get(value.ref)!;
+        const names = this.names.get(card.id) ?? [];
+        const key = names[0] ?? `#${card.id}`;
+        const heading = element("h3", "", names.join(", "), element("small", "", `${card.type} #${card.id}`));
+        const listy = card.kind === "list" || card.kind === "deque";
+        if (listy) heading.append(this.viewButtons(key, card));
+        out.push(element("div", "card", heading, this.draw(card.id, listy ? this.viewOf(key, card) : undefined)));
+      }
+    }
+    return out;
+  }
+
+  private viewOf(key: string, card: Card): View {
+    return views.get(key) ?? (card.kind === "deque" ? "큐" : "칸");
+  }
+
+  private viewButtons(key: string, card: Card): HTMLElement {
+    const current = this.viewOf(key, card);
+    return element(
+      "span",
+      "views",
+      ...(["칸", "스택", "큐"] as const).map((view) => {
+        const button = element("button", "", view);
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(view === current));
+        button.addEventListener("click", () => {
+          views.set(key, view);
+          renderRun();
+        });
+        return button;
+      }),
+    );
+  }
+
+  /** A value: its text, a drawing of the object it leads to, or `→ name` when that is drawn elsewhere. */
+  private value(value: Value, changed = false): HTMLElement {
+    if ("text" in value) return element("span", changed ? "item changed" : "item", value.text);
+    const card = this.cards.get(value.ref)!;
+    if (!this.drawn.has(value.ref)) {
+      const drawing = this.draw(value.ref);
+      // An object inside a list or a field gets a box with its id, so a `→ Task #5` elsewhere can find it.
+      const plain = card.kind === "object" && !card.fields!.some((field) => field.link);
+      return plain ? element("div", "link-node", element("small", "note", `${card.type} #${card.id}`), drawing) : drawing;
+    }
+    const label = this.names.get(value.ref)?.[0] ?? `${card.type} #${card.id}`;
+    return element("span", "ref", `→ ${label}`);
+  }
+
+  private draw(id: number, view?: View): HTMLElement {
+    const card = this.cards.get(id)!;
+    this.drawn.add(id);
+    const old = this.before.get(id);
+    const differs = (now: Value | undefined, was: Value | undefined) =>
+      !!old && (!was || JSON.stringify(now) !== JSON.stringify(was));
+    switch (card.kind) {
+      case "list":
+      case "deque":
+      case "values":
+      case "pq":
+        return this.cells(card, view ?? "칸", (i) => differs(card.items![i], old?.items?.[i]));
+      case "set": {
+        const items = card.items!.map((item) => this.value(item, !!old && !old.items!.some((was) => JSON.stringify(was) === JSON.stringify(item))));
+        return element("div", "set", "{", ...(items.length > 0 ? items : [element("span", "empty", "비어 있음")]), "}");
+      }
+      case "map": {
+        if (card.entries!.length === 0) return element("span", "empty", "비어 있음");
+        const rows = card.entries!.map(([key, value]) => {
+          const was = old?.entries?.find(([k]) => JSON.stringify(k) === JSON.stringify(key))?.[1];
+          return element("tr", "", element("td", "", this.value(key)), element("td", "", this.value(value, differs(value, was))));
+        });
+        return element("table", "map", ...rows);
+      }
+      case "object": {
+        const links = card.fields!.filter((field) => field.link).length;
+        if (links === 1) return this.chain(id);
+        if (links >= 2) return this.tree(id);
+        return this.props(card);
+      }
+    }
+  }
+
+  /** A list as cells, a stack (last on top) or a queue (front on the left). */
+  private cells(card: Card, view: View, changed: (i: number) => boolean): HTMLElement {
+    const items = card.items!;
+    if (items.length === 0) return element("span", "empty", "비어 있음");
+    const last = items.length - 1;
+    const label = (i: number) => {
+      if (card.kind === "pq") return i === 0 ? "맨 앞" : "";
+      if (view === "스택") return i === last ? "맨 위" : "";
+      if (view === "큐") return i === 0 && i === last ? "앞·뒤" : i === 0 ? "앞" : i === last ? "뒤" : "";
+      return String(i);
+    };
+    const list = element(
+      "ol",
+      view === "스택" ? "cells stack" : "cells",
+      ...items.map((item, i) => element("li", "cell", this.value(item, changed(i)), element("small", "", label(i)))),
+    );
+    return card.kind === "pq" ? element("div", "", list, element("p", "note small", "힙 배열: 맨 앞이 다음에 나와요")) : list;
+  }
+
+  /** An object's fields, top to bottom. */
+  private props(card: Card): HTMLElement {
+    const old = this.before.get(card.id);
+    const fields = card.fields!.map(({ name, value }) => {
+      const was = old?.fields?.find((field) => field.name === name)?.value;
+      const changed = !!old && JSON.stringify(was) !== JSON.stringify(value) && "text" in value;
+      return element("div", changed ? "prop changed" : "prop", element("b", "", name), this.value(value));
+    });
+    return element("div", "props", ...(fields.length > 0 ? fields : [element("span", "empty", "필드 없음")]));
+  }
+
+  /** One node of a list or a tree: the names on it, then its fields other than the links. */
+  private node(card: Card): HTMLElement {
+    const names = this.names.get(card.id) ?? [];
+    const fields = card.fields!.filter((field) => !field.link);
+    const body =
+      fields.length === 1
+        ? this.value(fields[0]!.value)
+        : element("div", "props", ...fields.map(({ name, value }) => element("div", "prop", element("b", "", name), this.value(value))));
+    return element(
+      "div",
+      "",
+      element("div", "tags", ...names.map((name) => element("small", "", name))),
+      element("div", names.length > 0 ? "link-node named" : "link-node", body),
+    );
+  }
+
+  /** Nodes that each lead to the next: a linked list. */
+  private chain(id: number): HTMLElement {
+    const row = element("div", "chain");
+    let at: Value = { ref: id };
+    let first = true;
+    while ("ref" in at && (first || !this.drawn.has(at.ref))) {
+      first = false;
+      const card: Card = this.cards.get(at.ref)!;
+      this.drawn.add(card.id);
+      row.append(this.node(card), element("span", "arrow", "→"));
+      at = card.fields!.find((field: { link: boolean }) => field.link)!.value;
+    }
+    row.append("text" in at ? element("span", "empty", at.text) : this.value(at));
+    return row;
+  }
+
+  /** Nodes with two or more children: a tree, children side by side under their parent. */
+  private tree(id: number): HTMLElement {
+    const card = this.cards.get(id)!;
+    this.drawn.add(id);
+    const children = card.fields!
+      .filter((field) => field.link)
+      .map(({ name, value }) => {
+        const child =
+          "text" in value ? element("span", "none", "·") : this.drawn.has(value.ref) ? this.value(value) : this.tree(value.ref);
+        return element("div", "tree", element("small", "note", name), child);
+      });
+    return element("div", "tree", this.node(card), element("div", "branches", ...children));
+  }
+}
+
 function stopRun(): void {
   if (timer !== null) clearTimeout(timer);
   timer = null;
@@ -220,36 +435,136 @@ function stopRun(): void {
   worker = null;
 }
 
-function showRun(result: RunResult | null, status: string): void {
-  byId("output").textContent = result ? result.output.join("\n") : "";
-  byId("run-error").textContent = result?.error ?? "";
-  byId("status").textContent = status;
+function renderRun(): void {
+  const step = currentStep();
+  const count = trace?.steps.length ?? 0;
+  byId("position").textContent = step ? `걸음 ${position + 1} / ${count}` : "";
   byId<HTMLButtonElement>("run").disabled = !compiled.js;
+  byId<HTMLButtonElement>("play").disabled = !compiled.js;
+  byId("play").textContent = playing === null ? "자동 재생" : "멈춤";
+  for (const [id, disabled] of [
+    ["first", position <= 0],
+    ["back", position <= 0],
+    ["forward", position >= count - 1],
+    ["last", position >= count - 1],
+  ] as const) {
+    byId<HTMLButtonElement>(id).disabled = !step || disabled;
+  }
+
+  const text = step?.line ? editor.value.split("\n")[step.line - 1]?.trim() : null;
+  byId("now").textContent = !step ? "" : step.line ? `${step.line}: ${text}` : "끝";
+  // Before the last step only what had been printed by then; at the last, everything.
+  const last = !!trace && position >= count - 1;
+  byId("output").textContent = trace ? (last ? trace.output : trace.output.slice(0, step?.printed ?? 0)).join("\n") : "";
+  // The error belongs to the last step that was reached.
+  byId("run-error").textContent = trace?.error && last ? trace.error : "";
+
+  const frames = [...(step?.frames ?? [])].reverse();
+  byId("variables").replaceChildren(
+    ...frames.map((frame, index) =>
+      element(
+        "div",
+        index === 0 ? "frame current" : "frame",
+        element("h3", "", frame.name),
+        ...(frame.vars.length > 0
+          ? frame.vars.map(({ name, type, value }) =>
+              element("div", "", `${name}`, element("span", "type", `: ${type}`), ` = ${"text" in value ? value.text : `→ #${value.ref}`}`),
+            )
+          : [element("div", "note", "아직 없음")]),
+      ),
+    ),
+  );
+
+  const drawing = step ? new Drawing(step, position > 0 ? trace!.steps[position - 1]! : null) : null;
+  const cards = step && drawing ? drawing.top(step) : [];
+  const none = step && cards.length === 0 ? [element("p", "note", "아직 변수가 가리키는 객체가 없어요.")] : [];
+  byId("cards").replaceChildren(...cards, ...none);
 }
 
-/** Runs the program in a worker, and stops it once it takes too long. */
-function start(): void {
-  if (!compiled.js) return;
+/** Shows another step, and keeps its source line in view. */
+function goTo(index: number): void {
+  if (!trace) return;
+  position = Math.max(0, Math.min(index, trace.steps.length - 1));
+  const line = currentStep()?.line;
+  if (line) {
+    const height = parseFloat(getComputedStyle(editor).lineHeight);
+    const top = (line - 1) * height;
+    if (top < editor.scrollTop || top + height * 2 > editor.scrollTop + editor.clientHeight) {
+      editor.scrollTop = Math.max(0, top - editor.clientHeight / 2);
+    }
+  }
+  paintSource();
+  paintStage();
+  revealLine();
+  renderRun();
+}
+
+function finished(result: RunResult, then: () => void): void {
   stopRun();
+  trace = result;
+  position = 0;
+  byId("status").textContent = result.truncated
+    ? `걸음이 ${STEP_LIMIT.toLocaleString()}개를 넘어서 앞의 ${STEP_LIMIT.toLocaleString()}걸음만 보여 줘요. 출력은 끝까지 나왔어요.`
+    : "끝까지 실행했어요. ⏮로 처음부터 한 걸음씩 볼 수 있어요.";
+  if (result.steps.length === 0) {
+    byId("run-error").textContent = result.error ?? "";
+    byId("output").textContent = result.output.join("\n");
+    return;
+  }
+  then();
+}
+
+/**
+ * Runs the program, with its steps recorded, in a worker; stops it once it takes too long (D-86).
+ * `then` gets to show the result: the first step, or the last.
+ */
+function start(then: () => void = () => goTo(Infinity)): void {
+  const traced = compile(editor.value, { trace: true });
+  if (!traced.js) return;
+  stopRun();
+  pause();
   const running = new Worker("./worker.js", { type: "module" });
   worker = running;
-  showRun(null, "실행하는 중…");
-  running.onmessage = (event: MessageEvent<RunResult>) => {
-    stopRun();
-    showRun(event.data, event.data.error ? "" : "끝까지 실행했어요.");
-  };
+  byId("status").textContent = "실행하는 중…";
+  running.onmessage = (event: MessageEvent<RunResult>) => finished(event.data, then);
   running.onerror = (event) => {
     stopRun();
-    showRun({ output: [], error: `실행하지 못했어요. ${event.message}` }, "");
+    byId("status").textContent = "";
+    byId("run-error").textContent = `실행하지 못했어요. ${event.message}`;
   };
   timer = setTimeout(() => {
     stopRun();
-    showRun(
-      { output: [], error: `${TIME_LIMIT / 1000}초가 지나도 끝나지 않아 멈췄어요. 끝나지 않는 반복이 있는지 확인해 보세요.` },
-      "",
-    );
+    trace = null;
+    renderRun();
+    byId("status").textContent = "";
+    byId("run-error").textContent = `${TIME_LIMIT / 1000}초가 지나도 끝나지 않아 멈췄어요. 끝나지 않는 반복이 있는지 확인해 보세요.`;
   }, TIME_LIMIT);
-  running.postMessage(compiled.js);
+  running.postMessage(traced.js);
+}
+
+function pause(): void {
+  if (playing === null) return;
+  clearInterval(playing);
+  playing = null;
+  renderRun();
+}
+
+/** Steps forward on a timer, from the start again when the run is already over. */
+function play(): void {
+  const go = () => {
+    if (!trace || trace.steps.length === 0) return;
+    playing = setInterval(() => {
+      goTo(position + 1);
+      if (position >= trace!.steps.length - 1) pause();
+    }, REPLAY_INTERVAL);
+    renderRun();
+  };
+  if (!trace) return start(() => {
+    goTo(0);
+    go();
+  });
+  if (position >= trace.steps.length - 1) goTo(0);
+  go();
 }
 
 // Events
@@ -257,6 +572,10 @@ function start(): void {
 /** Compiles the source again. An earlier run no longer matches it, so it is dropped. */
 function refresh(): void {
   stopRun();
+  if (playing !== null) clearInterval(playing);
+  playing = null;
+  trace = null;
+  position = 0;
   compiled = compile(editor.value);
   hovered = null;
   byId("error").textContent = compiled.error?.message ?? "";
@@ -264,7 +583,9 @@ function refresh(): void {
   levelList.value = level === null ? "" : String(level);
   paintSource();
   renderStage();
-  showRun(null, compiled.js ? "" : "오류를 고치면 실행할 수 있어요.");
+  renderRun();
+  byId("run-error").textContent = "";
+  byId("status").textContent = compiled.js ? "실행하면 한 걸음씩 볼 수 있어요." : "오류를 고치면 실행할 수 있어요.";
 }
 
 editor.addEventListener("input", refresh);
@@ -292,7 +613,20 @@ stage.addEventListener("mouseleave", () => {
   paintSource();
 });
 
-byId("run").addEventListener("click", start);
+byId("play").addEventListener("click", () => (playing === null ? play() : pause()));
+// Any other control takes over from automatic replay.
+for (const [id, action] of [
+  ["run", () => start()],
+  ["first", () => goTo(0)],
+  ["back", () => goTo(position - 1)],
+  ["forward", () => goTo(position + 1)],
+  ["last", () => goTo(Infinity)],
+] as const) {
+  byId(id).addEventListener("click", () => {
+    pause();
+    action();
+  });
+}
 
 // The level lives in the file's first comment; choosing one rewrites that comment (D-88).
 levelList.replaceChildren(

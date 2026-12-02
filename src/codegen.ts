@@ -22,14 +22,32 @@ export const jsName = (name: string) => (RENAMED.has(name) ? `${name}$` : name);
 /** Functions live apart from variables in Kotlin, so `val f` and `fun f` can both exist. */
 export const funName = (name: string) => `${name}$fun`;
 
-/** IR → JavaScript: `"use strict"`, the runtime, then the program wrapped in a function. */
-export function generate(program: IrProgram): Generated {
+/**
+ * IR → JavaScript: `"use strict"`, the runtime, then the program wrapped in a function. With
+ * `trace`, every statement first tells the runtime its line and the variables in sight, so a run
+ * can be replayed step by step (D-86).
+ */
+export function generate(program: IrProgram, trace = false): Generated {
   const lines: string[] = ['"use strict";', ...RUNTIME.trimEnd().split("\n"), "(function () {"];
   const lineMap: LineMapEntry[] = [];
-  new Writer(lines, lineMap).statements(program.body, "  ");
+  const writer = new Writer(lines, lineMap, trace);
+  writer.statements(program.body, "  ");
   if (program.entry) lines.push(`  ${funName(program.entry)}();`);
+  if (trace) {
+    // The last step: the program has finished, and all it printed is out.
+    lines.push("  __mj.end();", `  __mj.trace(null, ${writer.visible()});`);
+  }
   lines.push("})();", "__mj.end();", "");
   return { js: lines.join("\n"), lineMap };
+}
+
+/** A variable the step view shows: its Kotlin name and type. */
+type Seen = { name: string; type: string };
+
+/** "List<Int>" → "Int"; what a for loop over a value of this type gets. */
+function elementOf(type: string): string {
+  const open = type.indexOf("<");
+  return open < 0 ? "" : type.slice(open + 1, type.lastIndexOf(">"));
 }
 
 /** Writes statements as lines. Loops need names of their own; `$` keeps them apart from Kotlin names. */
@@ -39,7 +57,32 @@ class Writer {
   constructor(
     private readonly lines: string[],
     private readonly lineMap: LineMapEntry[] | null,
+    private readonly trace = false,
+    /** With trace: the variables in sight, outermost scope first. */
+    private scopes: Seen[][] = [[]],
   ) {}
+
+  /** A writer for code inside an expression (a lambda, a value `if`) that sees what this one sees. */
+  private child(lines: string[], extra: Seen[] = []): Writer {
+    return new Writer(lines, null, this.trace, [...this.scopes.map((scope) => [...scope]), extra]);
+  }
+
+  /** The variables in sight as `[[name, value, type], ...]`; an inner one hides an outer one of the same name. */
+  visible(): string {
+    const seen = new Map<string, Seen>();
+    for (const scope of this.scopes) for (const variable of scope) seen.set(variable.name, variable);
+    const entries = [...seen.values()].map(
+      ({ name, type }) => `[${JSON.stringify(name)}, ${name === "this" ? "this" : jsName(name)}, ${JSON.stringify(type)}]`,
+    );
+    return `[${entries.join(", ")}]`;
+  }
+
+  /** Statements in a scope of their own, which may start with some variables (a loop's). */
+  private block(stmts: IrStmt[], indent: string, extra: Seen[] = []): void {
+    this.scopes.push(extra);
+    this.statements(stmts, indent);
+    this.scopes.pop();
+  }
 
   private line(text: string, sourceLine?: number): void {
     if (sourceLine !== undefined && this.lineMap) this.lineMap.push({ jsLine: this.lines.length + 1, sourceLine });
@@ -53,9 +96,14 @@ class Writer {
   private statement(stmt: IrStmt, indent: string): void {
     const at = stmt.span.line;
     const inner = indent + "  ";
+    if (this.trace && stmt.kind !== "Function" && stmt.kind !== "Class" && stmt.kind !== "Block") {
+      this.line(`${indent}__mj.trace(${at}, ${this.visible()});`);
+    }
     switch (stmt.kind) {
       case "Declare":
-        return this.line(`${indent}${stmt.mutable ? "let" : "const"} ${jsName(stmt.name)} = ${this.expr(stmt.value)};`, at);
+        this.line(`${indent}${stmt.mutable ? "let" : "const"} ${jsName(stmt.name)} = ${this.expr(stmt.value)};`, at);
+        this.scopes.at(-1)!.push({ name: stmt.name, type: stmt.type });
+        return;
       case "Assign":
         return this.line(`${indent}${jsName(stmt.name)} = ${this.expr(stmt.value)};`, at);
       case "Eval":
@@ -81,7 +129,7 @@ class Writer {
           this.line(`${indent}for (let $i${n} = 0, $s${n} = ${this.expr(stmt.over)}; $i${n} < $s${n}.length; $i${n}++) {`, at);
           this.line(`${inner}const ${jsName(stmt.name)} = $s${n}[$i${n}];`);
         }
-        this.statements(stmt.body, inner);
+        this.block(stmt.body, inner, [{ name: stmt.name, type: stmt.of === "string" ? "Char" : elementOf(stmt.over.type) }]);
         return this.line(`${indent}}`);
       }
       case "SetField":
@@ -96,41 +144,48 @@ class Writer {
         this.line(`${inner}}`);
         for (const method of stmt.methods) {
           this.line(`${inner}${method.js}(${method.params.map(jsName).join(", ")}) {`, method.span.line);
-          this.body(method.label, method.span, method.body, inner + "  ");
+          const seen = method.params.map((name, i) => ({ name, type: method.paramTypes[i]! }));
+          this.body(method.label, method.span, method.body, inner + "  ", [{ name: "this", type: stmt.name }, ...seen]);
           this.line(`${inner}}`);
         }
-        return this.line(`${indent}}`);
+        this.line(`${indent}}`);
+        if (this.trace) {
+          // What the step view needs to show the class's objects: each field's Kotlin name and type.
+          const fields = stmt.fields.map((field) => `[${JSON.stringify(field.field)}, ${JSON.stringify(field.name)}, ${JSON.stringify(field.type)}]`);
+          this.line(`${indent}__mj.fields(${name}, [${fields.join(", ")}]);`);
+        }
+        return;
       }
       case "Block":
         this.line(`${indent}{`, at);
-        this.statements(stmt.body, inner);
+        this.block(stmt.body, inner);
         return this.line(`${indent}}`);
       case "Return":
         return this.line(`${indent}return${stmt.value ? ` ${this.expr(stmt.value)}` : ""};`, at);
       case "Function": {
         // Counting calls lets a recursion that never stops end as StackOverflowError with a place.
         this.line(`${indent}function ${funName(stmt.name)}(${stmt.params.map(jsName).join(", ")}) {`, at);
-        this.body(stmt.name, stmt.span, stmt.body, inner);
+        this.body(stmt.name, stmt.span, stmt.body, inner, stmt.params.map((name, i) => ({ name, type: stmt.paramTypes[i]! })));
         return this.line(`${indent}}`);
       }
       case "While":
         this.line(`${indent}while (${this.expr(stmt.cond)}) {`, at);
-        this.statements(stmt.body, inner);
+        this.block(stmt.body, inner);
         return this.line(`${indent}}`);
       case "If": {
         this.line(`${indent}if (${this.expr(stmt.cond)}) {`, at);
-        this.statements(stmt.then, inner);
+        this.block(stmt.then, inner);
         let otherwise = stmt.otherwise;
         // else if stays else if instead of an if inside an else.
         while (otherwise?.length === 1 && otherwise[0]!.kind === "If") {
           const next = otherwise[0]!;
           this.line(`${indent}} else if (${this.expr(next.cond)}) {`, next.span.line);
-          this.statements(next.then, inner);
+          this.block(next.then, inner);
           otherwise = next.otherwise;
         }
         if (otherwise) {
           this.line(`${indent}} else {`);
-          this.statements(otherwise, inner);
+          this.block(otherwise, inner);
         }
         return this.line(`${indent}}`);
       }
@@ -145,17 +200,21 @@ class Writer {
         const move = stmt.direction === "down" ? (stmt.step ? `${i} -= ${step}` : `${i}--`) : stmt.step ? `${i} += ${step}` : `${i}++`;
         this.line(`${indent}for (${init.join(", ")}; ${i} ${test} ${end}; ${move}) {`, at);
         this.line(`${inner}const ${jsName(stmt.name)} = ${i};`);
-        this.statements(stmt.body, inner);
+        this.block(stmt.body, inner, [{ name: stmt.name, type: "Int" }]);
         return this.line(`${indent}}`);
       }
     }
   }
 
   /** A function or method body, counted so a recursion that never stops ends as StackOverflowError. */
-  private body(label: string, span: IrStmt["span"], body: IrStmt[], indent: string): void {
+  private body(label: string, span: IrStmt["span"], body: IrStmt[], indent: string, params: Seen[]): void {
     this.line(`${indent}__mj.enter(${JSON.stringify(label)}, ${span.line}, ${span.column});`);
     this.line(`${indent}try {`);
+    // A function sees its own parameters and variables, not the script's.
+    const outer = this.scopes;
+    this.scopes = [params];
     this.statements(body, indent + "  ");
+    this.scopes = outer;
     this.line(`${indent}} finally {`);
     this.line(`${indent}  __mj.leave();`);
     this.line(`${indent}}`);
@@ -168,8 +227,7 @@ class Writer {
     }
     const branch = (b: IrBranch) => {
       const lines: string[] = [];
-      const writer = new Writer(lines, null);
-      writer.statements(b.body, "");
+      this.child(lines).statements(b.body, "");
       return [...lines, `return ${this.expr(b.value)};`].join(" ");
     };
     return `(() => { if (${this.expr(cond)}) { ${branch(then)} } else { ${branch(otherwise)} } })()`;
@@ -290,7 +348,7 @@ class Writer {
       case "Lambda": {
         // Statements and the value, on one line inside an arrow function.
         const lines: string[] = [];
-        new Writer(lines, null).statements(e.body, "");
+        this.child(lines, e.params.map((name, i) => ({ name, type: e.paramTypes[i]! }))).statements(e.body, "");
         const result = e.result ? [`return ${this.expr(e.result)};`] : [];
         return `(${e.params.map(jsName).join(", ")}) => { ${[...lines, ...result].join(" ")} }`;
       }

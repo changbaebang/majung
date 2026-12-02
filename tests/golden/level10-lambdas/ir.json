@@ -13,6 +13,8 @@
       "fields": [
         {
           "field": "$value",
+          "name": "value",
+          "type": "Int",
           "value": {
             "kind": "Local",
             "name": "value",
@@ -23,6 +25,8 @@
         },
         {
           "field": "$next",
+          "name": "next",
+          "type": "Node?",
           "value": {
             "kind": "Local",
             "name": "next",
@@ -40,6 +44,9 @@
       "name": "sum",
       "params": [
         "head"
+      ],
+      "paramTypes": [
+        "Node?"
       ],
       "body": [
         {
@@ -152,6 +159,7 @@
       "kind": "Function",
       "name": "main",
       "params": [],
+      "paramTypes": [],
       "body": [
         {
           "kind": "Declare",
@@ -451,6 +459,9 @@
                       "params": [
                         "it"
                       ],
+                      "paramTypes": [
+                        "String"
+                      ],
                       "body": [],
                       "result": {
                         "kind": "Gt",
@@ -489,6 +500,9 @@
                     "kind": "Lambda",
                     "params": [
                       "w"
+                    ],
+                    "paramTypes": [
+                      "String"
                     ],
                     "body": [],
                     "result": {
@@ -540,6 +554,9 @@
                     "params": [
                       "it"
                     ],
+                    "paramTypes": [
+                      "String"
+                    ],
                     "body": [],
                     "result": {
                       "kind": "Method",
@@ -586,6 +603,9 @@
                     "params": [
                       "it"
                     ],
+                    "paramTypes": [
+                      "String"
+                    ],
                     "body": [],
                     "result": {
                       "kind": "Method",
@@ -631,6 +651,9 @@
                 "kind": "Lambda",
                 "params": [
                   "it"
+                ],
+                "paramTypes": [
+                  "String"
                 ],
                 "body": [
                   {

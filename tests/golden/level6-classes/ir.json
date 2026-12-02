@@ -12,6 +12,8 @@
       "fields": [
         {
           "field": "$name",
+          "name": "name",
+          "type": "String",
           "value": {
             "kind": "Local",
             "name": "name",
@@ -22,6 +24,8 @@
         },
         {
           "field": "$drawn",
+          "name": "drawn",
+          "type": "Int",
           "value": {
             "kind": "Int",
             "value": 0,
@@ -36,6 +40,7 @@
           "js": "area",
           "label": "Shape.area",
           "params": [],
+          "paramTypes": [],
           "body": [
             {
               "kind": "Return",
@@ -54,6 +59,7 @@
           "js": "draw",
           "label": "Shape.draw",
           "params": [],
+          "paramTypes": [],
           "body": [
             {
               "kind": "SetField",
@@ -141,6 +147,7 @@
           "js": "toString",
           "label": "Shape.toString",
           "params": [],
+          "paramTypes": [],
           "body": [
             {
               "kind": "Return",
@@ -223,6 +230,8 @@
       "fields": [
         {
           "field": "$Square$side",
+          "name": "side",
+          "type": "Double",
           "value": {
             "kind": "Local",
             "name": "side",
@@ -237,6 +246,7 @@
           "js": "area",
           "label": "Square.area",
           "params": [],
+          "paramTypes": [],
           "body": [
             {
               "kind": "Return",
@@ -299,6 +309,8 @@
       "fields": [
         {
           "field": "$Circle$radius",
+          "name": "radius",
+          "type": "Double",
           "value": {
             "kind": "Local",
             "name": "r",
@@ -313,6 +325,7 @@
           "js": "area",
           "label": "Circle.area",
           "params": [],
+          "paramTypes": [],
           "body": [
             {
               "kind": "Return",
@@ -363,6 +376,7 @@
           "js": "twice",
           "label": "Circle.twice",
           "params": [],
+          "paramTypes": [],
           "body": [
             {
               "kind": "Return",
@@ -417,6 +431,7 @@
       "kind": "Function",
       "name": "main",
       "params": [],
+      "paramTypes": [],
       "body": [
         {
           "kind": "Declare",

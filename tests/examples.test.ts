@@ -50,5 +50,19 @@ describe("examples", () => {
       expect(result.error).toBeNull();
       expect(result.output).toEqual(expectedOutput(source));
     });
+
+    // The step view runs the same program with trace on; recording must not change what it does.
+    test(`${relative(root, file)} prints the same when its steps are recorded`, () => {
+      const source = readFileSync(file, "utf8");
+      const result = run(compile(source, { trace: true }).js!);
+      expect(result.error).toBeNull();
+      expect(result.output).toEqual(expectedOutput(source));
+      expect(result.steps.length).toBeGreaterThan(1);
+      const last = result.steps.at(-1)!;
+      if (!result.truncated) {
+        expect(last.line).toBeNull();
+        expect(last.printed).toBe(result.output.length);
+      }
+    });
   }
 });

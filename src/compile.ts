@@ -31,6 +31,8 @@ export type CompileResult = {
 export type CompileOptions = {
   /** Overrides the level written at the top of the file (D-17). */
   level?: number;
+  /** Records each step of a run for the step view (D-86). */
+  trace?: boolean;
 };
 
 const START = { line: 1, column: 1, start: 0, end: 0 };
@@ -63,7 +65,7 @@ export function compile(source: string, options: CompileOptions = {}): CompileRe
     result.ast = parse(result.tokens, source);
     const checked = check(result.ast, result.level);
     result.ir = lower(result.ast, checked);
-    const output = generate(result.ir);
+    const output = generate(result.ir, options.trace ?? false);
     result.js = output.js;
     result.lineMap = output.lineMap;
   } catch (error) {
@@ -74,18 +76,63 @@ export function compile(source: string, options: CompileOptions = {}): CompileRe
   return result;
 }
 
-export type RunResult = { output: string[]; error: string | null };
+/** A value in the step view: text such as `3`, `"가"` and `null`, or the id of an object card. */
+export type Value = { text: string } | { ref: number };
 
-/** Runs compiled JavaScript and collects what it prints. */
+/** An object the program can reach at a step, drawn by its kind (D-85). */
+export type Card = {
+  id: number;
+  kind: "list" | "deque" | "set" | "map" | "values" | "pq" | "object";
+  /** The Kotlin type: `MutableList<Int>`, or the class's name. */
+  type: string;
+  items?: Value[];
+  entries?: [Value, Value][];
+  /** An object's fields; `link` ones hold the same class (next, left, right). */
+  fields?: { name: string; value: Value; link: boolean }[];
+};
+
+export type Frame = { name: string; vars: { name: string; type: string; value: Value }[] };
+
+export type Step = {
+  /** The source line about to run, or null once the program has finished. */
+  line: number | null;
+  /** The program first, the innermost call last. */
+  frames: Frame[];
+  cards: Card[];
+  /** How many lines had been printed. */
+  printed: number;
+};
+
+export type RunResult = {
+  output: string[];
+  error: string | null;
+  /** With code compiled with trace: each step, up to STEP_LIMIT. */
+  steps: Step[];
+  /** More steps ran than were kept (D-86). */
+  truncated: boolean;
+};
+
+/** The most steps a run keeps for the step view (D-86). */
+export const STEP_LIMIT = 20_000;
+
+/** Runs compiled JavaScript and collects what it prints, and each step when it was compiled with trace. */
 export function run(js: string): RunResult {
-  const output: string[] = [];
+  const result: RunResult = { output: [], error: null, steps: [], truncated: false };
+  const record = (step: Omit<Step, "printed">): boolean => {
+    if (result.steps.length >= STEP_LIMIT) {
+      result.truncated = true;
+      return false;
+    }
+    result.steps.push({ ...step, printed: result.output.length });
+    return true;
+  };
   try {
-    // Standing in for console collects what println writes.
-    new Function("console", js)({ log: (line: string) => output.push(line) });
+    // Standing in for console collects what println writes, and the steps.
+    new Function("console", js)({ log: (line: string) => result.output.push(line), record });
   } catch (error) {
-    return { output, error: error instanceof Error ? error.message : String(error) };
+    result.error = error instanceof Error ? error.message : String(error);
   }
-  return { output, error: null };
+  return result;
 }
 
 /** 은 or 는 after a number as Korean reads it: 일, 삼, 육, 칠, 팔, 십 end in a consonant. */

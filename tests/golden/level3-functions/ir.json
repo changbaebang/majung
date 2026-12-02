@@ -8,6 +8,10 @@
         "a",
         "b"
       ],
+      "paramTypes": [
+        "Int",
+        "Int"
+      ],
       "body": [
         {
           "kind": "If",
@@ -86,6 +90,9 @@
       "name": "grade",
       "params": [
         "score"
+      ],
+      "paramTypes": [
+        "Int"
       ],
       "body": [
         {
@@ -193,6 +200,10 @@
       "params": [
         "name",
         "score"
+      ],
+      "paramTypes": [
+        "String",
+        "Int"
       ],
       "body": [
         {

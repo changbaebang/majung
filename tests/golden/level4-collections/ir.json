@@ -7,6 +7,9 @@
       "params": [
         "text"
       ],
+      "paramTypes": [
+        "String"
+      ],
       "body": [
         {
           "kind": "Declare",

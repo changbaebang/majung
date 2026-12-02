@@ -138,6 +138,47 @@
       .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
       article pre, .runner pre { margin: 0 0 12px; min-height: 1.5em; white-space: pre-wrap; overflow-wrap: anywhere; }
 
+      .frame { border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; margin-bottom: 6px; overflow-wrap: anywhere; }
+      .frame.current { border-color: var(--accent); }
+      .frame h3 { margin: 0; font-size: 13px; }
+      .frame .type { color: var(--muted); }
+
+      /* Data structures (D-85). */
+      #cards { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+      .card { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; max-width: 100%; overflow-x: auto; }
+      .card > h3 { display: flex; gap: 8px; align-items: baseline; margin: 0 0 6px; font-size: 13px; }
+      .card > h3 small { color: var(--muted); font-weight: normal; }
+      .views { margin-left: auto; display: flex; gap: 2px; }
+      .views button { padding: 0 6px; font-size: 12px; }
+      .views button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+      .cells { display: flex; gap: 3px; align-items: flex-end; list-style: none; margin: 0; padding: 0; }
+      .cells.stack { flex-direction: column-reverse; align-items: stretch; border: solid var(--muted); border-width: 0 2px 2px; border-radius: 0 0 6px 6px; padding: 3px; min-width: 4em; }
+      .cell { display: flex; flex-direction: column; align-items: center; }
+      .cell > .item { min-width: 2.2em; text-align: center; }
+      .cell small, .end small { font-size: 10px; color: var(--muted); }
+      .item { background: var(--literal); border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+      .cell > .ref { padding: 2px 6px; }
+      .item.changed, .prop.changed > .item { outline: 2px solid var(--assign); }
+      .empty { color: var(--muted); }
+      .set { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+      .set > .item { border-radius: 999px; }
+      table.map { border-collapse: collapse; }
+      table.map td { border: 1px solid var(--border); padding: 2px 6px; }
+      .props { display: flex; flex-direction: column; gap: 2px; }
+      .prop { display: flex; gap: 4px; align-items: center; }
+      .prop > b { font-weight: normal; color: var(--muted); }
+      .ref { color: var(--accent); white-space: nowrap; }
+      .link-node { border: 1px solid var(--muted); border-radius: 6px; padding: 2px 6px; background: var(--panel); text-align: center; }
+      .link-node.named { border-color: var(--accent); }
+      .tags { display: flex; gap: 2px; justify-content: center; min-height: 1.2em; }
+      .tags small { color: var(--accent); font-size: 11px; }
+      .chain { display: flex; align-items: flex-end; gap: 4px; }
+      .arrow { color: var(--muted); padding-bottom: 4px; }
+      .tree { display: flex; flex-direction: column; align-items: center; }
+      .branches { display: flex; gap: 10px; align-items: flex-start; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+      .branches > .none { color: var(--muted); }
+      .note.small { font-size: 12px; margin: 4px 0 0; }
+
       @media (max-width: 800px) {
         .columns { grid-template-columns: minmax(0, 1fr); }
         .editor { height: 20rem; }
@@ -170,12 +211,25 @@
       <section class="box runner">
         <div class="controls">
           <button type="button" id="run">▶ 실행</button>
-          <span id="status" class="note"></span>
+          <button type="button" id="play">자동 재생</button>
+          <button type="button" id="first" title="첫 걸음">⏮</button>
+          <button type="button" id="back">◀ 한 걸음</button>
+          <button type="button" id="forward">한 걸음 ▶</button>
+          <button type="button" id="last" title="마지막 걸음">⏭</button>
+          <span id="position" class="note"></span>
         </div>
+        <p id="status" class="note"></p>
+        <h2>지금 줄 (실행 전)</h2>
+        <pre id="now"></pre>
         <h2>출력</h2>
         <pre id="output"></pre>
         <p id="run-error" role="alert"></p>
       </section>
+    </div>
+
+    <div class="columns">
+      <article><h2>변수 (지금 부르는 함수가 위)</h2><div id="variables" class="mono"></div></article>
+      <article><h2>자료구조</h2><div id="cards" class="mono"></div></article>
     </div>
 
     <section class="box compiler">
