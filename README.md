@@ -113,7 +113,7 @@ ELOS의 파이프라인(TypeScript, Bun, 골든 테스트)을 바탕으로 다�
 
 ## 지금 상태
 
-**레벨 10까지 모두 실행할 수 있습니다.** `val`/`var`, 계산, 문자열 템플릿, `println`/`print`(레벨 1), `if`, `while`, `for`와 범위, `break`/`continue`, 비교·논리 연산(레벨 2), 함수, `return`, 재귀, `when`(레벨 3), `List`/`MutableList`/`ArrayDeque`로 만드는 목록·스택·큐와 문자열 다루기(레벨 4), `fun main()`과 클래스(레벨 5), 상속과 `override`/`super`(레벨 6), 인터페이스와 추상 클래스(레벨 7), 제네릭과 맵·집합, `in`(레벨 8), null과 `?.`/`?:`(레벨 9), 람다와 `PriorityQueue`(레벨 10)를 Kotlin과 같은 결과로 실행합니다. ELOS의 합계 스택도 돌아갑니다. 플레이그라운드에서 예제를 고르고 고쳐 실행하며, 코드가 토큰, AST, IR, JavaScript로 바뀌는 과정을 볼 수 있습니다(<https://changbaebang.github.io/majung/>). 다음은 한 걸음씩 실행과 자료구조 그림입니다([docs/DESIGN.md](docs/DESIGN.md) 12절).
+**레벨 10까지 모두 실행할 수 있습니다.** `val`/`var`, 계산, 문자열 템플릿, `println`/`print`(레벨 1), `if`, `while`, `for`와 범위, `break`/`continue`, 비교·논리 연산(레벨 2), 함수, `return`, 재귀, `when`(레벨 3), `List`/`MutableList`/`ArrayDeque`로 만드는 목록·스택·큐와 문자열 다루기(레벨 4), `fun main()`과 클래스(레벨 5), 상속과 `override`/`super`(레벨 6), 인터페이스와 추상 클래스(레벨 7), 제네릭과 맵·집합, `in`(레벨 8), null과 `?.`/`?:`(레벨 9), 람다와 `PriorityQueue`(레벨 10)를 Kotlin과 같은 결과로 실행합니다. ELOS의 합계 스택도 돌아갑니다. 플레이그라운드(<https://changbaebang.github.io/majung/>)에서 예제를 고르고 고쳐 실행할 수 있습니다. 한 걸음씩 앞뒤로 오가며 변수와 호출 스택, 목록·덱·맵·연결 리스트·트리 그림을 보고, 코드가 토큰, AST, IR, JavaScript로 바뀌는 과정도 볼 수 있습니다. 다음은 한국어 오류 메시지 정리입니다([docs/DESIGN.md](docs/DESIGN.md) 12절).
 
 ```sh
 bun run majung run examples/basics/b01_values.kts       # 실행
