@@ -33,6 +33,9 @@ function expectedOutput(source: string): string[] {
 
 const all = files(root).sort();
 
+/** `// 마중: 아직` near the top: kotlinc checks it already, 마중 does not run it yet (D-106). */
+const pending = (file: string) => /^\/\/ 마중: 아직/m.test(readFileSync(file, "utf8"));
+
 /** Problems are compiled with the drawer, as scripts/check-examples.sh does for kotlinc (D-95). */
 const drawerFor = (file: string) => (relative(root, file).startsWith("problems") ? drawer() : []);
 const runnable = all.filter((file) => (readLevel(readFileSync(file, "utf8")) ?? Infinity) <= IMPLEMENTED_LEVEL);
@@ -47,6 +50,19 @@ describe("examples", () => {
   });
 
   for (const file of runnable) {
+    // D-106: an example pinned in kotlinc before 마중 can run it says so; bun test leaves it as a
+    // to-do, and fails once 마중 runs it, so the mark comes off.
+    if (pending(file)) {
+      test.todo(`${relative(root, file)} (마중: 아직)`);
+      test(`${relative(root, file)} is marked "마중: 아직" only while 마중 cannot run it`, () => {
+        const source = readFileSync(file, "utf8");
+        const compiled = compile(source, { drawer: drawerFor(file) });
+        const result = compiled.js ? run(compiled.js) : null;
+        const passes = !!result && result.error === null && JSON.stringify(result.output) === JSON.stringify(expectedOutput(source));
+        expect(passes).toBe(false);
+      });
+      continue;
+    }
     test(`${relative(root, file)} prints what Kotlin prints`, () => {
       const source = readFileSync(file, "utf8");
       const compiled = compile(source, { drawer: drawerFor(file) });
