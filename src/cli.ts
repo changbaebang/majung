@@ -1,13 +1,22 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { compile, run } from "./compile.ts";
 import { formatTokens } from "./lexer.ts";
 import { formatAst } from "./parser.ts";
 import { formatIr } from "./lower.ts";
 
-const USAGE = "usage: bun run majung <run|compile|dump> <file> [--level N]";
+const USAGE = "usage: bun run majung <run|compile|dump> <file> [--level N] [--drawer DIR]";
 
-function parseArgs(args: string[]): { command: string; file: string; level?: number } | null {
+function parseArgs(args: string[]): { command: string; file: string; level?: number; drawer?: string } | null {
   const rest = [...args];
   let level: number | undefined;
+  let drawer: string | undefined;
+  const drawerFlag = rest.indexOf("--drawer");
+  if (drawerFlag !== -1) {
+    drawer = rest[drawerFlag + 1];
+    if (!drawer) return null;
+    rest.splice(drawerFlag, 2);
+  }
   const flag = rest.indexOf("--level");
   if (flag !== -1) {
     level = Number(rest[flag + 1]);
@@ -16,7 +25,7 @@ function parseArgs(args: string[]): { command: string; file: string; level?: num
   }
   const [command, file] = rest;
   if (!command || !file || rest.length !== 2 || !["compile", "run", "dump"].includes(command)) return null;
-  return { command, file, level };
+  return { command, file, level, drawer };
 }
 
 function fail(message: string): void {
@@ -34,7 +43,16 @@ async function main(): Promise<void> {
   }
   const { command, file, level } = args;
   if (!(await Bun.file(file).exists())) return fail(`no such file: ${file}`);
-  const { tokens, ast, ir, js, error } = compile(await Bun.file(file).text(), { level });
+  // With --drawer, every .kt file in that folder is compiled with the file (DESIGN 13절).
+  const drawer = args.drawer
+    ? await Promise.all(
+        readdirSync(args.drawer)
+          .filter((name) => name.endsWith(".kt"))
+          .sort()
+          .map(async (name) => ({ name, source: await Bun.file(join(args.drawer!, name)).text() })),
+      )
+    : [];
+  const { tokens, ast, ir, js, error } = compile(await Bun.file(file).text(), { level, drawer });
 
   if (command === "dump") {
     // Whatever compiled is worth seeing, even when a later stage failed.

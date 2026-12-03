@@ -306,11 +306,13 @@ export const RUNTIME = String.raw`const __mj = (() => {
     fields(constructor, list) {
       fieldsOf.set(constructor, list);
     },
-    /** One step: the line about to run (null at the end) and the variables in sight. */
-    trace(line, vars) {
+    /** One step: the line about to run (null at the end), the variables in sight, and the drawer file it is in. */
+    trace(line, vars, file) {
       if (!recording || typeof console.record !== "function") return;
       frames[frames.length - 1].vars = vars;
-      recording = console.record(snapshot(line)) !== false;
+      const step = snapshot(line);
+      if (file !== undefined) step.file = file;
+      recording = console.record(step) !== false;
     },
     /** A value as Kotlin's toString writes it; the checker knows its type. */
     str,

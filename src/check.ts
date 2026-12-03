@@ -167,7 +167,13 @@ class Checker {
   /** While the values for the parent's constructor are checked, when the object does not exist yet. */
   private inSuperArgs = false;
   /** Type parameters in scope, innermost last. */
-  private readonly typeScope: Set<string>[] = [];
+  private readonly typeScope: { owner: string; names: Set<string> }[] = [];
+  /**
+   * Type parameters used as a set's element or a map's key (`Table.K`, `fun:f.T`), and each place
+   * one gets a type (D-103). What it gets must be a key type, checked once everything is known.
+   */
+  private readonly keyed = new Set<string>();
+  private readonly bound: { param: string; type: Type; from: string | null; span: Span }[] = [];
   /** Local variables of a nullable type known not to be null here: Kotlin's smart cast. */
   private facts: Facts = new Set();
   /** Variables a stored lambda (compareBy) changes: their null checks cannot be trusted. */
@@ -267,6 +273,7 @@ class Checker {
       for (const method of info.methods.values()) if (method.decl.body) this.funBody(method.decl, method, info);
     }
     funs.forEach((decl, index) => this.funBody(decl, funInfos[index]!, null));
+    this.checkKeyed();
     return this.result;
   }
 
@@ -289,9 +296,9 @@ class Checker {
     return mods.visibility ?? "public";
   }
 
-  /** Type parameters (`T`) that type names inside `run` may use. */
-  private withTypeParams<R>(names: string[], run: () => R): R {
-    this.typeScope.push(new Set(names));
+  /** Type parameters (`T`) of `owner` (a class, or `fun:name`) that type names inside `run` may use. */
+  private withTypeParams<R>(names: string[], owner: string, run: () => R): R {
+    this.typeScope.push({ owner, names: new Set(names) });
     try {
       return run();
     } finally {
@@ -346,7 +353,7 @@ class Checker {
   /** The parent class (with `( )`) and the interfaces (without) after `:`. */
   private resolveSupers(decl: ClassDecl): void {
     const info = this.result.classes.get(decl)!;
-    this.withTypeParams(info.typeParams, () => {
+    this.withTypeParams(info.typeParams, info.name, () => {
       for (const sup of decl.supers) {
         const name = sup.name.text;
         const target = this.classes.get(name);
@@ -358,6 +365,7 @@ class Checker {
         }
         if (sup.typeArgs.length > 0) this.need("generics", sup.span, "<T>");
         const args = sup.typeArgs.map((arg) => this.typeRef(arg));
+        args.forEach((arg, i) => this.bind(`${name}.${target.typeParams[i]}`, arg, sup.span));
         if (args.length !== target.typeParams.length) {
           this.fail(sup.name.span, "M-TYPE-003", `${name}에는 < > 안에 타입을 ${target.typeParams.length}개 적어요.`);
         }
@@ -455,7 +463,7 @@ class Checker {
   /** Constructor parameters, properties (with their written types), and method signatures. */
   private classSignatures(info: ClassInfo): void {
     const decl = info.decl;
-    this.withTypeParams(info.typeParams, () => {
+    this.withTypeParams(info.typeParams, info.name, () => {
       const seenParams = new Set<string>();
       const addProp = (name: string, span: Span, type: Type | null, mutable: boolean, visibility: Visibility) => {
         if (info.props.has(name)) this.fail(span, "M-NAME-002", `${info.name}에 ${name}이라는 프로퍼티가 이미 있어요.`);
@@ -611,7 +619,7 @@ class Checker {
     this.scopes.push(scope);
     this.cls = info;
     this.initialized = new Set(info.decl.params.filter((param) => param.property).map((param) => param.name.text));
-    this.typeScope.push(new Set(info.typeParams));
+    this.typeScope.push({ owner: info.name, names: new Set(info.typeParams) });
     try {
       const parentCall = info.decl.supers.find((sup) => sup.args !== null);
       if (parentCall && info.parent) {
@@ -996,7 +1004,7 @@ class Checker {
   private funSignature(decl: FunDecl): FunInfo {
     this.need("fun", decl.span, "fun");
     const typeParams = this.typeParamNames(decl.typeParams, decl.name.text);
-    return this.withTypeParams(typeParams, () => {
+    return this.withTypeParams(typeParams, `fun:${decl.name.text}`, () => {
       const params: FunInfo["params"] = [];
       const seen = new Set<string>();
       for (const param of decl.params) {
@@ -1028,11 +1036,13 @@ class Checker {
     this.scopes.push(scope);
     this.loops = 0;
     this.inValueIf = false;
-    this.typeScope.push(new Set([...(cls?.typeParams ?? []), ...fun.typeParams]));
+    if (cls) this.typeScope.push({ owner: cls.name, names: new Set(cls.typeParams) });
+    this.typeScope.push({ owner: `fun:${fun.name}`, names: new Set(fun.typeParams) });
     try {
       this.block(decl.body!);
     } finally {
       this.typeScope.pop();
+      if (cls) this.typeScope.pop();
       this.scopes.length = 0;
       this.scopes.push(...saved.scopes);
       this.loops = saved.loops;
@@ -1406,7 +1416,7 @@ class Checker {
         return { kind: ref.name, elem: this.typeRef(ref.args[0]!) };
       }
     }
-    if (this.typeScope.some((scope) => scope.has(ref.name))) {
+    if (this.typeScope.some((scope) => scope.names.has(ref.name))) {
       if (ref.args.length > 0) this.fail(ref.span, "M-TYPE-003", `${ref.name}은(는) 타입 매개변수라 뒤에 < >를 붙이지 않아요.`);
       return { kind: "TypeParam", name: ref.name };
     }
@@ -1448,7 +1458,9 @@ class Checker {
             : `${ref.name}에는 < > 안에 타입을 ${cls.typeParams.length}개 적어요. 예: ${ref.name}<${cls.typeParams.map(() => "Int").join(", ")}>`,
         );
       }
-      return classType(cls, ref.args.map((arg) => this.typeRef(arg)));
+      const args = ref.args.map((arg) => this.typeRef(arg));
+      args.forEach((arg, i) => this.bind(`${cls.name}.${cls.typeParams[i]}`, arg, ref.span));
+      return classType(cls, args);
     }
     const type = typeNamed(ref.name);
     if (!type || ref.args.length > 0 || ref.nullable) {
@@ -1464,7 +1476,11 @@ class Checker {
    */
   private keyType(type: Type, span: Span): void {
     type = nonNull(type);
-    if (type.kind === "PriorityQueue" || type.kind === "Comparator" || hasElems(type) || isMap(type) || type.kind === "TypeParam" || type.kind === "Unit" || type.kind === "IntRange") {
+    if (type.kind === "TypeParam") {
+      this.keyed.add(this.paramKey(type.name));
+      return;
+    }
+    if (type.kind === "PriorityQueue" || type.kind === "Comparator" || hasElems(type) || isMap(type) || type.kind === "Unit" || type.kind === "IntRange") {
       this.fail(
         span,
         "M-TYPE-025",
@@ -1472,6 +1488,37 @@ class Checker {
       );
     }
   }
+  /** `Table.K` for the innermost type parameter of this name in sight. */
+  private paramKey(name: string): string {
+    const scope = [...this.typeScope].reverse().find((each) => each.names.has(name))!;
+    return `${scope.owner}.${name}`;
+  }
+
+  /** `param` (such as `Table.K`) gets `type` here; checked by checkKeyed. */
+  private bind(param: string, type: Type, span: Span): void {
+    const from = type.kind === "TypeParam" && this.typeScope.some((scope) => scope.names.has(type.name)) ? this.paramKey(type.name) : null;
+    this.bound.push({ param, type, from, span });
+  }
+
+  /**
+   * A type parameter used as a key passes that on to the parameters it gets its type from
+   * (`Counter<K> : Table<K, Int>`), then every type it gets must be a key type.
+   */
+  private checkKeyed(): void {
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const { param, from } of this.bound) {
+        if (from && this.keyed.has(param) && !this.keyed.has(from)) {
+          this.keyed.add(from);
+          grew = true;
+        }
+      }
+    }
+    for (const { param, type, from, span } of this.bound) {
+      if (!from && this.keyed.has(param)) this.keyType(type, span);
+    }
+  }
+
 
   /**
    * An expression whose value is used. `expected` is the type the place wants, which an empty
@@ -1806,6 +1853,7 @@ class Checker {
           if (seen) unify(seen, expected, new Set(vars), b);
         },
       );
+      for (const name of vars) this.bind(`${made.name}.${name}`, bind.get(name)!, call.span);
       return substitute(made.type, bind);
     }
     if (Object.hasOwn(COLLECTION_MAKERS, name)) return this.makeCollection(call, name, expected);
@@ -2205,6 +2253,7 @@ class Checker {
     const bind = this.genericArgs(call.args, fun.params, fun.typeParams, call.typeArgs.map((arg) => this.typeRef(arg)), fun.name, call.span, (b) => {
       if (expected) unify(fun.returns, expected, vars, b);
     });
+    for (const name of fun.typeParams) this.bind(`fun:${fun.name}.${name}`, bind.get(name)!, call.span);
     return substitute(fun.returns, bind);
   }
 

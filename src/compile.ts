@@ -1,4 +1,4 @@
-import { lex, type Token } from "./lexer.ts";
+import { lex, Positions, type Token } from "./lexer.ts";
 import { parse } from "./parser.ts";
 import type { Program } from "./ast.ts";
 import { check } from "./check.ts";
@@ -33,11 +33,41 @@ export type CompileOptions = {
   level?: number;
   /** Records each step of a run for the step view (D-86). */
   trace?: boolean;
+  /**
+   * The drawer: files of the learner's own data structures, compiled together with the source
+   * (DESIGN 13절, D-95). A drawer file takes part when its level is not above the source's.
+   */
+  drawer?: SourceFile[];
 };
+
+/** A file by name, such as a drawer file `Stack.kt`. */
+export type SourceFile = { name: string; source: string };
 
 const START = { line: 1, column: 1, start: 0, end: 0 };
 
 /** Which level to compile at: the option, else the file's comment (D-17). */
+/**
+ * The drawer files that take part at this level, parsed with their own file name in every span.
+ * A drawer holds classes and functions only, from level 5 (where files have `fun main()`).
+ */
+function drawerPrograms(files: SourceFile[], level: number): Program[] {
+  if (level < 5) return [];
+  const programs: Program[] = [];
+  for (const { name, source } of files) {
+    const positions = new Positions(source, name);
+    const own = readLevel(source);
+    if (own === null) {
+      throw new MajungError("level", positions.span(0, 0), "M-LEVEL-001", `서랍의 ${name} 맨 위 주석에 레벨을 적어 주세요. 예: // 레벨 8`);
+    }
+    if (own > level) continue;
+    const program = parse(lex(source, undefined, positions), source, positions);
+    const imported = program.body.find((stmt) => stmt.kind === "Import");
+    if (imported) throw new MajungError("parse", imported.span, "M-IMPORT-003", "서랍 파일에는 import를 쓰지 않아요. import는 문제 파일 맨 위에 써요.");
+    programs.push(program);
+  }
+  return programs;
+}
+
 function levelOf(source: string, option: number | undefined): number {
   const level = option ?? readLevel(source);
   if (level === null) {
@@ -63,8 +93,11 @@ export function compile(source: string, options: CompileOptions = {}): CompileRe
     result.level = levelOf(source, options.level);
     result.tokens = lex(source);
     result.ast = parse(result.tokens, source);
-    const checked = check(result.ast, result.level);
-    result.ir = lower(result.ast, checked);
+    // The drawer's classes come first, then the source; together they are one Kotlin program.
+    const drawer = drawerPrograms(options.drawer ?? [], result.level);
+    const whole: Program = drawer.length === 0 ? result.ast : { ...result.ast, body: [...drawer.flatMap((p) => p.body), ...result.ast.body] };
+    const checked = check(whole, result.level);
+    result.ir = lower(whole, checked);
     const output = generate(result.ir, options.trace ?? false);
     result.js = output.js;
     result.lineMap = output.lineMap;
@@ -96,6 +129,8 @@ export type Frame = { name: string; vars: { name: string; type: string; value: V
 export type Step = {
   /** The source line about to run, or null once the program has finished. */
   line: number | null;
+  /** The drawer file that line is in; none for the source itself. */
+  file?: string;
   /** The program first, the innermost call last. */
   frames: Frame[];
   cards: Card[];

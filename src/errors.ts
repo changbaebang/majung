@@ -1,4 +1,4 @@
-import type { Span } from "./span.ts";
+import { where, type Span } from "./span.ts";
 
 export type Stage = "level" | "lex" | "parse" | "check" | "lower" | "codegen" | "run";
 
@@ -13,7 +13,7 @@ export class MajungError extends Error {
     readonly code: string,
     readonly detail: string,
   ) {
-    super(`${span.line}:${span.column} ${stage} ${code}: ${detail}`);
+    super(`${where(span)} ${stage} ${code}: ${detail}`);
     this.name = "MajungError";
   }
 }
