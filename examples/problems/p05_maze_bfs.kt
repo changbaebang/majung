@@ -1,5 +1,5 @@
 // 문제: 미로 탈출 최단 거리
-// 레벨 5 · 자료구조: 큐 (너비 우선 탐색, BFS)
+// 레벨 8 · 자료구조: 큐 (너비 우선 탐색, BFS) · 서랍: Queue, Grid
 // 비슷한 유형: LeetCode 1926. Nearest Exit from Entrance in Maze
 //
 // 미로가 글자로 주어져요. S는 출발, E는 도착, #은 벽, .은 길이에요.
@@ -11,47 +11,44 @@
 
 class Pos(val row: Int, val col: Int)
 
-fun shortestPath(maze: List<String>): Int {
-    val rows = maze.size
-    val cols = maze[0].length
+// 서랍의 Grid를 이어받아, 출발에서 몇 번 움직여 닿았는지 적는 격자예요. 아직 안 간 칸은 -1이에요.
+class DistanceGrid(rows: Int, cols: Int) : Grid<Int>(rows, cols, -1) {
+    fun visited(r: Int, c: Int): Boolean {
+        return get(r, c) != -1
+    }
+}
 
-    // 거리 표: 아직 안 간 칸은 -1
-    val dist = mutableListOf<MutableList<Int>>()
+fun shortestPath(maze: List<String>): Int {
+    val dist = DistanceGrid(maze.size, maze[0].length)
     var start = Pos(0, 0)
-    for (r in 0 until rows) {
-        val line = mutableListOf<Int>()
-        for (c in 0 until cols) {
-            line.add(-1)
+    for (r in 0 until dist.rows) {
+        for (c in 0 until dist.cols) {
             if (maze[r][c] == 'S') {
                 start = Pos(r, c)
             }
         }
-        dist.add(line)
     }
 
     val dRow = listOf(-1, 1, 0, 0)
     val dCol = listOf(0, 0, -1, 1)
 
-    val queue = ArrayDeque<Pos>()
-    queue.addLast(start)
-    dist[start.row][start.col] = 0
+    val queue = Queue<Pos>()
+    queue.enqueue(start)
+    dist.set(start.row, start.col, 0)
 
-    while (queue.isNotEmpty()) {
-        val p = queue.removeFirst()
+    while (!queue.isEmpty()) {
+        val p = queue.dequeue()
         if (maze[p.row][p.col] == 'E') {
-            return dist[p.row][p.col]
+            return dist.get(p.row, p.col)
         }
         for (d in 0 until 4) {
             val nr = p.row + dRow[d]
             val nc = p.col + dCol[d]
-            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) {
+            if (!dist.inside(nr, nc) || maze[nr][nc] == '#' || dist.visited(nr, nc)) {
                 continue
             }
-            if (maze[nr][nc] == '#' || dist[nr][nc] != -1) {
-                continue
-            }
-            dist[nr][nc] = dist[p.row][p.col] + 1
-            queue.addLast(Pos(nr, nc))
+            dist.set(nr, nc, dist.get(p.row, p.col) + 1)
+            queue.enqueue(Pos(nr, nc))
         }
     }
     return -1

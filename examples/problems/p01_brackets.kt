@@ -1,5 +1,5 @@
 // 문제: 괄호 짝 맞추기
-// 레벨 5 · 자료구조: 스택
+// 레벨 8 · 자료구조: 스택 · 서랍: Stack
 // 비슷한 유형: LeetCode 20. Valid Parentheses
 //
 // 수식에 (), [], {} 괄호가 섞여 있어요.
@@ -9,23 +9,33 @@
 // 생각해 보기: 가장 최근에 열린 괄호가 가장 먼저 닫혀야 해요.
 // "가장 최근 것이 먼저"인 자료구조는 무엇일까요?
 
+// 서랍의 Stack을 이어받아, 닫는 괄호가 오면 짝을 맞춰 보고 꺼내는 스택을 만들어요.
+class BracketStack : Stack<Char>() {
+    // 닫는 괄호 c가 맨 위의 여는 괄호와 짝이면 그 괄호를 꺼내고 true를 돌려줘요.
+    fun closes(c: Char): Boolean {
+        if (isEmpty() || peek() != openerOf(c)) {
+            return false
+        }
+        pop()
+        return true
+    }
+}
+
+fun openerOf(close: Char): Char {
+    return when (close) {
+        ')' -> '('
+        ']' -> '['
+        else -> '{'
+    }
+}
+
 fun isBalanced(s: String): Boolean {
-    val stack = ArrayDeque<Char>()
+    val stack = BracketStack()
     for (c in s) {
         if (c == '(' || c == '[' || c == '{') {
-            stack.addLast(c)
+            stack.push(c)
         } else if (c == ')' || c == ']' || c == '}') {
-            if (stack.isEmpty()) {
-                return false
-            }
-            val top = stack.removeLast()
-            if (c == ')' && top != '(') {
-                return false
-            }
-            if (c == ']' && top != '[') {
-                return false
-            }
-            if (c == '}' && top != '{') {
+            if (!stack.closes(c)) {
                 return false
             }
         }
