@@ -113,7 +113,7 @@ Kotlin 클래스는 기본으로 상속이 막혀 있어서 `open`을 붙여야 
 | `MutableMap` | `mutableMapOf<K, V>()`, `map[k] = v`, `getOrDefault`, `containsKey`, `remove`, `keys`, `values`, `size`, `isEmpty`, `isNotEmpty`, `clear` |
 | `MutableSet` | `mutableSetOf`, `add`, `remove`, `contains`(`in`), `size`, `isEmpty`, `isNotEmpty`, `clear` |
 
-`map[k]`로 읽는 것은 레벨 9에서 배웁니다. 그 전에는 `getOrDefault`로 꺼냅니다. (`map[k]`의 타입은 `Int?`처럼 null이 될 수 있는 타입이기 때문입니다.) 집합의 원소와 맵의 키에는 `Int`, `Double`, `Char`, `String`, `Boolean`과 직접 만든 클래스를 씁니다(D-71). 맵을 `for`로 돌 때는 `for (k in map.keys)`처럼 키를 돕니다.
+`map[k]`로 읽는 것은 레벨 9에서 배웁니다. 그 전에는 `getOrDefault`로 꺼냅니다. (`map[k]`의 타입은 `Int?`처럼 null이 될 수 있는 타입이기 때문입니다.) 집합의 원소와 맵의 키에는 `Int`, `Double`, `Char`, `String`, `Boolean`과 직접 만든 클래스를 씁니다(D-71). `Table<K, V>`처럼 타입 매개변수를 키로 둘 수 있고, 그 자리에 들어오는 타입이 이 중 하나인지는 쓰는 곳에서 검사합니다(D-103). 맵을 `for`로 돌 때는 `for (k in map.keys)`처럼 키를 돕니다.
 
 제네릭은 클래스와 함수에 `<T>`를 붙이는 데까지입니다. `T` 값은 출력하지 않고, 정해진 바깥에서 출력합니다(D-68).
 

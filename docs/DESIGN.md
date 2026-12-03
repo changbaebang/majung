@@ -302,21 +302,21 @@ PR 하나가 한 단계다. 사람이 머지한 뒤 다음 단계를 시작한�
 
 서랍의 기본 자료구조에서 무엇을 `open`으로 열어 둘지는 학생이 정한다. 열어 두지 않은 것은 문제에서 바꿀 수 없으므로, 문제를 풀다가 서랍으로 돌아가 고치게 된다. 이것이 D-3에서 말한 "무엇을 바꿔도 되게 허락할지"를 배우는 자리다.
 
-### 어떻게 도는가 (제안: D-94~D-99)
+### 어떻게 도는가 (D-94~D-99, D-103~D-105)
 
 - **서랍 파일 (D-94)**: `examples/drawer/`에 기본 자료구조 하나당 파일 하나를 둔다(`Stack.kt`, `Queue.kt`, `Grid.kt`, `Table.kt`, `Counter.kt`). `fun main()` 없이 클래스만 있고, 첫 줄에 레벨을 적는다.
 - **합쳐서 컴파일 (D-95)**: 문제를 컴파일할 때 서랍 파일을 함께 읽어 한 프로그램으로 본다. 진짜 Kotlin에서도 `kotlinc examples/drawer/*.kt p01_brackets.kt`로 그대로 돈다(같은 패키지의 여러 파일). 오류와 그림은 어느 파일의 몇째 줄인지 알린다. 이를 위해 `Span`에 파일을 더한다.
 - **레벨 (D-96)**: 상속은 레벨 6, 제네릭 만들기는 레벨 8이라 서랍의 기본 자료구조는 레벨 8이다. 문제 풀이는 레벨 8부터 서랍으로 푼다. 레벨 5–7에서는 자료구조 예제(`d01`–`d04`)로 상속과 인터페이스를 연습한다.
 - **플레이그라운드 (D-97)**: 소스 옆에 "서랍" 탭을 두고 기본 자료구조 파일을 보여 준다. 학생이 고친 서랍은 브라우저에 남고(`localStorage`), "처음 서랍으로" 버튼으로 되돌린다. 문제를 실행하면 서랍과 함께 컴파일하고, 한 걸음 실행과 그림에도 서랍 클래스가 보인다.
-- **예제 규칙 (D-98)**: `examples/problems/`의 모든 문제는 (1) 서랍의 기본 자료구조를 상속한 클래스를 하나 이상 만들고, (2) 표준 컬렉션(`ArrayDeque`, `mutableListOf`, `mutableMapOf`, `mutableSetOf`, `PriorityQueue`)을 직접 만들지 않는다. 테스트가 이 규칙을 확인한다. 학생 코드에는 강제하지 않는다.
+- **예제 규칙 (D-98, D-104 제안)**: `examples/problems/`의 모든 문제는 (1) 서랍의 기본 자료구조를 상속한 클래스를 하나 이상 만들고, (2) 표준 컬렉션(`ArrayDeque`, `mutableMapOf`, `mutableSetOf`, `PriorityQueue`, 목록의 목록)을 직접 만들지 않는다. 입력을 적는 `listOf`와 답을 모으는 `mutableListOf`는 쓴다(D-104). 테스트가 이 규칙을 확인한다. 학생 코드에는 강제하지 않는다.
 - **문제 다시 쓰기 (D-99)**:
 
 | 문제 | 서랍에서 물려받을 것 | 내 자료구조 (안) |
 | ---- | -------------------- | ---------------- |
 | `p01` 괄호 짝 | `Stack<Char>` | `BracketStack`: `closes(c)`로 짝이 맞는지 보고 꺼냄 |
-| `p02` 더 따뜻한 날 | `Stack<Int>` | `WaitingDays`: 오늘보다 추운 날을 꺼내며 답을 적음 |
-| `p03` 최근 손님 | `Queue<Int>` | `RecentCounter`: `dropBefore(t)`로 오래된 손님을 내보냄 |
-| `p04` 딱 맞는 두 물건 | `Table<Int, Int>` | `PriceBook`: 가격 → 번호, `partnerOf(price)` |
-| `p05` 미로 최단 거리 | `Queue<Pos>`, `Grid<Int>` | `BfsQueue`, `DistanceGrid`: 처음 가는 칸만 넣음 |
-| `p06` 섬 개수 | `Grid<Boolean>` | `VisitedGrid`: `markIsland(r, c)` |
+| `p02` 더 따뜻한 날 | `Stack<Int>` | `WaitingDays`: `arrive(today, answer)`로 오늘보다 추운 날을 꺼내며 답을 적음 |
+| `p03` 최근 손님 | `Queue<Int>` | `RecentCounter`: `visit(t)`로 손님을 넣고 오래된 손님을 내보냄 |
+| `p04` 딱 맞는 두 물건 | `Table<Int, Int>` | `PriceBook`: 가격 → 번호, `partnerOf(price, money)` |
+| `p05` 미로 최단 거리 | `Grid<Int>` (+ 서랍의 `Queue<Pos>`를 그대로 씀) | `DistanceGrid`: 칸마다 걸린 횟수, `visited(r, c)` |
+| `p06` 섬 개수 | `Grid<Boolean>` | `VisitedGrid`: `paint(map, r, c)`로 붙은 땅을 칠함 |
 | `p07` 가장 많이 나온 k개 | `Counter<String>` | `WordCounter`: `top(k)` |

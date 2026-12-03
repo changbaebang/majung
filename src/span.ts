@@ -1,14 +1,25 @@
-/** A range in the original source. Lines and columns start at 1; offsets start at 0. */
+/**
+ * A range in the original source. Lines and columns start at 1; offsets start at 0. `file` names
+ * a drawer file (DESIGN 13절); the file being compiled has none.
+ */
 export type Span = {
   line: number;
   column: number;
   start: number;
   end: number;
+  file?: string;
 };
 
 /** The span from the start of `first` to the end of `last`. */
 export function join(first: Span, last: Span): Span {
-  return { line: first.line, column: first.column, start: first.start, end: last.end };
+  const span: Span = { line: first.line, column: first.column, start: first.start, end: last.end };
+  if (first.file !== undefined) span.file = first.file;
+  return span;
+}
+
+/** "3:5", or "Stack.kt 3:5" in a drawer file. */
+export function where(span: Span): string {
+  return `${span.file ? `${span.file} ` : ""}${span.line}:${span.column}`;
 }
 
 /** Pretty JSON for the golden trees, with every span on one line as in tokens.txt. */

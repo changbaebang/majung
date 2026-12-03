@@ -6,7 +6,8 @@ import {
 
 type Tab = "tokens" | "ast" | "ir" | "js";
 type Range = { start: number; end: number };
-type Example = { name: string; title: string; group: string; level: number; source: string };
+type Example = { name: string; title: string; group: string; level: number; source: string; drawer: boolean };
+type DrawerFile = { name: string; source: string };
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -40,6 +41,14 @@ const views = new Map<string, View>();
 type View = "칸" | "스택" | "큐";
 
 const currentStep = (): Step | null => trace?.steps[position] ?? null;
+
+/** The drawer (DESIGN 13절), and whether the program on screen is compiled with it, as the problems are. */
+let drawerFiles: DrawerFile[] = [];
+let withDrawer = false;
+const options = () => ({ drawer: withDrawer ? drawerFiles : [] });
+
+/** The line a step is about to run in the source on screen; null when it is in a drawer file. */
+const lineHere = (step: Step | null): number | null => (step && !step.file ? step.line : null);
 
 /** Builds an element. Text always goes in as text, never as HTML. */
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -75,11 +84,12 @@ const lineAt = (offset: number) => editor.value.slice(0, offset).split("\n").len
 function paintSource(): void {
   const text = editor.value;
   const marks: (Range & { className: string })[] = [];
-  const line = currentStep()?.line;
+  const line = lineHere(currentStep());
   const running = line ? lineRange(line) : null;
   if (running) marks.push({ ...running, className: "step" });
   if (hovered) marks.push({ ...hovered, className: "hover" });
-  if (compiled.error) {
+  // An error in a drawer file is not on this page's lines.
+  if (compiled.error && !compiled.error.span.file) {
     const broken = lineRange(compiled.error.span.line);
     // An error at the end of the file may sit on an empty line, so take the line before.
     const shown = broken && broken.end > broken.start ? broken : lineRange(compiled.error.span.line - 1);
@@ -159,7 +169,8 @@ function treeView(node: Record<string, unknown>, field = ""): HTMLElement {
 
 /** The generated code, with the source line each JavaScript line translates in the margin. */
 function jsView(js: string, lineMap: CompileResult["lineMap"]): Node[] {
-  const source = new Map(lineMap.map((entry) => [entry.jsLine, entry.sourceLine]));
+  // Lines of the drawer's classes are not linked to the source on screen.
+  const source = new Map(lineMap.filter((entry) => !entry.file).map((entry) => [entry.jsLine, entry.sourceLine]));
   return js.trimEnd().split("\n").map((text, index) => {
     const line = source.get(index + 1);
     const row = element("div", "js-line", element("span", "number", line ? String(line) : ""), element("code", "", text));
@@ -209,7 +220,7 @@ function paintStage(): void {
   const from = editor.selectionStart;
   const to = editor.selectionEnd;
   const watching = document.activeElement === editor;
-  const line = currentStep()?.line;
+  const line = lineHere(currentStep());
   let innermost: { target: HTMLElement; size: number }[] = [];
 
   for (const target of stage.querySelectorAll<HTMLElement>("[data-start]")) {
@@ -451,8 +462,10 @@ function renderRun(): void {
     byId<HTMLButtonElement>(id).disabled = !step || disabled;
   }
 
-  const text = step?.line ? editor.value.split("\n")[step.line - 1]?.trim() : null;
-  byId("now").textContent = !step ? "" : step.line ? `${step.line}: ${text}` : "끝";
+  const lines = step?.file ? (drawerFiles.find((f) => f.name === step.file)?.source ?? "") : editor.value;
+  const text = step?.line ? lines.split("\n")[step.line - 1]?.trim() : null;
+  const place = step?.file ? `서랍 ${step.file} ${step?.line}` : String(step?.line);
+  byId("now").textContent = !step ? "" : step.line ? `${place}: ${text}` : "끝";
   // Before the last step only what had been printed by then; at the last, everything.
   const last = !!trace && position >= count - 1;
   byId("output").textContent = trace ? (last ? trace.output : trace.output.slice(0, step?.printed ?? 0)).join("\n") : "";
@@ -485,7 +498,7 @@ function renderRun(): void {
 function goTo(index: number): void {
   if (!trace) return;
   position = Math.max(0, Math.min(index, trace.steps.length - 1));
-  const line = currentStep()?.line;
+  const line = lineHere(currentStep());
   if (line) {
     const height = parseFloat(getComputedStyle(editor).lineHeight);
     const top = (line - 1) * height;
@@ -519,7 +532,7 @@ function finished(result: RunResult, then: () => void): void {
  * `then` gets to show the result: the first step, or the last.
  */
 function start(then: () => void = () => goTo(Infinity)): void {
-  const traced = compile(editor.value, { trace: true });
+  const traced = compile(editor.value, { trace: true, ...options() });
   if (!traced.js) return;
   stopRun();
   pause();
@@ -576,7 +589,7 @@ function refresh(): void {
   playing = null;
   trace = null;
   position = 0;
-  compiled = compile(editor.value);
+  compiled = compile(editor.value, options());
   hovered = null;
   byId("error").textContent = compiled.error?.message ?? "";
   const level = readLevel(editor.value);
@@ -585,7 +598,8 @@ function refresh(): void {
   renderStage();
   renderRun();
   byId("run-error").textContent = "";
-  byId("status").textContent = compiled.js ? "실행하면 한 걸음씩 볼 수 있어요." : "오류를 고치면 실행할 수 있어요.";
+  const drawerNote = withDrawer ? ` 서랍(${drawerFiles.map((f) => f.name.replace(".kt", "")).join(", ")})과 함께 컴파일해요.` : "";
+  byId("status").textContent = (compiled.js ? "실행하면 한 걸음씩 볼 수 있어요." : "오류를 고치면 실행할 수 있어요.") + drawerNote;
 }
 
 editor.addEventListener("input", refresh);
@@ -648,7 +662,9 @@ levelList.addEventListener("change", () => {
 async function loadExamples(): Promise<void> {
   const response = await fetch("./examples.json");
   if (!response.ok) throw new Error(`examples.json: ${response.status}`);
-  const examples = (await response.json()) as Example[];
+  const loaded = (await response.json()) as { examples: Example[]; drawer: DrawerFile[] };
+  const examples = loaded.examples;
+  drawerFiles = loaded.drawer;
   const groups = new Map<string, HTMLOptGroupElement>();
   for (const { name, title, group, level } of examples) {
     let list = groups.get(group);
@@ -662,7 +678,9 @@ async function loadExamples(): Promise<void> {
   // The options keep the order of the list, so an option's index is its example's.
   exampleList.replaceChildren(...groups.values());
   const show = () => {
-    editor.value = examples[exampleList.selectedIndex]?.source ?? "";
+    const example = examples[exampleList.selectedIndex];
+    editor.value = example?.source ?? "";
+    withDrawer = example?.drawer ?? false;
     editor.scrollTop = 0;
     refresh();
   };

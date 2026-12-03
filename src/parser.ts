@@ -17,20 +17,18 @@ const describe = (token: Token): string => {
 };
 
 /** Token[] → AST by recursive descent. `source` is needed to parse the expressions inside strings. */
-export function parse(tokens: Token[], source: string): Program {
-  return new Parser(tokens, source).program();
+export function parse(tokens: Token[], source: string, positions = new Positions(source)): Program {
+  return new Parser(tokens, source, positions).program();
 }
 
 class Parser {
   private pos = 0;
-  private readonly positions: Positions;
 
   constructor(
     private readonly tokens: Token[],
     private readonly source: string,
-  ) {
-    this.positions = new Positions(source);
-  }
+    private readonly positions: Positions,
+  ) {}
 
   private peek(ahead = 0): Token {
     return this.tokens[Math.min(this.pos + ahead, this.tokens.length - 1)]!;
@@ -763,7 +761,7 @@ class Parser {
           else if (raw[j] === "}" && --depth === 0) break;
           else if (raw[j] === '"') j = skipString(raw, j);
         }
-        const inner = new Parser(lex(this.source, { start: base + i + 2, end: base + j }, this.positions), this.source);
+        const inner = new Parser(lex(this.source, { start: base + i + 2, end: base + j }, this.positions), this.source, this.positions);
         if (inner.at("EOF")) {
           throw new MajungError("parse", this.positions.span(base + open, base + j + 1), "M-PARSE-001", "${ } 안에 식이 와야 해요.");
         }

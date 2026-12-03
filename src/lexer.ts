@@ -51,7 +51,11 @@ const isNonAsciiLetter = (c: string | undefined) => c !== undefined && c > "\u00
 /** Line and column for every offset, computed once per source. */
 export class Positions {
   private readonly lineStarts: number[] = [0];
-  constructor(readonly source: string) {
+  constructor(
+    readonly source: string,
+    /** The drawer file this source is, if it is one. */
+    readonly file?: string,
+  ) {
     for (let i = 0; i < source.length; i++) if (source[i] === "\n") this.lineStarts.push(i + 1);
   }
   span(start: number, end: number): Span {
@@ -62,7 +66,9 @@ export class Positions {
       if (this.lineStarts[mid]! <= start) low = mid;
       else high = mid - 1;
     }
-    return { line: low + 1, column: start - this.lineStarts[low]! + 1, start, end };
+    const span: Span = { line: low + 1, column: start - this.lineStarts[low]! + 1, start, end };
+    if (this.file !== undefined) span.file = this.file;
+    return span;
   }
 }
 

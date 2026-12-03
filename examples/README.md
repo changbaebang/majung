@@ -48,19 +48,31 @@
 | [d09_min_heap.kt](data-structures/d09_min_heap.kt) | 8 | 힙 | 리스트를 품은 컴포지션 |
 | [d10_lambda_priority_queue.kt](data-structures/d10_lambda_priority_queue.kt) | 10 | 우선순위 큐 | 람다, `filter`/`map`, `PriorityQueue` |
 
+## 내 자료구조 서랍 (`drawer/`)
+
+문제를 풀 때 바로 꺼내 쓰는 기본 자료구조예요. 처음 것은 마중이 주고, 학생이 고쳐 가며 씁니다. 안에는 Kotlin 표준 컬렉션을 품고 있고, 무엇을 `open`으로 열어 둘지는 학생이 정해요([DESIGN 13절](../docs/DESIGN.md)).
+
+| 파일 | 레벨 | 무엇 | 품고 있는 것 |
+|---|---|---|---|
+| [Stack.kt](drawer/Stack.kt) | 8 | `open class Stack<T>`: `push`, `pop`, `peek`, `isEmpty`, `size` | `ArrayDeque` |
+| [Queue.kt](drawer/Queue.kt) | 8 | `open class Queue<T>`: `enqueue`, `dequeue`, `peek`, `isEmpty`, `size` | `ArrayDeque` |
+| [Grid.kt](drawer/Grid.kt) | 8 | `open class Grid<T>(rows, cols, fill)`: `inside`, `get`, `set` | 줄마다 `MutableList` |
+| [Table.kt](drawer/Table.kt) | 8 | `open class Table<K, V>`: `put`, `has`, `getOr`, `keys`, `size` | `MutableMap` |
+| [Counter.kt](drawer/Counter.kt) | 8 | `open class Counter<K> : Table<K, Int>`: `add`, `countOf` | (`Table`을 이어받음) |
+
 ## 알고리즘 문제 (`problems/`)
 
-문제는 모두 새로 쓴 것입니다. 같은 유형을 더 연습하고 싶으면 "비슷한 유형"에 적힌 문제를 찾아보세요.
+문제는 모두 새로 쓴 것입니다. 같은 유형을 더 연습하고 싶으면 "비슷한 유형"에 적힌 문제를 찾아보세요. **모든 문제는 서랍의 자료구조를 이어받은 내 자료구조로 풉니다.** 마중과 Kotlin 모두 서랍과 함께 컴파일해요(`kotlinc examples/drawer/*.kt p01_brackets.kt`, `bun run majung run p01_brackets.kt --drawer examples/drawer`).
 
 | 파일 | 레벨 | 핵심 자료구조 | 비슷한 유형 |
 |---|---|---|---|
-| [p01_brackets.kt](problems/p01_brackets.kt) | 5 | 스택 | LeetCode 20. Valid Parentheses |
-| [p02_warmer_day.kt](problems/p02_warmer_day.kt) | 5 | 단조 스택 | LeetCode 739. Daily Temperatures |
-| [p03_recent_visitors.kt](problems/p03_recent_visitors.kt) | 5 | 큐 | LeetCode 933. Number of Recent Calls |
-| [p04_two_items.kt](problems/p04_two_items.kt) | 8 | 맵 | LeetCode 1. Two Sum |
-| [p05_maze_bfs.kt](problems/p05_maze_bfs.kt) | 5 | 큐 (BFS) | LeetCode 1926. Nearest Exit from Entrance in Maze |
-| [p06_islands.kt](problems/p06_islands.kt) | 5 | 재귀 (DFS) | LeetCode 200. Number of Islands |
-| [p07_top_k.kt](problems/p07_top_k.kt) | 10 | 맵 + 정렬 | LeetCode 347. Top K Frequent Elements |
+| [p01_brackets.kt](problems/p01_brackets.kt) | 8 | 스택 (`BracketStack : Stack<Char>`) | LeetCode 20. Valid Parentheses |
+| [p02_warmer_day.kt](problems/p02_warmer_day.kt) | 8 | 단조 스택 (`WaitingDays : Stack<Int>`) | LeetCode 739. Daily Temperatures |
+| [p03_recent_visitors.kt](problems/p03_recent_visitors.kt) | 8 | 큐 (`RecentCounter : Queue<Int>`) | LeetCode 933. Number of Recent Calls |
+| [p04_two_items.kt](problems/p04_two_items.kt) | 8 | 표 (`PriceBook : Table<Int, Int>`) | LeetCode 1. Two Sum |
+| [p05_maze_bfs.kt](problems/p05_maze_bfs.kt) | 8 | 큐와 격자, BFS (`DistanceGrid : Grid<Int>`) | LeetCode 1926. Nearest Exit from Entrance in Maze |
+| [p06_islands.kt](problems/p06_islands.kt) | 8 | 격자와 재귀, DFS (`VisitedGrid : Grid<Boolean>`) | LeetCode 200. Number of Islands |
+| [p07_top_k.kt](problems/p07_top_k.kt) | 10 | 세는 표 + 정렬 (`WordCounter : Counter<String>`) | LeetCode 347. Top K Frequent Elements |
 
 ## 예제 쓰는 규칙
 

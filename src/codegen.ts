@@ -2,7 +2,8 @@ import type { ConcatPart, IrBranch, IrExpr, IrProgram, IrStmt } from "./ir.ts";
 import { RUNTIME } from "./runtime.ts";
 
 /** One line of the generated JavaScript and the source line it came from. */
-export type LineMapEntry = { jsLine: number; sourceLine: number };
+/** A JavaScript line and the source line it came from; `file` when that is a drawer file. */
+export type LineMapEntry = { jsLine: number; sourceLine: number; file?: string };
 
 export type Generated = { js: string; lineMap: LineMapEntry[] };
 
@@ -39,6 +40,14 @@ export function generate(program: IrProgram, trace = false): Generated {
   }
   lines.push("})();", "__mj.end();", "");
   return { js: lines.join("\n"), lineMap };
+}
+
+/**
+ * Where a run error points, as the runtime's (line, column) arguments. In a drawer file the
+ * "line" names the file too, so the message reads "Stack.kt 12:5 run ...".
+ */
+function place(span: IrStmt["span"]): string {
+  return span.file ? `${JSON.stringify(`${span.file} ${span.line}`)}, ${span.column}` : `${span.line}, ${span.column}`;
 }
 
 /** A variable the step view shows: its Kotlin name and type. */
@@ -85,9 +94,16 @@ class Writer {
   }
 
   private line(text: string, sourceLine?: number): void {
-    if (sourceLine !== undefined && this.lineMap) this.lineMap.push({ jsLine: this.lines.length + 1, sourceLine });
+    if (sourceLine !== undefined && this.lineMap) {
+      const entry: LineMapEntry = { jsLine: this.lines.length + 1, sourceLine };
+      if (this.file !== undefined) entry.file = this.file;
+      this.lineMap.push(entry);
+    }
     this.lines.push(text);
   }
+
+  /** The drawer file of the statement being written, if any. */
+  private file: string | undefined;
 
   statements(stmts: IrStmt[], indent: string): void {
     for (const stmt of stmts) this.statement(stmt, indent);
@@ -96,8 +112,10 @@ class Writer {
   private statement(stmt: IrStmt, indent: string): void {
     const at = stmt.span.line;
     const inner = indent + "  ";
+    this.file = stmt.span.file;
     if (this.trace && stmt.kind !== "Function" && stmt.kind !== "Class" && stmt.kind !== "Block") {
-      this.line(`${indent}__mj.trace(${at}, ${this.visible()});`);
+      const file = stmt.span.file ? `, ${JSON.stringify(stmt.span.file)}` : "";
+      this.line(`${indent}__mj.trace(${at}, ${this.visible()}${file});`);
     }
     switch (stmt.kind) {
       case "Declare":
@@ -115,14 +133,14 @@ class Writer {
       case "SetIndex":
         if (stmt.of === "map") return this.line(`${indent}__mj.maps.put(${this.expr(stmt.object)}, ${this.expr(stmt.index)}, ${this.expr(stmt.value)});`, at);
         return this.line(
-          `${indent}__mj.set(${this.expr(stmt.object)}, ${this.expr(stmt.index)}, ${this.expr(stmt.value)}, ${stmt.span.line}, ${stmt.span.column});`,
+          `${indent}__mj.set(${this.expr(stmt.object)}, ${this.expr(stmt.index)}, ${this.expr(stmt.value)}, ${place(stmt.span)});`,
           at,
         );
       case "ForEach": {
         if (stmt.of !== "string") {
           // The runtime checks what is gone over is not changed meanwhile, as Kotlin's iterators do.
           const each = stmt.of === "list" ? "each" : "eachOf";
-          this.line(`${indent}for (const ${jsName(stmt.name)} of __mj.${each}(${this.expr(stmt.over)}, ${stmt.span.line}, ${stmt.span.column})) {`, at);
+          this.line(`${indent}for (const ${jsName(stmt.name)} of __mj.${each}(${this.expr(stmt.over)}, ${place(stmt.span)})) {`, at);
         } else {
           // A String is gone over one UTF-16 unit at a time, like Kotlin's Char.
           const n = ++this.loops;
@@ -193,7 +211,7 @@ class Writer {
         // The range is worked out once, in the loop's own names, before the body sees the Kotlin name.
         const n = ++this.loops;
         const [i, end, step] = [`$i${n}`, `$end${n}`, `$step${n}`];
-        const check = (e: IrExpr) => `__mj.step(${this.expr(e)}, ${e.span.line}, ${e.span.column})`;
+        const check = (e: IrExpr) => `__mj.step(${this.expr(e)}, ${place(e.span)})`;
         const init = [`let ${i} = ${this.expr(stmt.start)}`, `${end} = ${this.expr(stmt.end)}`];
         if (stmt.step) init.push(`${step} = ${check(stmt.step)}`);
         const test = { up: "<=", upUntil: "<", down: ">=" }[stmt.direction];
@@ -208,7 +226,7 @@ class Writer {
 
   /** A function or method body, counted so a recursion that never stops ends as StackOverflowError. */
   private body(label: string, span: IrStmt["span"], body: IrStmt[], indent: string, params: Seen[]): void {
-    this.line(`${indent}__mj.enter(${JSON.stringify(label)}, ${span.line}, ${span.column});`);
+    this.line(`${indent}__mj.enter(${JSON.stringify(label)}, ${place(span)});`);
     this.line(`${indent}try {`);
     // A function sees its own parameters and variables, not the script's.
     const outer = this.scopes;
@@ -245,7 +263,7 @@ class Writer {
   }
 
   expr(e: IrExpr): string {
-    const at = `${e.span.line}, ${e.span.column}`;
+    const at = place(e.span);
     const binary = (op: string) => {
       const { left, right } = e as { left: IrExpr; right: IrExpr };
       return `${this.operand(left)} ${op} ${this.operand(right)}`;
