@@ -297,13 +297,13 @@ PR 하나가 한 단계다. 사람이 머지한 뒤 다음 단계를 시작한�
 
 ELOS의 `A := STACK()`, `S : TEMPLATE : STACK`, `PUSH`/`POP`/`TOP`을 Kotlin 문법으로 옮긴 것이기도 하다.
 
-### 자료구조와 연결 (제안: D-113)
+### 자료구조와 연결 (D-113, D-120)
 
 | 마중 | 연결되는 Kotlin | 교과서 연산 → Kotlin |
 | ---- | --------------- | -------------------- |
 | `Stack<T>()` | `ArrayDeque<T>` | `push(x)` → `addLast(x)`, `pop()` → `removeLast()`, `top()` → `last()` |
 | `Queue<T>()` | `ArrayDeque<T>` | `enqueue(x)` → `addLast(x)`, `dequeue()` → `removeFirst()`, `front()` → `first()` |
-| `Grid<T>(rows, cols, fill)` | `MutableList<MutableList<T>>` | `get(r, c)` → `cells[r][c]`, `set(r, c, v)` → `cells[r][c] = v`, `inside(r, c)` |
+| `Grid<T>(rows, cols, fill)` | `MutableList<MutableList<T>>` | `get(r, c)` → `items[r][c]`, `set(r, c, v)` → `items[r][c] = v`, `inside(r, c)` |
 | `Table<K, V>()` | `MutableMap<K, V>` (`mutableMapOf`) | `put(k, v)` → `map[k] = v`, `getOr(k, d)` → `getOrDefault(k, d)`, `has(k)` → `containsKey(k)`, `remove(k)`, `keys()` |
 | `Counter<K>()` | `MutableMap<K, Int>` | `add(k)` → `map[k] = map.getOrDefault(k, 0) + 1`, `count(k)` → `getOrDefault(k, 0)`, `keys()` |
 | `Heap<T>()`, `Heap<T>(compareBy { ... })` | `java.util.PriorityQueue<T>` | `push(x)` → `add(x)`, `pop()` → `poll()`, `top()` → `peek()` |
@@ -318,20 +318,22 @@ Kotlin의 `ArrayDeque`는 상속이 막혀(final) 있어서, 틀로 만든 `SumS
 // 마중 Stack ↔ Kotlin ArrayDeque
 open class Stack<T> {
     protected val items = ArrayDeque<T>()
-    open fun push(x: T) { items.addLast(x) }   // push = addLast
-    open fun pop(): T = items.removeLast()      // pop = removeLast
-    open fun top(): T = items.last()            // top = last
-    open fun size(): Int = items.size
-    open fun isEmpty(): Boolean = items.isEmpty()
-    override fun toString(): String = items.toString()
+    open fun push(x: T) { items.addLast(x) }                  // push = addLast
+    open fun pop(): T { return items.removeLast() }           // pop = removeLast
+    open fun top(): T { return items.last() }                 // top = last
+    open fun size(): Int { return items.size }
+    open fun isEmpty(): Boolean { return items.isEmpty() }
+    override fun toString(): String { return "$items" }
 }
 ```
+
+- 연결 클래스도 학생이 배우는 마중 문법으로 쓴다(블록 몸통, 문자열 템플릿). 예외는 둘뿐이고 연결 클래스 안에서만 쓴다(D-118): `Heap`의 기본값 매개변수 `order: Comparator<T>? = null`과 `Grid`의 `MutableList(rows) { MutableList(cols) { fill } }`.
 
 - 연결 클래스는 마중 안에 Kotlin 소스로 하나씩 둔다(`src/structures/*.kt`). 마중은 이것을 자기 파이프라인으로 JavaScript로 바꿔 브라우저에서 돌리고, Kotlin 출력에는 쓴 것만 그대로 붙인다. 소스가 하나라 두 쪽의 동작이 같다.
 - 연결 클래스 안에서만 Kotlin 컬렉션(`ArrayDeque`, `mutableMapOf`, `PriorityQueue`)을 쓴다. 학생 코드에서는 쓰지 않는다(D-114).
 - 틀은 평범한 Kotlin 상속이다: `class SumStack : Stack<Int>() { override fun push(x: Int) { sum += x; super.push(x) } }`.
 
-### 레벨 (제안: D-115)
+### 레벨 (D-115)
 
 | 레벨 | 열리는 것 | 바뀌는 것 |
 | ---- | --------- | --------- |
@@ -342,10 +344,12 @@ open class Stack<T> {
 
 `listOf`, `mutableListOf`는 값을 담는 목록으로 그대로 쓴다(D-104처럼).
 
-### 출력, 그림, Kotlin 탭 (제안: D-116)
+### 출력, 그림, Kotlin 탭 (D-116, D-121)
 
 - `println(stack)`은 연결된 Kotlin 컬렉션처럼 `[1, 2, 3]`으로 나온다(스택은 오른쪽이 맨 위, 큐는 왼쪽이 맨 앞). `Heap`은 출력하지 않는다(안의 차례가 꺼내는 차례와 다르다, D-80).
 - 한 걸음 실행의 그림은 타입을 안다: `Stack`은 세로로 쌓고 "맨 위", `Queue`는 가로로 "앞·뒤", `Table`은 표, `Grid`는 격자, `Heap`은 나무 모양.
+- 학생이 마중 자료구조와 같은 이름의 클래스를 직접 만들면 그 클래스가 자리를 차지하고, 연결 클래스는 들어가지 않는다(D-119). 스택을 처음부터 만들어 보는 예제가 그대로 남는다.
+- Kotlin 파일은 학생 파일의 맨 위 주석, `import`, 쓴 연결 클래스, 나머지 소스 차례다(D-121). 레벨 1–4의 `.kts`도 같다.
 - 컴파일 과정에 "Kotlin" 탭을 더한다. 학생 코드와 쓴 연결 클래스를 합친 `.kt` 파일 하나로, 내려받아 IntelliJ나 kotlinc에서 그대로 돈다(D-111). CI는 모든 예제의 Kotlin 출력을 kotlinc로 돌려 `// 출력:`과 비교한다.
 
 ### 바뀌는 것
