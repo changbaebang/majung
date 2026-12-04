@@ -32,6 +32,7 @@
 | [s08_map_set_order.kt](semantics/s08_map_set_order.kt) | 8 | `in`의 계산 순서, `keys`는 맵을 들여다보는 창, 도는 중 맵·집합 바꾸기, `values ==`, `0.0`과 `-0.0` 원소 |
 | [s09_null.kt](semantics/s09_null.kt) | 9 | null 출력, 상자에 담긴 `Int?`/`Double?`의 `==`, `?.`와 `?:`가 오른쪽을 계산하는 때, null 검사, `[1, null, 3]`, 맵의 `get`/`remove`, `var cur = head`의 타입 |
 | [s10_lambdas.kt](semantics/s10_lambdas.kt) | 10 | 컬렉션 함수, `sumOf`의 넘침, `count()`, `take`, `forEach`로 바깥 변수 바꾸기, `repeat`, 안정 정렬, 람다 안의 람다, `PriorityQueue`에서 같은 우선순위의 차례, 빈 큐의 `poll()` |
+| [s11_structures.kt](semantics/s11_structures.kt) | 10 | 마중 자료구조의 출력(원소의 `toString`, 겹친 스택), `keys()`는 그때의 목록, `Counter`의 키 차례, `Grid`의 줄, 빈 `Heap`의 `pop`/`top`이 주는 null, 같은 기준의 `Heap` 차례 |
 
 ## 마중 자료구조 (`structures/`)
 
