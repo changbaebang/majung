@@ -81,6 +81,8 @@ export type MethodInfo = FunInfo & {
   abstract: boolean;
   js: string;
   decl: FunDecl;
+  /** A 마중 structure's method that returns what a Java method gives, unchecked (Heap's pop, top; D-120). */
+  unchecked?: boolean;
 };
 
 /** A class or an interface the program declares. */
@@ -143,6 +145,16 @@ const NO_FACTS = { t: [] as Variable[], f: [] as Variable[] };
  * Checks that the program uses only what its level opens (level check) and follows
  * Kotlin's typing rules (type check) (D-18).
  */
+/** `return items.poll()`: a method whose one statement returns what a Java method gives (Heap.kt). */
+function returnsJavaValue(decl: FunDecl): boolean {
+  const only = decl.body?.body.length === 1 ? decl.body.body[0] : undefined;
+  const value = only?.kind === "Return" ? only.value : null;
+  return value?.kind === "Call" && value.callee.kind === "Member" && ["poll", "peek"].includes(value.callee.name.text);
+}
+
+/** Kotlin's types that are kept unboxed, so a null cannot stay in them. */
+const PRIMITIVES = new Set(["Int", "Double", "Boolean", "Char"]);
+
 export function check(program: Program, level: number): CheckResult {
   return new Checker(level).program(program);
 }
@@ -576,6 +588,7 @@ class Checker {
           abstract,
           js,
           decl: member,
+          ...(inStructure(member.span.file) && returnsJavaValue(member) ? { unchecked: true } : {}),
         });
       }
     });
@@ -1233,7 +1246,8 @@ class Checker {
       );
     }
     const written = decl.type ? this.typeRef(decl.type) : undefined;
-    const initType = this.expr(decl.init, written);
+    // `val x = heap.pop()` with Int is an Int at once (D-120); a String stays a T!.
+    const initType = written ? this.expr(decl.init, written) : this.unboxedNow(decl.init, this.expr(decl.init));
     if (!written && initType.kind === "Null") {
       this.fail(decl.init.span, "M-NULL-002", `null만으로는 ${name}의 타입을 알 수 없어요. ${decl.mutable ? "var" : "val"} ${name}: Node? = null처럼 타입을 적어요.`);
     }
@@ -1316,7 +1330,11 @@ class Checker {
   /** A method's parameter and return types on a receiver. */
   private methodOn(method: MethodInfo, receiver: Type): { params: FunInfo["params"]; returns: Type } {
     const bind = this.bindingsFor(receiver, method.owner);
-    return { params: method.params.map((p) => ({ name: p.name, type: substitute(p.type, bind) })), returns: substitute(method.returns, bind) };
+    const returns = substitute(method.returns, bind);
+    return {
+      params: method.params.map((p) => ({ name: p.name, type: substitute(p.type, bind) })),
+      returns: method.unchecked && !canBeNull(returns) ? { kind: "Nullable", of: returns, platform: true, generic: true } : returns,
+    };
   }
 
   /** A property of the class being checked, used by its name alone (Kotlin's implicit `this.`). */
@@ -1630,16 +1648,29 @@ class Checker {
     if (value.kind !== "Nullable" || !value.platform || canBeNull(target)) return;
     // Heap's `return items.poll()` gives T, which Kotlin does not check: what follows is the caller's (D-120).
     if (inStructure(expr.span.file) && target.kind === "TypeParam") return;
-    const unboxed = ["Int", "Double", "Boolean", "Char"].includes(target.kind);
-    if (how === "decl" || (how === "unbox" && unboxed)) {
+    const unboxed = PRIMITIVES.has(target.kind);
+    // Heap's T is not checked when it goes into a variable of a written type (D-120): only an Int, Double, ... is.
+    if ((how === "decl" && (!value.generic || unboxed)) || (how === "unbox" && unboxed)) {
       this.result.nullChecks.add(expr);
       return;
     }
     this.fail(
       expr.span,
       "M-NULL-003",
-      `이 값은 PriorityQueue가 비어 있으면 null이에요. val x: ${typeName(value.of)}? = ...처럼 받아 null인지 검사한 다음 넘겨요.`,
+      `이 값은 ${value.generic ? "Heap이" : "PriorityQueue가"} 비어 있으면 null이에요. val x: ${typeName(value.of)}? = ...처럼 받아 null인지 검사한 다음 넘겨요.`,
     );
+  }
+
+  /**
+   * A value of Heap's pop or top whose T is Int, Double, Char or Boolean: Kotlin takes it as that
+   * type at once, so a null fails right there (D-120). The value, checked, has the plain type.
+   */
+  private unboxedNow(expr: Expr, type: Type): Type {
+    if (type.kind === "Nullable" && type.generic && PRIMITIVES.has(type.of.kind)) {
+      this.result.nullChecks.add(expr);
+      return type.of;
+    }
+    return type;
   }
 
   /** A value that must not be null here, as an operand of + or <, or a condition. A platform value gets a check. */
@@ -1707,7 +1738,7 @@ class Checker {
         const inserts = expr.parts.filter((part) => part.kind === "Insert");
         if (inserts.length > 0) this.need("templates", inserts[0]!.span, "문자열 안의 $");
         for (const part of inserts) {
-          if (part.kind === "Insert") this.printable(this.expr(part.expr), part.expr.span);
+          if (part.kind === "Insert") this.printable(this.unboxedNow(part.expr, this.expr(part.expr)), part.expr.span);
         }
         return STRING;
       }
@@ -1774,7 +1805,14 @@ class Checker {
           return this.logic(expr.op, left, right, expr.span);
         }
         if (expr.op === "==" || expr.op === "!=") {
-          return this.compare(expr.op, this.expr(expr.left), this.expr(expr.right), expr.span);
+          const left = this.expr(expr.left);
+          const right = this.expr(expr.right);
+          for (const [side, type, other] of [[expr.left, left, right], [expr.right, right, left]] as const) {
+            if (type.kind === "Nullable" && type.generic && other.kind === "Null") {
+              this.fail(side.span, "M-NULL-005", "Heap이 비었는지는 꺼낸 값을 null과 비교하지 말고 isEmpty()로 확인해요.");
+            }
+          }
+          return this.compare(expr.op, this.unboxedNow(expr.left, left), this.unboxedNow(expr.right, right), expr.span);
         }
         const left = this.operand(expr.left);
         const right = this.operand(expr.right);
@@ -2027,7 +2065,7 @@ class Checker {
       const count = builtin.minArgs === builtin.maxArgs ? `${builtin.minArgs}개` : `${builtin.minArgs}~${builtin.maxArgs}개`;
       this.fail(call.span, "M-CALL-001", `${name}에는 값을 ${count} 넣어요. 지금은 ${call.args.length}개예요.`);
     }
-    for (const arg of call.args) this.printable(this.expr(arg), arg.span);
+    for (const arg of call.args) this.printable(this.unboxedNow(arg, this.expr(arg)), arg.span);
     return builtin.returns;
   }
 

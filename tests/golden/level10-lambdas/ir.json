@@ -735,6 +735,7 @@
                         "type": "String!",
                         "span": "26:17 664-672"
                       },
+                      "from": "PriorityQueue",
                       "type": "String!",
                       "span": "26:17 664-672"
                     },

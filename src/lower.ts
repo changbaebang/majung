@@ -78,7 +78,10 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
   /** Every expression, with a null check where check asked for one (a platform value used as non-null). */
   const expr = (node: Expr): IrExpr => {
     const value = exprOf(node);
-    return checked.nullChecks.has(node) ? { kind: "NotNull", value, type: value.type, span: node.span } : value;
+    if (!checked.nullChecks.has(node)) return value;
+    const type = checked.types.get(node);
+    const from = type?.kind === "Nullable" && type.generic ? "Heap" : "PriorityQueue";
+    return { kind: "NotNull", value, from, type: value.type, span: node.span };
   };
 
   const NULL = (span: IrExpr["span"]): IrExpr => ({ kind: "Null", type: "Nothing?", span });

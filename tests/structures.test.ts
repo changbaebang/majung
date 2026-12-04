@@ -99,3 +99,27 @@ test("popping an empty Stack is Kotlin's NoSuchElementException, inside the link
   const source = "// 레벨 4\nval s: Stack<Int> = Stack<Int>()\ns.pop()\n";
   expect(go(source).error).toMatch(/^마중\/Stack\.kt 7:\d+ run NoSuchElementException: /);
 });
+
+// D-120: where a null from an empty Heap fails, as kotlinc 2.1 showed (examples/semantics/s11_structures.kt
+// pins the cases that do not fail). An Int, Double, Char or Boolean fails as soon as it is used as one.
+const emptyHeap = (body: string) => go(`// 레벨 10\nfun main() {\n    val ints = Heap<Int>()\n    val strs = Heap<String>()\n    println("start")\n    ${body}\n    println("end")\n}\n`);
+
+test("a null Int from an empty Heap fails where it is used as an Int", () => {
+  const heap = "run NullPointerException: 값이 null이에요. Heap이 비어 있지 않은지 먼저 확인해 보세요.";
+  for (const body of ["println(ints.pop())", "val x = ints.pop()", "val x: Int = ints.pop()", 'println("${ints.pop()}")', "println(ints.pop() + 1)", "println(ints.pop() == 3)"]) {
+    const result = emptyHeap(body);
+    expect(result.output).toEqual(["start"]);
+    expect(result.error).toEndWith(heap);
+  }
+});
+
+test("a null String from an empty Heap is printed as null", () => {
+  expect(emptyHeap("println(strs.top())\n    val s = strs.pop()\n    println(s)")).toEqual({ error: null, output: ["start", "null", "null", "end"] });
+});
+
+test("where Kotlin lets a null from Heap in unchecked, 마중 asks for a check", () => {
+  const ask = (type: string) => `check M-NULL-003: 이 값은 Heap이 비어 있으면 null이에요. val x: ${type}? = ...처럼 받아 null인지 검사한 다음 넘겨요.`;
+  expect(emptyHeap("val s: String = strs.pop()").error).toEndWith(ask("String"));
+  expect(emptyHeap("val xs = mutableListOf<Int>()\n    xs.add(ints.pop())").error).toEndWith(ask("Int"));
+  expect(emptyHeap("println(ints.pop() == null)").error).toBe("6:13 check M-NULL-005: Heap이 비었는지는 꺼낸 값을 null과 비교하지 말고 isEmpty()로 확인해요.");
+});
