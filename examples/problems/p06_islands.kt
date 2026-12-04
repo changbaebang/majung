@@ -1,5 +1,5 @@
 // 문제: 섬은 몇 개?
-// 레벨 8 · 자료구조: 격자와 재귀 (깊이 우선 탐색, DFS) · 서랍: Grid
+// 레벨 8 · 자료구조: 격자와 재귀 (깊이 우선 탐색, DFS) · 마중 자료구조: Grid
 // 비슷한 유형: LeetCode 200. Number of Islands
 //
 // 지도가 글자로 주어져요. 1은 땅, 0은 바다예요.
@@ -9,7 +9,7 @@
 // 생각해 보기: 아직 안 가 본 땅을 찾으면 섬 하나를 찾은 거예요.
 // 그 섬에 붙은 땅을 모두 "가 봤음"으로 칠해 두면 같은 섬을 두 번 세지 않아요.
 
-// 서랍의 Grid를 이어받아, 가 본 땅을 칠해 두는 격자예요.
+// 마중 Grid를 이어받아, 가 본 땅을 칠해 두는 격자예요.
 class VisitedGrid(rows: Int, cols: Int) : Grid<Boolean>(rows, cols, false) {
     // (r, c)에서 시작해 붙어 있는 땅을 모두 칠해요.
     fun paint(map: List<String>, r: Int, c: Int) {

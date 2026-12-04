@@ -3,19 +3,19 @@
 // 일어나는 순서는?
 
 fun main() {
-    val circle = ArrayDeque<Int>()
+    val circle = Queue<Int>()
     for (i in 1..7) {
-        circle.addLast(i)
+        circle.enqueue(i)
     }
 
     val order = mutableListOf<Int>()
-    while (circle.isNotEmpty()) {
+    while (!circle.isEmpty()) {
         // 앞의 두 사람은 맨 뒤로 보내고
         for (j in 1..2) {
-            circle.addLast(circle.removeFirst())
+            circle.enqueue(circle.dequeue())
         }
         // 세 번째 사람이 일어나요
-        order.add(circle.removeFirst())
+        order.add(circle.dequeue())
     }
     println(order)
 }

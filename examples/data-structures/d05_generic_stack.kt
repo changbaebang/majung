@@ -1,15 +1,17 @@
 // 레벨 8: 제네릭 — 무엇이든 담는 스택
 // <T>는 "안에 담을 것의 종류"를 나중에 정하겠다는 표시예요.
+// 마중에도 Stack이 있지만, 여기서는 목록으로 직접 만들어 봐요.
+// 같은 이름의 클래스를 직접 만들면 마중 Stack 대신 내 것이 쓰여요.
 
 open class Stack<T> {
-    private val items = ArrayDeque<T>()
+    private val items = mutableListOf<T>()
 
     open fun push(x: T) {
-        items.addLast(x)
+        items.add(x)
     }
 
     open fun pop(): T {
-        return items.removeLast()
+        return items.removeAt(items.size - 1)
     }
 
     fun top(): T {

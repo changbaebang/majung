@@ -19,9 +19,9 @@
             "kind": "Local",
             "name": "value",
             "type": "Int",
-            "span": "4:16 56-61"
+            "span": "2:16 24-29"
           },
-          "span": "4:12 52-66"
+          "span": "2:12 20-34"
         },
         {
           "field": "$next",
@@ -31,13 +31,13 @@
             "kind": "Local",
             "name": "next",
             "type": "Node?",
-            "span": "4:32 72-76"
+            "span": "2:32 40-44"
           },
-          "span": "4:28 68-83"
+          "span": "2:28 36-51"
         }
       ],
       "methods": [],
-      "span": "4:1 41-84"
+      "span": "2:1 9-52"
     },
     {
       "kind": "Function",
@@ -58,9 +58,9 @@
             "kind": "Local",
             "name": "head",
             "type": "Node?",
-            "span": "7:15 128-132"
+            "span": "5:15 96-100"
           },
-          "span": "7:5 118-132"
+          "span": "5:5 86-100"
         },
         {
           "kind": "Declare",
@@ -71,9 +71,9 @@
             "kind": "Int",
             "value": 0,
             "type": "Int",
-            "span": "8:17 149-150"
+            "span": "6:17 117-118"
           },
-          "span": "8:5 137-150"
+          "span": "6:5 105-118"
         },
         {
           "kind": "While",
@@ -83,15 +83,15 @@
               "kind": "Local",
               "name": "cur",
               "type": "Node?",
-              "span": "9:12 162-165"
+              "span": "7:12 130-133"
             },
             "right": {
               "kind": "Null",
               "type": "Nothing?",
-              "span": "9:19 169-173"
+              "span": "7:19 137-141"
             },
             "type": "Boolean",
-            "span": "9:12 162-173"
+            "span": "7:12 130-141"
           },
           "body": [
             {
@@ -103,7 +103,7 @@
                   "kind": "Local",
                   "name": "total",
                   "type": "Int",
-                  "span": "10:9 185-190"
+                  "span": "8:9 153-158"
                 },
                 "right": {
                   "kind": "GetField",
@@ -111,16 +111,16 @@
                     "kind": "Local",
                     "name": "cur",
                     "type": "Node",
-                    "span": "10:18 194-197"
+                    "span": "8:18 162-165"
                   },
                   "field": "$value",
                   "type": "Int",
-                  "span": "10:18 194-203"
+                  "span": "8:18 162-171"
                 },
                 "type": "Int",
-                "span": "10:9 185-203"
+                "span": "8:9 153-171"
               },
-              "span": "10:9 185-203"
+              "span": "8:9 153-171"
             },
             {
               "kind": "Assign",
@@ -131,16 +131,16 @@
                   "kind": "Local",
                   "name": "cur",
                   "type": "Node",
-                  "span": "11:15 218-221"
+                  "span": "9:15 186-189"
                 },
                 "field": "$next",
                 "type": "Node?",
-                "span": "11:15 218-226"
+                "span": "9:15 186-194"
               },
-              "span": "11:9 212-226"
+              "span": "9:9 180-194"
             }
           ],
-          "span": "9:5 155-232"
+          "span": "7:5 123-200"
         },
         {
           "kind": "Return",
@@ -148,12 +148,12 @@
             "kind": "Local",
             "name": "total",
             "type": "Int",
-            "span": "13:12 244-249"
+            "span": "11:12 212-217"
           },
-          "span": "13:5 237-249"
+          "span": "11:5 205-217"
         }
       ],
-      "span": "6:1 86-251"
+      "span": "4:1 54-219"
     },
     {
       "kind": "Function",
@@ -174,7 +174,7 @@
                 "kind": "Int",
                 "value": 1,
                 "type": "Int",
-                "span": "17:28 293-294"
+                "span": "15:28 261-262"
               },
               {
                 "kind": "New",
@@ -184,22 +184,22 @@
                     "kind": "Int",
                     "value": 2,
                     "type": "Int",
-                    "span": "17:36 301-302"
+                    "span": "15:36 269-270"
                   },
                   {
                     "kind": "Null",
                     "type": "Nothing?",
-                    "span": "17:39 304-308"
+                    "span": "15:39 272-276"
                   }
                 ],
                 "type": "Node",
-                "span": "17:31 296-309"
+                "span": "15:31 264-277"
               }
             ],
             "type": "Node",
-            "span": "17:23 288-310"
+            "span": "15:23 256-278"
           },
-          "span": "17:5 270-310"
+          "span": "15:5 238-278"
         },
         {
           "kind": "Eval",
@@ -215,17 +215,17 @@
                     "kind": "Local",
                     "name": "list",
                     "type": "Node?",
-                    "span": "18:17 327-331"
+                    "span": "16:17 295-299"
                   }
                 ],
                 "type": "Int",
-                "span": "18:13 323-332"
+                "span": "16:13 291-300"
               }
             ],
             "type": "Unit",
-            "span": "18:5 315-333"
+            "span": "16:5 283-301"
           },
-          "span": "18:5 315-333"
+          "span": "16:5 283-301"
         },
         {
           "kind": "Eval",
@@ -247,22 +247,22 @@
                         "kind": "Local",
                         "name": "list",
                         "type": "Node?",
-                        "span": "19:13 346-350"
+                        "span": "17:13 314-318"
                       },
                       "right": {
                         "kind": "Null",
                         "type": "Nothing?",
-                        "span": "19:13 346-356"
+                        "span": "17:13 314-324"
                       },
                       "type": "Boolean",
-                      "span": "19:13 346-356"
+                      "span": "17:13 314-324"
                     },
                     "then": {
                       "body": [],
                       "value": {
                         "kind": "Null",
                         "type": "Nothing?",
-                        "span": "19:13 346-356"
+                        "span": "17:13 314-324"
                       }
                     },
                     "otherwise": {
@@ -273,15 +273,15 @@
                           "kind": "Local",
                           "name": "list",
                           "type": "Node?",
-                          "span": "19:13 346-350"
+                          "span": "17:13 314-318"
                         },
                         "field": "$next",
                         "type": "Node?",
-                        "span": "19:13 346-356"
+                        "span": "17:13 314-324"
                       }
                     },
                     "type": "Node?",
-                    "span": "19:13 346-356"
+                    "span": "17:13 314-324"
                   },
                   "body": {
                     "kind": "IfValue",
@@ -291,22 +291,22 @@
                         "kind": "Local",
                         "name": "$t1",
                         "type": "Node?",
-                        "span": "19:13 346-356"
+                        "span": "17:13 314-324"
                       },
                       "right": {
                         "kind": "Null",
                         "type": "Nothing?",
-                        "span": "19:13 346-363"
+                        "span": "17:13 314-331"
                       },
                       "type": "Boolean",
-                      "span": "19:13 346-363"
+                      "span": "17:13 314-331"
                     },
                     "then": {
                       "body": [],
                       "value": {
                         "kind": "Null",
                         "type": "Nothing?",
-                        "span": "19:13 346-363"
+                        "span": "17:13 314-331"
                       }
                     },
                     "otherwise": {
@@ -317,18 +317,18 @@
                           "kind": "Local",
                           "name": "$t1",
                           "type": "Node?",
-                          "span": "19:13 346-356"
+                          "span": "17:13 314-324"
                         },
                         "field": "$value",
                         "type": "Int?",
-                        "span": "19:13 346-363"
+                        "span": "17:13 314-331"
                       }
                     },
                     "type": "Int?",
-                    "span": "19:13 346-363"
+                    "span": "17:13 314-331"
                   },
                   "type": "Int?",
-                  "span": "19:13 346-363"
+                  "span": "17:13 314-331"
                 },
                 "body": {
                   "kind": "IfValue",
@@ -338,15 +338,15 @@
                       "kind": "Local",
                       "name": "$t2",
                       "type": "Int?",
-                      "span": "19:13 346-363"
+                      "span": "17:13 314-331"
                     },
                     "right": {
                       "kind": "Null",
                       "type": "Nothing?",
-                      "span": "19:13 346-369"
+                      "span": "17:13 314-337"
                     },
                     "type": "Boolean",
-                    "span": "19:13 346-369"
+                    "span": "17:13 314-337"
                   },
                   "then": {
                     "body": [],
@@ -356,10 +356,10 @@
                         "kind": "Int",
                         "value": 1,
                         "type": "Int",
-                        "span": "19:35 368-369"
+                        "span": "17:35 336-337"
                       },
                       "type": "Int",
-                      "span": "19:34 367-369"
+                      "span": "17:34 335-337"
                     }
                   },
                   "otherwise": {
@@ -368,20 +368,20 @@
                       "kind": "Local",
                       "name": "$t2",
                       "type": "Int?",
-                      "span": "19:13 346-363"
+                      "span": "17:13 314-331"
                     }
                   },
                   "type": "Int",
-                  "span": "19:13 346-369"
+                  "span": "17:13 314-337"
                 },
                 "type": "Int",
-                "span": "19:13 346-369"
+                "span": "17:13 314-337"
               }
             ],
             "type": "Unit",
-            "span": "19:5 338-370"
+            "span": "17:5 306-338"
           },
-          "span": "19:5 338-370"
+          "span": "17:5 306-338"
         },
         {
           "kind": "Declare",
@@ -397,11 +397,11 @@
                   {
                     "kind": "Text",
                     "value": "bb",
-                    "span": "20:25 395-397"
+                    "span": "18:25 363-365"
                   }
                 ],
                 "type": "String",
-                "span": "20:24 394-398"
+                "span": "18:24 362-366"
               },
               {
                 "kind": "Concat",
@@ -409,11 +409,11 @@
                   {
                     "kind": "Text",
                     "value": "a",
-                    "span": "20:31 401-402"
+                    "span": "18:31 369-370"
                   }
                 ],
                 "type": "String",
-                "span": "20:30 400-403"
+                "span": "18:30 368-371"
               },
               {
                 "kind": "Concat",
@@ -421,17 +421,17 @@
                   {
                     "kind": "Text",
                     "value": "ccc",
-                    "span": "20:36 406-409"
+                    "span": "18:36 374-377"
                   }
                 ],
                 "type": "String",
-                "span": "20:35 405-410"
+                "span": "18:35 373-378"
               }
             ],
             "type": "List<String>",
-            "span": "20:17 387-411"
+            "span": "18:17 355-379"
           },
-          "span": "20:5 375-411"
+          "span": "18:5 343-379"
         },
         {
           "kind": "Eval",
@@ -451,7 +451,7 @@
                     "kind": "Local",
                     "name": "words",
                     "type": "List<String>",
-                    "span": "21:13 424-429"
+                    "span": "19:13 392-397"
                   },
                   "args": [
                     {
@@ -473,27 +473,27 @@
                             "kind": "Local",
                             "name": "it",
                             "type": "String",
-                            "span": "21:28 439-441"
+                            "span": "19:28 407-409"
                           },
                           "args": [],
                           "type": "Int",
-                          "span": "21:28 439-448"
+                          "span": "19:28 407-416"
                         },
                         "right": {
                           "kind": "Int",
                           "value": 1,
                           "type": "Int",
-                          "span": "21:40 451-452"
+                          "span": "19:40 419-420"
                         },
                         "type": "Boolean",
-                        "span": "21:28 439-452"
+                        "span": "19:28 407-420"
                       },
                       "type": "Lambda",
-                      "span": "21:26 437-454"
+                      "span": "19:26 405-422"
                     }
                   ],
                   "type": "List<String>",
-                  "span": "21:13 424-454"
+                  "span": "19:13 392-422"
                 },
                 "args": [
                   {
@@ -513,24 +513,24 @@
                         "kind": "Local",
                         "name": "w",
                         "type": "String",
-                        "span": "21:55 466-467"
+                        "span": "19:55 434-435"
                       },
                       "args": [],
                       "type": "Int",
-                      "span": "21:55 466-474"
+                      "span": "19:55 434-442"
                     },
                     "type": "Lambda",
-                    "span": "21:48 459-476"
+                    "span": "19:48 427-444"
                   }
                 ],
                 "type": "List<Int>",
-                "span": "21:13 424-476"
+                "span": "19:13 392-444"
               }
             ],
             "type": "Unit",
-            "span": "21:5 416-477"
+            "span": "19:5 384-445"
           },
-          "span": "21:5 416-477"
+          "span": "19:5 384-445"
         },
         {
           "kind": "Eval",
@@ -546,7 +546,7 @@
                   "kind": "Local",
                   "name": "words",
                   "type": "List<String>",
-                  "span": "22:13 490-495"
+                  "span": "20:13 458-463"
                 },
                 "args": [
                   {
@@ -566,33 +566,33 @@
                         "kind": "Local",
                         "name": "it",
                         "type": "String",
-                        "span": "22:30 507-509"
+                        "span": "20:30 475-477"
                       },
                       "args": [],
                       "type": "Int",
-                      "span": "22:30 507-516"
+                      "span": "20:30 475-484"
                     },
                     "type": "Lambda",
-                    "span": "22:28 505-518"
+                    "span": "20:28 473-486"
                   }
                 ],
                 "type": "List<String>",
-                "span": "22:13 490-518"
+                "span": "20:13 458-486"
               }
             ],
             "type": "Unit",
-            "span": "22:5 482-519"
+            "span": "20:5 450-487"
           },
-          "span": "22:5 482-519"
+          "span": "20:5 450-487"
         },
         {
           "kind": "Declare",
           "name": "q",
           "mutable": false,
-          "type": "PriorityQueue<String>",
+          "type": "Heap<String>",
           "value": {
-            "kind": "Std",
-            "name": "priorityQueue",
+            "kind": "New",
+            "className": "Heap",
             "args": [
               {
                 "kind": "Std",
@@ -615,24 +615,24 @@
                         "kind": "Local",
                         "name": "it",
                         "type": "String",
-                        "span": "23:55 574-576"
+                        "span": "21:46 533-535"
                       },
                       "args": [],
                       "type": "Int",
-                      "span": "23:55 574-583"
+                      "span": "21:46 533-542"
                     },
                     "type": "Lambda",
-                    "span": "23:53 572-585"
+                    "span": "21:44 531-544"
                   }
                 ],
                 "type": "Comparator<String>",
-                "span": "23:35 554-585"
+                "span": "21:26 513-544"
               }
             ],
-            "type": "PriorityQueue<String>",
-            "span": "23:13 532-586"
+            "type": "Heap<String>",
+            "span": "21:13 500-545"
           },
-          "span": "23:5 524-586"
+          "span": "21:5 492-545"
         },
         {
           "kind": "Eval",
@@ -644,7 +644,7 @@
               "kind": "Local",
               "name": "words",
               "type": "List<String>",
-              "span": "24:5 591-596"
+              "span": "22:5 550-555"
             },
             "args": [
               {
@@ -659,54 +659,57 @@
                   {
                     "kind": "Eval",
                     "expr": {
-                      "kind": "Method",
-                      "of": "pq",
-                      "name": "add",
+                      "kind": "CallMethod",
                       "receiver": {
                         "kind": "Local",
                         "name": "q",
-                        "type": "PriorityQueue<String>",
-                        "span": "24:21 607-608"
+                        "type": "Heap<String>",
+                        "span": "22:21 566-567"
                       },
+                      "method": "push",
                       "args": [
                         {
                           "kind": "Local",
                           "name": "it",
                           "type": "String",
-                          "span": "24:27 613-615"
+                          "span": "22:28 573-575"
                         }
                       ],
-                      "type": "Boolean",
-                      "span": "24:21 607-616"
+                      "type": "Unit",
+                      "span": "22:21 566-576"
                     },
-                    "span": "24:21 607-616"
+                    "span": "22:21 566-576"
                   }
                 ],
                 "result": null,
                 "type": "Lambda",
-                "span": "24:19 605-618"
+                "span": "22:19 564-578"
               }
             ],
             "type": "Unit",
-            "span": "24:5 591-618"
+            "span": "22:5 550-578"
           },
-          "span": "24:5 591-618"
+          "span": "22:5 550-578"
         },
         {
           "kind": "While",
           "cond": {
-            "kind": "Method",
-            "of": "pq",
-            "name": "isNotEmpty",
-            "receiver": {
-              "kind": "Local",
-              "name": "q",
-              "type": "PriorityQueue<String>",
-              "span": "25:12 630-631"
+            "kind": "Not",
+            "operand": {
+              "kind": "CallMethod",
+              "receiver": {
+                "kind": "Local",
+                "name": "q",
+                "type": "Heap<String>",
+                "span": "23:13 591-592"
+              },
+              "method": "isEmpty",
+              "args": [],
+              "type": "Boolean",
+              "span": "23:13 591-602"
             },
-            "args": [],
             "type": "Boolean",
-            "span": "25:12 630-644"
+            "span": "23:12 590-602"
           },
           "body": [
             {
@@ -722,40 +725,39 @@
                     "receiver": {
                       "kind": "NotNull",
                       "value": {
-                        "kind": "Method",
-                        "of": "pq",
-                        "name": "poll",
+                        "kind": "CallMethod",
                         "receiver": {
                           "kind": "Local",
                           "name": "q",
-                          "type": "PriorityQueue<String>",
-                          "span": "26:17 664-665"
+                          "type": "Heap<String>",
+                          "span": "24:17 622-623"
                         },
+                        "method": "pop",
                         "args": [],
                         "type": "String!",
-                        "span": "26:17 664-672"
+                        "span": "24:17 622-629"
                       },
-                      "from": "PriorityQueue",
+                      "from": "Heap",
                       "type": "String!",
-                      "span": "26:17 664-672"
+                      "span": "24:17 622-629"
                     },
                     "args": [],
                     "type": "Int",
-                    "span": "26:17 664-679"
+                    "span": "24:17 622-636"
                   }
                 ],
                 "type": "Unit",
-                "span": "26:9 656-680"
+                "span": "24:9 614-637"
               },
-              "span": "26:9 656-680"
+              "span": "24:9 614-637"
             }
           ],
-          "span": "25:5 623-686"
+          "span": "23:5 583-643"
         }
       ],
-      "span": "16:1 253-688"
+      "span": "14:1 221-645"
     }
   ],
   "entry": "main",
-  "span": "2:1 9-689"
+  "span": "2:1 9-646"
 }

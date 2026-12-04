@@ -11,16 +11,17 @@ class Student(val name: String, var score: Int) {
     }
 }
 
-// 컴포지션: ArrayDeque를 안에 품고, 스택에 필요한 기능만 밖으로 내놓아요.
+// 컴포지션: 목록(MutableList)을 안에 품고, 스택에 필요한 기능만 밖으로 내놓아요.
+// 마중에는 Stack이 이미 있어요. 여기서는 목록으로 직접 만들어 봐요.
 class IntStack {
-    private val items = ArrayDeque<Int>()
+    private val items = mutableListOf<Int>()
 
     fun push(x: Int) {
-        items.addLast(x)
+        items.add(x)
     }
 
     fun pop(): Int {
-        return items.removeLast()
+        return items.removeAt(items.size - 1)
     }
 
     fun top(): Int {

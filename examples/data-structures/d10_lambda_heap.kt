@@ -1,8 +1,6 @@
 // 레벨 10: 람다와 진짜 Kotlin 스타일
 // { it * 10 }처럼 이름 없는 작은 함수(람다)를 넘겨서 목록을 한 번에 다뤄요.
-// 레벨 8에서 직접 만든 힙은 Kotlin(JVM)에서 PriorityQueue로 이미 준비되어 있어요.
-
-import java.util.PriorityQueue
+// 마중 Heap에 compareBy로 기준을 넘겨요. Kotlin으로 바꾸면 Heap은 PriorityQueue에 연결돼요.
 
 class Task(val name: String, val priority: Int)
 
@@ -18,12 +16,12 @@ fun main() {
     println(tasks.sortedBy { it.priority }.map { it.name })
 
     // 숫자가 작을수록 먼저 할 일
-    val todo = PriorityQueue<Task>(compareBy<Task> { it.priority })
+    val todo = Heap<Task>(compareBy<Task> { it.priority })
     for (t in tasks) {
-        todo.add(t)
+        todo.push(t)
     }
-    while (todo.isNotEmpty()) {
-        println(todo.poll().name)
+    while (!todo.isEmpty()) {
+        println(todo.pop().name)
     }
 }
 

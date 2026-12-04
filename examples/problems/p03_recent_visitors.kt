@@ -1,5 +1,5 @@
 // 문제: 최근 손님 세기
-// 레벨 8 · 자료구조: 큐 · 서랍: Queue
+// 레벨 8 · 자료구조: 큐 · 마중 자료구조: Queue
 // 비슷한 유형: LeetCode 933. Number of Recent Calls
 //
 // 놀이기구에 손님이 올 때마다 도착 시각(분)이 주어져요. 시각은 점점 커져요.
@@ -7,11 +7,11 @@
 //
 // 생각해 보기: 오래된 손님은 먼저 빠지고 새 손님은 뒤에 붙어요.
 
-// 서랍의 Queue를 이어받아, 정해진 시간(window)보다 오래된 손님을 내보내는 큐예요.
+// 마중 Queue를 이어받아, 정해진 시간(window)보다 오래된 손님을 내보내는 큐예요.
 class RecentCounter(private val window: Int) : Queue<Int>() {
     fun visit(time: Int): Int {
         enqueue(time)
-        while (peek() < time - window) {
+        while (front() < time - window) {
             dequeue()
         }
         return size()

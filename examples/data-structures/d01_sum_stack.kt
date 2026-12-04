@@ -1,28 +1,8 @@
 // 레벨 6: 상속 — 합계를 아는 스택 (ELOS의 대표 예제)
-// IntStack에 open을 붙여서 상속과 재정의를 허락해요.
-
-open class IntStack {
-    private val items = ArrayDeque<Int>()
-
-    open fun push(x: Int) {
-        items.addLast(x)
-    }
-
-    open fun pop(): Int {
-        return items.removeLast()
-    }
-
-    fun top(): Int {
-        return items.last()
-    }
-
-    fun isEmpty(): Boolean {
-        return items.isEmpty()
-    }
-}
+// 마중 Stack은 연산이 모두 open이라 이어받아 재정의할 수 있어요 (ELOS의 TEMPLATE).
 
 // 넣고 뺄 때마다 합계를 고쳐 두는 스택
-class SumStack : IntStack() {
+class SumStack : Stack<Int>() {
     var total = 0
 
     override fun push(x: Int) {
