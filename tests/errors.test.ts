@@ -88,7 +88,7 @@ const level2Errors: [string, string, string][] = [
   ["a name from inside a block", "if (true) {\n    val inner: Int = 1\n}\nprintln(inner)\n", "5:9 check M-NAME-001: inner이라는 이름을 찾을 수 없어요. 먼저 val이나 var로 만들었는지, 철자가 맞는지 확인해 보세요."],
   ["step without a range", "for (i in 3 step 1) println(i)\n", "2:13 parse M-PARSE-006: step은 1..10 step 2처럼 범위 바로 뒤에 써요."],
   ["a declaration as the only body", "if (true) val x: Int = 1\n", "2:11 parse M-PARSE-005: 여기에서 변수를 만들려면 { }로 감싸 주세요."],
-  ["a block that does not close", "while (true) {\n    println(1)\n", '4:1 parse M-PARSE-001: }이(가) 와야 하는데 파일 끝이(가) 있어요.'],
+  ["a block that does not close", "while (true) {\n    println(1)\n", "2:14 parse M-PARSE-014: 2번째 줄에서 연 {가 닫히지 않았어요. 짝이 되는 }를 써 주세요."],
 ];
 
 for (const [what, body, message] of level2Errors) {
@@ -416,3 +416,21 @@ test("run error: changing a list inside forEach", () => {
     "4:5 run ConcurrentModificationException: for로 도는 동안 목록이 바뀌었어요. 다 돈 다음에 바꾸거나, 칸 번호(indices)로 돌아 보세요.",
   );
 });
+
+// Codes no other test reached (D-102).
+const moreErrors: [string, string, string][] = [
+  ["a property in an interface", "// 레벨 7\ninterface A {\n    val x: Int = 1\n}\nfun main() {\n}\n", "3:5 check M-INTERFACE-001: 인터페이스에는 프로퍼티를 두지 않아요. 메서드만 둬요."],
+  ["a lambda that gives back nothing", "// 레벨 10\nfun main() {\n    println(listOf(1).filter {\n        val y = it\n    })\n}\n", "4:9 check M-LAMBDA-005: filter의 람다는 마지막 줄에 돌려줄 값을 써요."],
+  ["the same modifier twice", "// 레벨 6\nopen open class A\nfun main() {\n}\n", "2:6 parse M-PARSE-011: open을(를) 두 번 썼어요."],
+  ["private and protected together", "// 레벨 6\nclass A {\n    private protected val x: Int = 1\n}\nfun main() {\n}\n", "3:13 parse M-PARSE-011: private과 protected는 함께 쓰지 않아요."],
+  ["a property of a class checked later", "// 레벨 5\nclass B {\n    val x = A().y\n}\nclass A {\n    val y = 1\n}\nfun main() {\n}\n", "3:17 check M-TYPE-022: A의 y이 어떤 타입인지 아직 몰라요. y을(를) 만들 때 타입을 적어 주세요. 예: val y: Int = ..."],
+  ["= in a while condition", "// 레벨 2\nvar x: Int = 1\nwhile (x = 2) {\n}\n", "3:10 parse M-PARSE-013: 조건에서 같은지 물을 때는 ==를 써요. =는 변수에 값을 넣을 때 써요."],
+  ["a class body that does not close", "// 레벨 5\nclass A {\n    val x: Int = 1\n", "2:9 parse M-PARSE-014: 2번째 줄에서 연 {가 닫히지 않았어요. 짝이 되는 }를 써 주세요."],
+  ["a name one letter off", "// 레벨 5\nfun main() {\n    val count = 1\n    println(cuont)\n}\n", "4:13 check M-NAME-001: cuont이라는 이름을 찾을 수 없어요. 혹시 count인가요?"],
+];
+
+for (const [what, source, message] of moreErrors) {
+  test(`compile error: ${what}`, () => {
+    expect(compile(source).error?.message).toBe(message);
+  });
+}

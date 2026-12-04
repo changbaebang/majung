@@ -189,7 +189,7 @@ class Parser {
       this.skipNewlines();
       const body: Stmt[] = [];
       while (!this.at("}")) {
-        if (this.at("EOF")) this.unexpected("}");
+        if (this.at("EOF")) this.unclosed(open);
         body.push(this.statement());
         this.endOfStatement();
       }
@@ -206,8 +206,29 @@ class Parser {
   private condition(): Expr {
     this.expect("(", "(");
     const cond = this.expr();
+    // `if (x = 1)`: a value goes in with =, a question asks with ==.
+    if (this.at("=")) {
+      throw new MajungError(
+        "parse",
+        this.peek().span,
+        "M-PARSE-013",
+        "조건에서 같은지 물을 때는 ==를 써요. =는 변수에 값을 넣을 때 써요.",
+        "only expressions are allowed in this context.",
+      );
+    }
     this.expect(")", ") ");
     return cond;
+  }
+
+  /** The file ended inside `{ ... }`: points at the `{` that is still open. */
+  private unclosed(open: Token): never {
+    throw new MajungError(
+      "parse",
+      open.span,
+      "M-PARSE-014",
+      `${open.span.line}번째 줄에서 연 {가 닫히지 않았어요. 짝이 되는 }를 써 주세요.`,
+      "expecting '}'",
+    );
   }
 
   private whileStmt(): Stmt {
@@ -340,10 +361,10 @@ class Parser {
     }
     const members: (VarDecl | FunDecl)[] = [];
     if (this.at("{")) {
-      this.next();
+      const open = this.next();
       this.skipNewlines();
       while (!this.at("}")) {
-        if (this.at("EOF")) this.unexpected("}");
+        if (this.at("EOF")) this.unclosed(open);
         const mods = this.modifiers();
         if (this.at("fun")) members.push(this.funDecl(mods));
         else if (this.at("val") || this.at("var")) members.push(this.varDecl(mods));
@@ -369,11 +390,11 @@ class Parser {
     const keyword = this.next();
     const subject = this.at("(") ? this.condition() : null;
     this.skipNewlines();
-    this.expect("{", "{");
+    const open = this.expect("{", "{");
     this.skipNewlines();
     const entries: WhenEntry[] = [];
     while (!this.at("}")) {
-      if (this.at("EOF")) this.unexpected("}");
+      if (this.at("EOF")) this.unclosed(open);
       const first = this.peek();
       const conditions: Expr[] = [];
       let isElse = false;
@@ -637,7 +658,7 @@ class Parser {
     this.skipNewlines();
     const body: Stmt[] = [];
     while (!this.at("}")) {
-      if (this.at("EOF")) this.unexpected("}");
+      if (this.at("EOF")) this.unclosed(open);
       body.push(this.statement());
       this.endOfStatement();
     }

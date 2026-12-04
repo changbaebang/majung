@@ -202,8 +202,9 @@ class Checker {
     };
   }
 
-  private fail(span: Span, code: string, detail: string): never {
-    throw new MajungError("check", span, code, detail);
+  /** `kotlin`: what kotlinc says about the same code, only where tests/error-catalog pins it (D-101). */
+  private fail(span: Span, code: string, detail: string, kotlin?: string): never {
+    throw new MajungError("check", span, code, detail, kotlin);
   }
 
   /** Level check: the feature must be open at this file's level. */
@@ -380,7 +381,7 @@ class Checker {
         if (sup.args === null) this.fail(sup.name.span, "M-OVERRIDE-011", `부모 클래스 이름 뒤에 ( )를 붙여요. 예: : ${name}()`);
         if (info.parent) this.fail(sup.name.span, "M-OVERRIDE-010", "부모 클래스는 하나만 둘 수 있어요. 여러 개를 이어받으려면 인터페이스를 써요.");
         if (!target.open) {
-          this.fail(sup.name.span, "M-OVERRIDE-006", `${name}은(는) 상속이 막혀 있어요. 부모 클래스에 open을 붙여 open class ${name}처럼 만들어요.`);
+          this.fail(sup.name.span, "M-OVERRIDE-006", `${name}은(는) 상속이 막혀 있어요. 부모 클래스에 open을 붙여 open class ${name}처럼 만들어요.`, "this type is final, so it cannot be extended.");
         }
         info.parent = target;
         info.parentArgs = args;
@@ -567,14 +568,15 @@ class Checker {
             !inherited
               ? "toString은 모든 클래스에 이미 있어요. 다시 정의하려면 override fun toString(): String처럼 override를 붙여요."
               : `${inherited.owner.isInterface ? "인터페이스" : "부모"} ${inherited.owner.name}에 이미 ${method.name}이(가) 있어요. 다시 정의하려면 override를 붙여요.`,
+            inherited && !inherited.owner.isInterface
+              ? `'${method.name}' hides member of supertype '${inherited.owner.name}' and needs an 'override' modifier.`
+              : undefined,
           );
         }
         continue;
       }
       if (!inherited) {
-        if (isToString && info.isInterface) {
-          this.fail(method.span, "M-INTERFACE-003", "인터페이스에는 toString을 두지 않아요. toString은 클래스에서 만들어요.");
-        }
+        // An interface cannot get here with toString: its methods take no modifier, override included (M-MOD-001).
         if (isToString) {
           if (method.returns.kind !== "String") this.fail(method.span, "M-OVERRIDE-003", "toString은 String을 돌려줘야 해요. override fun toString(): String");
           info.printable = true;
@@ -583,7 +585,12 @@ class Checker {
         this.fail(method.span, "M-OVERRIDE-004", `부모에게 다시 정의할 ${method.name}이(가) 없어요. override를 지우거나 이름을 확인해 보세요.`);
       }
       if (!inherited.open && !inherited.override) {
-        this.fail(method.span, "M-OVERRIDE-002", `${inherited.owner.name}의 ${method.name}은(는) 다시 정의할 수 없게 되어 있어요. 부모 메서드에 open을 붙여요.`);
+        this.fail(
+          method.span,
+          "M-OVERRIDE-002",
+          `${inherited.owner.name}의 ${method.name}은(는) 다시 정의할 수 없게 되어 있어요. 부모 메서드에 open을 붙여요.`,
+          `'${method.name}' in '${inherited.owner.name}' is final and cannot be overridden.`,
+        );
       }
       const bindings = this.bindingsFor(info.type, inherited.owner);
       const want = (type: Type) => substitute(type, bindings);
@@ -603,6 +610,7 @@ class Checker {
             info.decl.name.span,
             "M-ABSTRACT-001",
             `${info.name}은(는) ${c.name}의 ${method.name}을(를) 만들어야 해요. override fun ${method.name}(...) { ... }을 더해 주세요.`,
+            `class '${info.name}' is not abstract and does not implement abstract member '${method.name}'.`,
           );
         }
       }
@@ -951,7 +959,9 @@ class Checker {
   private nullFacts(cond: Expr): { t: Variable[]; f: Variable[] } {
     if (cond.kind === "Binary" && (cond.op === "==" || cond.op === "!=")) {
       const side = cond.left.kind === "NullLit" ? cond.right : cond.right.kind === "NullLit" ? cond.left : null;
-      const variable = side?.kind === "Name" ? this.result.variables.get(side) : undefined;
+      const prop = side?.kind === "Name" ? this.result.fields.get(side) : undefined;
+      // A property's check is remembered only to word the error when it is used anyway (D-75).
+      const variable = side?.kind === "Name" ? (this.result.variables.get(side) ?? (prop ? this.propFact(prop) : undefined)) : undefined;
       if (!variable || !canBeNull(variable.type) || this.unstable.has(variable)) return NO_FACTS;
       return cond.op === "!=" ? { t: [variable], f: [] } : { t: [], f: [variable] };
     }
@@ -967,6 +977,17 @@ class Checker {
       return { t: inner.f, f: inner.t };
     }
     return NO_FACTS;
+  }
+
+  /** Stands for "this property was checked for null" among the facts; never makes a smart cast. */
+  private readonly propFacts = new Map<PropInfo, Variable>();
+  private propFact(prop: PropInfo): Variable {
+    let fact = this.propFacts.get(prop);
+    if (!fact) {
+      fact = { name: `#${prop.name}`, type: prop.type!, mutable: prop.mutable, span: prop.span };
+      this.propFacts.set(prop, fact);
+    }
+    return fact;
   }
 
   /** Before a loop: what the loop changes may be null again when a round starts. */
@@ -1052,7 +1073,12 @@ class Checker {
       this.facts = saved.facts;
     }
     if (fun.returns.kind !== "Unit" && !alwaysReturns(decl.body!.body)) {
-      this.fail(decl.name.span, "M-FUN-001", `${fun.name}은(는) ${typeNameKo(fun.returns)}을(를) 돌려주는 함수라, 끝나기 전에 꼭 return해야 해요.`);
+      this.fail(
+        decl.name.span,
+        "M-FUN-001",
+        `${fun.name}은(는) ${typeNameKo(fun.returns)}을(를) 돌려주는 함수라, 끝나기 전에 꼭 return해야 해요.`,
+        "missing return statement.",
+      );
     }
   }
 
@@ -1197,11 +1223,12 @@ class Checker {
         stmt.target.span,
         "M-VAL-001",
         `${variable.name}은(는) val이라 한 번 정하면 바꿀 수 없어요. 바꾸려면 처음 만들 때 var로 만들어요.`,
+        "'val' cannot be reassigned.",
       );
     }
     if (stmt.op === "=") {
       const valueType = this.expr(stmt.value, variable.type);
-      this.assignable(variable.type, valueType, stmt.value.span, variable.name, stmt.value);
+      this.assignable(variable.type, valueType, stmt.value.span, variable.name, stmt.value, "unbox", true);
       this.learn(variable);
     } else {
       const valueType = this.operand(stmt.value);
@@ -1389,15 +1416,39 @@ class Checker {
     if (!found && this.current && this.find(this.current.outside, name)) {
       this.fail(span, "M-NAME-003", `함수 안에서는 함수 밖의 변수 ${name}을(를) 쓸 수 없어요. 매개변수로 넘겨 주세요.`);
     }
-    if (!found) this.fail(span, "M-NAME-001", `${name}이라는 이름을 찾을 수 없어요. 먼저 val이나 var로 만들었는지, 철자가 맞는지 확인해 보세요.`);
+    if (!found) {
+      const like = closest(name, this.namesInSight());
+      this.fail(
+        span,
+        "M-NAME-001",
+        like
+          ? `${name}이라는 이름을 찾을 수 없어요. 혹시 ${like}인가요?`
+          : `${name}이라는 이름을 찾을 수 없어요. 먼저 val이나 var로 만들었는지, 철자가 맞는지 확인해 보세요.`,
+        `unresolved reference '${name}'.`,
+      );
+    }
     return found;
   }
 
-  private assignable(target: Type, value: Type, span: Span, name: string, expr?: Expr, how: "decl" | "unbox" = "unbox"): void {
+  /** `assignment`: `x = value`, for which kotlinc's wording is pinned (D-101). */
+  private assignable(target: Type, value: Type, span: Span, name: string, expr?: Expr, how: "decl" | "unbox" = "unbox", assignment = false): void {
     if (expr) this.platformFlow(expr, value, target, how);
     if (!isSubtype(value, target)) {
-      this.fail(span, "M-TYPE-001", `${name}에는 ${typeNameKo(target)}을(를) 담아야 하는데 ${typeNameKo(value)}이(가) 왔어요.`);
+      const [want, got] = [kotlinType(target), kotlinType(value)];
+      this.fail(
+        span,
+        "M-TYPE-001",
+        `${name}에는 ${typeNameKo(target)}을(를) 담아야 하는데 ${typeNameKo(value)}이(가) 왔어요.`,
+        assignment && want && got ? `assignment type mismatch: actual type is '${got}', but '${want}' was expected.` : undefined,
+      );
     }
+  }
+
+  /** Variables, properties, functions and classes in sight, for "혹시 score인가요?". */
+  private namesInSight(): string[] {
+    const names = this.scopes.flatMap((scope) => [...scope.keys()]);
+    if (this.cls) for (const c of this.ancestors(this.cls)) names.push(...c.props.keys());
+    return [...names, ...this.functions.keys(), ...this.classes.keys()];
   }
 
   private typeRef(ref: TypeRef): Type {
@@ -1564,6 +1615,15 @@ class Checker {
     if (mustCheckNull(type)) {
       const text = exprText(object);
       const local = object.kind === "Name" && this.result.variables.has(object);
+      // kotlinc: a property checked for null is "smart cast ... impossible", anything else "only safe (?.) ...".
+      const prop = object.kind === "Name" ? this.result.fields.get(object) : undefined;
+      const checked = !!prop && prop.mutable && this.facts.has(this.propFact(prop));
+      const shown = kotlinType(type);
+      const kotlin = checked && shown
+        ? `smart cast to '${kotlinType(nonNull(type))}' is impossible, because '${prop!.name}' is a mutable property that could be mutated concurrently.`
+        : shown && type.kind !== "Null"
+          ? `only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type '${shown}'.`
+          : undefined;
       const how = member ? `${text}?.${member}처럼 ?.를 쓰거나 ` : "";
       this.fail(
         object.span,
@@ -1573,6 +1633,7 @@ class Checker {
           : type.kind === "Null"
             ? "null에는 쓸 수 있는 것이 없어요."
             : `${text}은(는) null일 수도 있어요. ${how}val x = ${text}처럼 변수에 담아 null인지 검사한 다음 써요. 프로퍼티는 검사한 뒤에도 바뀔 수 있어서 바로 검사할 수 없어요.`,
+        kotlin,
       );
     }
     if (type.kind === "Nullable") this.result.nullChecks.add(object);
@@ -1832,7 +1893,13 @@ class Checker {
     if (made) {
       if (made.abstract) {
         const what = made.isInterface ? "인터페이스" : "abstract class";
-        this.fail(call.callee.span, "M-ABSTRACT-002", `${name}은(는) ${what}라 바로 만들 수 없어요. ${name}을(를) 이어받은 클래스로 만들어요.`);
+        // kotlinc names an interface with what it extends; pinned for one that extends nothing.
+        const kotlin = !made.isInterface
+          ? "cannot create an instance of an abstract class."
+          : made.interfaces.length === 0 && made.typeParams.length === 0
+            ? `interface 'interface ${name} : Any' does not have constructors.`
+            : undefined;
+        this.fail(call.callee.span, "M-ABSTRACT-002", `${name}은(는) ${what}라 바로 만들 수 없어요. ${name}을(를) 이어받은 클래스로 만들어요.`, kotlin);
       }
       this.result.constructs.set(call, made);
       if (made.typeParams.length === 0) {
@@ -2360,4 +2427,45 @@ function exprText(expr: Expr): string {
   if (expr.kind === "Member") return `${exprText(expr.object)}${expr.safe ? "?." : "."}${expr.name.text}`;
   if (expr.kind === "Call") return `${exprText(expr.callee)}()`;
   return "이 값";
+}
+
+/** A type as kotlinc writes it in a message (`kotlin.Int`, `Node?`); undefined where that is not pinned. */
+function kotlinType(type: Type): string | undefined {
+  if (type.kind === "Nullable") {
+    const inner = kotlinType(type.of);
+    return inner && !type.platform ? `${inner}?` : undefined;
+  }
+  if (["Int", "Double", "Boolean", "Char", "String"].includes(type.kind)) return `kotlin.${type.kind}`;
+  if (type.kind === "Class" && type.args.length === 0) return type.name;
+  return undefined;
+}
+
+/** The name most like `name`, when one is a slip away (a letter or two). */
+function closest(name: string, names: string[]): string | undefined {
+  const most = name.length <= 3 ? 1 : 2;
+  let best: string | undefined;
+  let bestDistance = most + 1;
+  for (const other of new Set(names)) {
+    if (other === name) continue;
+    const d = distance(name, other);
+    if (d < bestDistance) {
+      best = other;
+      bestDistance = d;
+    }
+  }
+  return best;
+}
+
+/** Edits from one word to another, a swap of two letters side by side counting as one. */
+function distance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
+    }
+  }
+  return d[a.length]![b.length]!;
 }
