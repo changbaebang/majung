@@ -99,6 +99,9 @@
       .editor .error { text-decoration: underline wavy var(--error); text-decoration-skip-ink: none; }
       #error, #run-error { margin: 8px 0 0; color: var(--error); }
       #error:empty, #run-error:empty { display: none; }
+      #error .pointer { margin: 6px 0 0; padding: 4px 8px; background: var(--panel); color: var(--text); border-radius: 4px; overflow-x: auto; }
+      #error .gap { visibility: hidden; }
+      #error .kotlin { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 
       .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
       .tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }

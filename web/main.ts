@@ -90,6 +90,29 @@ function view(name: string | null): void {
   paintStage();
 }
 
+/**
+ * A compile error as ERRORS.md shows it (D-100): the message, the line with ^^^ under the place,
+ * and what kotlinc says about the same code when that is known (D-101).
+ */
+function showError(): void {
+  const box = byId("error");
+  const error = compiled.error;
+  if (!error) {
+    box.replaceChildren();
+    return;
+  }
+  const { span } = error;
+  const text = span.file ? (drawerFiles.find((f) => f.name === span.file)?.source ?? "") : sourceText;
+  const line = text.split("\n")[span.line - 1] ?? "";
+  const width = Math.max(1, Math.min(span.end - span.start, line.length - (span.column - 1)));
+  const label = `${span.file ? `${span.file} ` : ""}${span.line} | `;
+  // The text before the place goes under it again, unseen, so ^^^ lines up even after wide Hangul letters.
+  const gap = element("span", "gap", label + line.slice(0, span.column - 1));
+  const pointer = element("pre", "pointer", `${label}${line}\n`, gap, "^".repeat(width));
+  const kotlin = error.kotlin ? [element("p", "kotlin", "진짜 Kotlin에서는: ", element("code", "", error.kotlin))] : [];
+  box.replaceChildren(element("span", "", error.message), pointer, ...kotlin);
+}
+
 /** Says whether the drawer file on screen is the learner's own version. */
 function noteDrawer(): void {
   const changed = viewing !== null && firstDrawer.find((f) => f.name === viewing)?.source !== editor.value;
@@ -656,7 +679,7 @@ function refresh(): void {
   position = 0;
   compiled = compile(sourceText, options());
   hovered = null;
-  byId("error").textContent = compiled.error?.message ?? "";
+  showError();
   const level = readLevel(sourceText);
   levelList.value = level === null ? "" : String(level);
   paintSource();
