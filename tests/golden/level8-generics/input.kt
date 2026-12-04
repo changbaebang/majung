@@ -33,13 +33,14 @@ fun main() {
     val b = Box(2.0)
     println(b.get())
     println(firstOf(listOf("가", "나")))
-    val count = mutableMapOf<Char, Int>()
+    val count = Counter<Char>()
     for (c in "banana") {
-        count[c] = count.getOrDefault(c, 0) + 1
+        count.add(c)
     }
     println(count)
-    val seen = mutableSetOf(1, 2)
-    println(3 in seen || 'n' in count)
+    val seen = Table<Int, Boolean>()
+    seen.put(1, true)
+    println(seen.has(3) || count.count('n') > 0)
     when (a.legs) {
         in 0..2 -> println("두 발")
         !in 0..4 -> println("많은 발")

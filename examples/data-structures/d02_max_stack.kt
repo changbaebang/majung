@@ -1,47 +1,28 @@
 // 레벨 6: 상속 + 컴포지션 — 최댓값을 바로 아는 스택
 // 스택 안을 다 뒤지지 않고도 지금까지의 최댓값을 바로 알려 줘요.
+// 마중 Stack을 이어받고(상속), 최댓값 후보를 쌓는 Stack을 하나 더 품어요(컴포지션).
 
-open class IntStack {
-    private val items = ArrayDeque<Int>()
-
-    open fun push(x: Int) {
-        items.addLast(x)
-    }
-
-    open fun pop(): Int {
-        return items.removeLast()
-    }
-
-    fun top(): Int {
-        return items.last()
-    }
-
-    fun isEmpty(): Boolean {
-        return items.isEmpty()
-    }
-}
-
-class MaxStack : IntStack() {
+class MaxStack : Stack<Int>() {
     // 최댓값 후보만 따로 쌓아 두는 두 번째 스택
-    private val maxes = ArrayDeque<Int>()
+    private val maxes = Stack<Int>()
 
     override fun push(x: Int) {
-        if (maxes.isEmpty() || x >= maxes.last()) {
-            maxes.addLast(x)
+        if (maxes.isEmpty() || x >= maxes.top()) {
+            maxes.push(x)
         }
         super.push(x)
     }
 
     override fun pop(): Int {
         val x = super.pop()
-        if (x == maxes.last()) {
-            maxes.removeLast()
+        if (x == maxes.top()) {
+            maxes.pop()
         }
         return x
     }
 
     fun max(): Int {
-        return maxes.last()
+        return maxes.top()
     }
 }
 

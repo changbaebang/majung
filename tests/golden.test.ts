@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { compile, run } from "../src/compile.ts";
+import { compile, run, STRUCTURES } from "../src/compile.ts";
 import { formatTokens, lex } from "../src/lexer.ts";
 import { formatAst, parse } from "../src/parser.ts";
 import { check } from "../src/check.ts";
@@ -51,12 +51,16 @@ describe("golden examples", () => {
 
   for (const name of cases) {
     const read = () => readFileSync(inputFile(name), "utf8");
+    // The program's own stages. The 마중 structures it uses are compiled with it (DESIGN 13절):
+    // their classes are in the IR and the JavaScript, with spans in their own files, and are left
+    // out of ir.json, which shows the program's part.
     const stages = () => {
       const source = read();
-      const tokens = lex(source);
-      const ast = parse(tokens, source);
-      const ir = lower(ast, check(ast, readLevel(source)!));
-      return { source, tokens, ast, ir };
+      const compiled = compile(source);
+      if (compiled.error) throw compiled.error;
+      const ir = compiled.ir!;
+      const own = { ...ir, body: ir.body.filter((node) => !node.span.file) };
+      return { source, tokens: compiled.tokens!, ast: compiled.ast!, ir: own, whole: ir };
     };
     const file = (each: string) => join(goldenRoot, name, each);
 
@@ -77,7 +81,7 @@ describe("golden examples", () => {
     test(`${name}: every AST span lies inside its parent's span`, () => expectNested(stages().ast));
     test(`${name}: ir.json`, () => expectGolden(file("ir.json"), formatIr(stages().ir)));
     test(`${name}: every IR span lies inside its parent's span`, () => expectNested(stages().ir));
-    test(`${name}: out.js`, () => expectGolden(file("out.js"), programPart(generate(stages().ir).js)));
+    test(`${name}: out.js`, () => expectGolden(file("out.js"), programPart(generate(stages().whole).js)));
 
     test(`${name}: stdout`, () => {
       const result = run(compile(read()).js!);
@@ -87,11 +91,12 @@ describe("golden examples", () => {
 
     test(`${name}: the line map points from generated lines to source lines`, () => {
       const source = read();
-      const { js, lineMap } = generate(stages().ir);
+      const { js, lineMap } = generate(stages().whole);
       expect(lineMap.length).toBeGreaterThan(0);
-      for (const { jsLine, sourceLine } of lineMap) {
+      for (const { jsLine, sourceLine, file } of lineMap) {
         expect(js.split("\n")[jsLine - 1]?.trim()).toBeTruthy();
-        expect(source.split("\n")[sourceLine - 1]?.trim()).toBeTruthy();
+        const lines = file ? STRUCTURES.find((structure) => structure.file === file)!.source : source;
+        expect(lines.split("\n")[sourceLine - 1]?.trim()).toBeTruthy();
       }
     });
   }

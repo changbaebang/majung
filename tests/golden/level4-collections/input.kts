@@ -1,21 +1,21 @@
 // 레벨 4
 fun isBalanced(text: String): Boolean {
-    val stack: ArrayDeque<Char> = ArrayDeque()
+    val stack: Stack<Char> = Stack<Char>()
     for (c in text) {
         if (c == '(') {
-            stack.addLast(c)
+            stack.push(c)
         } else if (c == ')') {
             if (stack.isEmpty()) return false
-            stack.removeLast()
+            stack.pop()
         }
     }
     return stack.isEmpty()
 }
 
-val queue: ArrayDeque<String> = ArrayDeque()
-queue.addLast("민지")
-queue.addLast("서준")
-println("${queue.removeFirst()} 차례, 남은 사람 ${queue.size}명")
+val queue: Queue<String> = Queue<String>()
+queue.enqueue("민지")
+queue.enqueue("서준")
+println("${queue.dequeue()} 차례, 남은 사람 ${queue.size()}명")
 
 val scores: MutableList<Int> = mutableListOf(70, 85)
 scores[0] += 5

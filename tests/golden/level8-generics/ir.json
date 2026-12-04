@@ -379,13 +379,15 @@
           "kind": "Declare",
           "name": "count",
           "mutable": false,
-          "type": "MutableMap<Char, Int>",
+          "type": "Counter<Char>",
           "value": {
-            "kind": "NewMap",
-            "type": "MutableMap<Char, Int>",
-            "span": "36:17 614-639"
+            "kind": "New",
+            "className": "Counter",
+            "args": [],
+            "type": "Counter<Char>",
+            "span": "36:17 614-629"
           },
-          "span": "36:5 602-639"
+          "span": "36:5 602-629"
         },
         {
           "kind": "ForEach",
@@ -396,71 +398,40 @@
               {
                 "kind": "Text",
                 "value": "banana",
-                "span": "37:16 655-661"
+                "span": "37:16 645-651"
               }
             ],
             "type": "String",
-            "span": "37:15 654-662"
+            "span": "37:15 644-652"
           },
           "of": "string",
           "body": [
             {
-              "kind": "SetIndex",
-              "object": {
-                "kind": "Local",
-                "name": "count",
-                "type": "MutableMap<Char, Int>",
-                "span": "38:9 674-679"
-              },
-              "index": {
-                "kind": "Local",
-                "name": "c",
-                "type": "Char",
-                "span": "38:15 680-681"
-              },
-              "value": {
-                "kind": "IntAdd",
-                "left": {
-                  "kind": "Method",
-                  "of": "map",
-                  "name": "getOrDefault",
-                  "receiver": {
+              "kind": "Eval",
+              "expr": {
+                "kind": "CallMethod",
+                "receiver": {
+                  "kind": "Local",
+                  "name": "count",
+                  "type": "Counter<Char>",
+                  "span": "38:9 664-669"
+                },
+                "method": "add",
+                "args": [
+                  {
                     "kind": "Local",
-                    "name": "count",
-                    "type": "MutableMap<Char, Int>",
-                    "span": "38:20 685-690"
-                  },
-                  "args": [
-                    {
-                      "kind": "Local",
-                      "name": "c",
-                      "type": "Char",
-                      "span": "38:39 704-705"
-                    },
-                    {
-                      "kind": "Int",
-                      "value": 0,
-                      "type": "Int",
-                      "span": "38:42 707-708"
-                    }
-                  ],
-                  "type": "Int",
-                  "span": "38:20 685-709"
-                },
-                "right": {
-                  "kind": "Int",
-                  "value": 1,
-                  "type": "Int",
-                  "span": "38:47 712-713"
-                },
-                "type": "Int",
-                "span": "38:20 685-713"
+                    "name": "c",
+                    "type": "Char",
+                    "span": "38:19 674-675"
+                  }
+                ],
+                "type": "Unit",
+                "span": "38:9 664-676"
               },
-              "of": "map",
-              "span": "38:9 674-713"
+              "span": "38:9 664-676"
             }
           ],
-          "span": "37:5 644-719"
+          "span": "37:5 634-682"
         },
         {
           "kind": "Eval",
@@ -471,40 +442,58 @@
               {
                 "kind": "Local",
                 "name": "count",
-                "type": "MutableMap<Char, Int>",
-                "span": "40:13 732-737"
+                "type": "Counter<Char>",
+                "span": "40:13 695-700"
               }
             ],
             "type": "Unit",
-            "span": "40:5 724-738"
+            "span": "40:5 687-701"
           },
-          "span": "40:5 724-738"
+          "span": "40:5 687-701"
         },
         {
           "kind": "Declare",
           "name": "seen",
           "mutable": false,
-          "type": "MutableSet<Int>",
+          "type": "Table<Int, Boolean>",
           "value": {
-            "kind": "NewSet",
-            "items": [
+            "kind": "New",
+            "className": "Table",
+            "args": [],
+            "type": "Table<Int, Boolean>",
+            "span": "41:16 717-738"
+          },
+          "span": "41:5 706-738"
+        },
+        {
+          "kind": "Eval",
+          "expr": {
+            "kind": "CallMethod",
+            "receiver": {
+              "kind": "Local",
+              "name": "seen",
+              "type": "Table<Int, Boolean>",
+              "span": "42:5 743-747"
+            },
+            "method": "put",
+            "args": [
               {
                 "kind": "Int",
                 "value": 1,
                 "type": "Int",
-                "span": "41:29 767-768"
+                "span": "42:14 752-753"
               },
               {
-                "kind": "Int",
-                "value": 2,
-                "type": "Int",
-                "span": "41:32 770-771"
+                "kind": "Boolean",
+                "value": true,
+                "type": "Boolean",
+                "span": "42:17 755-759"
               }
             ],
-            "type": "MutableSet<Int>",
-            "span": "41:16 754-772"
+            "type": "Unit",
+            "span": "42:5 743-760"
           },
-          "span": "41:5 743-772"
+          "span": "42:5 743-760"
         },
         {
           "kind": "Eval",
@@ -515,49 +504,64 @@
               {
                 "kind": "Or",
                 "left": {
-                  "kind": "In",
-                  "element": {
-                    "kind": "Int",
-                    "value": 3,
-                    "type": "Int",
-                    "span": "42:13 785-786"
-                  },
-                  "container": {
+                  "kind": "CallMethod",
+                  "receiver": {
                     "kind": "Local",
                     "name": "seen",
-                    "type": "MutableSet<Int>",
-                    "span": "42:18 790-794"
+                    "type": "Table<Int, Boolean>",
+                    "span": "43:13 773-777"
                   },
-                  "of": "set",
+                  "method": "has",
+                  "args": [
+                    {
+                      "kind": "Int",
+                      "value": 3,
+                      "type": "Int",
+                      "span": "43:22 782-783"
+                    }
+                  ],
                   "type": "Boolean",
-                  "span": "42:13 785-794"
+                  "span": "43:13 773-784"
                 },
                 "right": {
-                  "kind": "In",
-                  "element": {
-                    "kind": "Char",
-                    "value": "n",
-                    "type": "Char",
-                    "span": "42:26 798-801"
+                  "kind": "Gt",
+                  "left": {
+                    "kind": "CallMethod",
+                    "receiver": {
+                      "kind": "Local",
+                      "name": "count",
+                      "type": "Counter<Char>",
+                      "span": "43:28 788-793"
+                    },
+                    "method": "count",
+                    "args": [
+                      {
+                        "kind": "Char",
+                        "value": "n",
+                        "type": "Char",
+                        "span": "43:40 800-803"
+                      }
+                    ],
+                    "type": "Int",
+                    "span": "43:28 788-804"
                   },
-                  "container": {
-                    "kind": "Local",
-                    "name": "count",
-                    "type": "MutableMap<Char, Int>",
-                    "span": "42:33 805-810"
+                  "right": {
+                    "kind": "Int",
+                    "value": 0,
+                    "type": "Int",
+                    "span": "43:47 807-808"
                   },
-                  "of": "map",
                   "type": "Boolean",
-                  "span": "42:26 798-810"
+                  "span": "43:28 788-808"
                 },
                 "type": "Boolean",
-                "span": "42:13 785-810"
+                "span": "43:13 773-808"
               }
             ],
             "type": "Unit",
-            "span": "42:5 777-811"
+            "span": "43:5 765-809"
           },
-          "span": "42:5 777-811"
+          "span": "43:5 765-809"
         },
         {
           "kind": "Block",
@@ -573,13 +577,13 @@
                   "kind": "Local",
                   "name": "a",
                   "type": "Animal",
-                  "span": "43:11 822-823"
+                  "span": "44:11 820-821"
                 },
                 "field": "$legs",
                 "type": "Int",
-                "span": "43:11 822-828"
+                "span": "44:11 820-826"
               },
-              "span": "43:11 822-828"
+              "span": "44:11 820-826"
             },
             {
               "kind": "If",
@@ -591,16 +595,16 @@
                     "kind": "Int",
                     "value": 0,
                     "type": "Int",
-                    "span": "44:12 843-844"
+                    "span": "45:12 841-842"
                   },
                   "right": {
                     "kind": "Local",
                     "name": "$when1",
                     "type": "Int",
-                    "span": "43:11 822-828"
+                    "span": "44:11 820-826"
                   },
                   "type": "Boolean",
-                  "span": "43:11 822-847"
+                  "span": "44:11 820-845"
                 },
                 "right": {
                   "kind": "Le",
@@ -608,19 +612,19 @@
                     "kind": "Local",
                     "name": "$when1",
                     "type": "Int",
-                    "span": "43:11 822-828"
+                    "span": "44:11 820-826"
                   },
                   "right": {
                     "kind": "Int",
                     "value": 2,
                     "type": "Int",
-                    "span": "44:15 846-847"
+                    "span": "45:15 844-845"
                   },
                   "type": "Boolean",
-                  "span": "43:11 822-847"
+                  "span": "44:11 820-845"
                 },
                 "type": "Boolean",
-                "span": "43:11 822-847"
+                "span": "44:11 820-845"
               },
               "then": [
                 {
@@ -635,17 +639,17 @@
                           {
                             "kind": "Text",
                             "value": "두 발",
-                            "span": "44:29 860-863"
+                            "span": "45:29 858-861"
                           }
                         ],
                         "type": "String",
-                        "span": "44:28 859-864"
+                        "span": "45:28 857-862"
                       }
                     ],
                     "type": "Unit",
-                    "span": "44:20 851-865"
+                    "span": "45:20 849-863"
                   },
-                  "span": "44:20 851-865"
+                  "span": "45:20 849-863"
                 }
               ],
               "otherwise": [
@@ -661,16 +665,16 @@
                           "kind": "Int",
                           "value": 0,
                           "type": "Int",
-                          "span": "45:13 878-879"
+                          "span": "46:13 876-877"
                         },
                         "right": {
                           "kind": "Local",
                           "name": "$when1",
                           "type": "Int",
-                          "span": "43:11 822-828"
+                          "span": "44:11 820-826"
                         },
                         "type": "Boolean",
-                        "span": "43:11 822-882"
+                        "span": "44:11 820-880"
                       },
                       "right": {
                         "kind": "Le",
@@ -678,22 +682,22 @@
                           "kind": "Local",
                           "name": "$when1",
                           "type": "Int",
-                          "span": "43:11 822-828"
+                          "span": "44:11 820-826"
                         },
                         "right": {
                           "kind": "Int",
                           "value": 4,
                           "type": "Int",
-                          "span": "45:16 881-882"
+                          "span": "46:16 879-880"
                         },
                         "type": "Boolean",
-                        "span": "43:11 822-882"
+                        "span": "44:11 820-880"
                       },
                       "type": "Boolean",
-                      "span": "43:11 822-882"
+                      "span": "44:11 820-880"
                     },
                     "type": "Boolean",
-                    "span": "43:11 822-882"
+                    "span": "44:11 820-880"
                   },
                   "then": [
                     {
@@ -708,17 +712,17 @@
                               {
                                 "kind": "Text",
                                 "value": "많은 발",
-                                "span": "45:30 895-899"
+                                "span": "46:30 893-897"
                               }
                             ],
                             "type": "String",
-                            "span": "45:29 894-900"
+                            "span": "46:29 892-898"
                           }
                         ],
                         "type": "Unit",
-                        "span": "45:21 886-901"
+                        "span": "46:21 884-899"
                       },
-                      "span": "45:21 886-901"
+                      "span": "46:21 884-899"
                     }
                   ],
                   "otherwise": [
@@ -734,31 +738,31 @@
                               {
                                 "kind": "Text",
                                 "value": "네 발",
-                                "span": "46:26 927-930"
+                                "span": "47:26 925-928"
                               }
                             ],
                             "type": "String",
-                            "span": "46:25 926-931"
+                            "span": "47:25 924-929"
                           }
                         ],
                         "type": "Unit",
-                        "span": "46:17 918-932"
+                        "span": "47:17 916-930"
                       },
-                      "span": "46:17 918-932"
+                      "span": "47:17 916-930"
                     }
                   ],
-                  "span": "43:5 816-938"
+                  "span": "44:5 814-936"
                 }
               ],
-              "span": "43:5 816-938"
+              "span": "44:5 814-936"
             }
           ],
-          "span": "43:5 816-938"
+          "span": "44:5 814-936"
         }
       ],
-      "span": "30:1 423-940"
+      "span": "30:1 423-938"
     }
   ],
   "entry": "main",
-  "span": "2:1 8-941"
+  "span": "2:1 8-939"
 }

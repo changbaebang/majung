@@ -82,18 +82,17 @@ export const LEVELS: LevelDef[] = [
   { level: 3, title: "함수", script: true, requireVarTypes: true, syntax: ["fun", "when"], api: [] },
   {
     level: 4,
-    title: "목록과 덱",
+    title: "목록, 스택과 큐",
     script: true,
     requireVarTypes: true,
     syntax: ["typeArgs", "index", "member", "forCollection"],
     api: [
-      "listOf", "mutableListOf", "ArrayDeque", "maxOf", "minOf",
+      "listOf", "mutableListOf", "maxOf", "minOf",
       // 마중 structures (D-115): their members come with them.
       "Stack", "Queue", "Grid",
       "List.size", "List.indices", "List.isEmpty", "List.isNotEmpty", "List.contains",
       "List.first", "List.last", "List.sorted", "List.sortedDescending",
       "MutableList.add", "MutableList.removeAt", "MutableList.clear",
-      "ArrayDeque.addLast", "ArrayDeque.addFirst", "ArrayDeque.removeLast", "ArrayDeque.removeFirst",
       "String.length", "String.split", "String.toInt",
     ],
   },
@@ -116,17 +115,13 @@ export const LEVELS: LevelDef[] = [
   { level: 7, title: "인터페이스", script: false, requireVarTypes: false, syntax: ["interface", "abstract"], api: [] },
   {
     level: 8,
-    title: "제네릭, 맵과 집합",
+    title: "제네릭, 표와 세기",
     script: false,
     requireVarTypes: false,
     syntax: ["generics", "in"],
     api: [
-      "mutableMapOf", "mutableSetOf", "Table", "Counter",
+      "Table", "Counter",
       "Collection.size", "Collection.isEmpty", "Collection.isNotEmpty", "Collection.contains",
-      "Set.size", "Set.isEmpty", "Set.isNotEmpty", "Set.contains",
-      "MutableSet.add", "MutableSet.remove", "MutableSet.clear",
-      "Map.size", "Map.keys", "Map.values", "Map.isEmpty", "Map.isNotEmpty", "Map.containsKey", "Map.getOrDefault",
-      "MutableMap.remove", "MutableMap.clear",
     ],
   },
   {
@@ -135,7 +130,7 @@ export const LEVELS: LevelDef[] = [
     script: false,
     requireVarTypes: false,
     syntax: ["nullable", "safeCall", "elvis"],
-    api: ["Map.get"],
+    api: [],
   },
   {
     level: 10,
@@ -144,13 +139,37 @@ export const LEVELS: LevelDef[] = [
     requireVarTypes: false,
     syntax: ["lambda", "import"],
     api: [
-      "repeat", "compareBy", "PriorityQueue", "Heap",
+      "repeat", "compareBy", "Heap",
       "Collection.filter", "Collection.map", "Collection.forEach", "Collection.any", "Collection.all", "Collection.count",
       "Collection.sumOf", "Collection.sortedBy", "Collection.sortedByDescending", "Collection.take",
-      "PriorityQueue.size", "PriorityQueue.isEmpty", "PriorityQueue.isNotEmpty", "PriorityQueue.add", "PriorityQueue.poll", "PriorityQueue.peek",
     ],
   },
 ];
+
+/**
+ * Kotlin's collections that 마중 structures hold (D-114). No level opens them: only a structure's own
+ * source uses them, and the semantics examples that pin how they behave (D-122). Each names the
+ * structure a learner uses instead. Their members (`ArrayDeque.addLast`) go with them.
+ */
+/** Each with the structure to use instead, its particle included. */
+export const KOTLIN_COLLECTIONS: Record<string, string> = {
+  ArrayDeque: "Stack이나 Queue를",
+  mutableMapOf: "Table이나 Counter를",
+  mutableSetOf: "Table<K, Boolean>을",
+  PriorityQueue: "Heap을",
+  Map: "Table이나 Counter를",
+  MutableMap: "Table이나 Counter를",
+  Set: "Table<K, Boolean>을",
+  MutableSet: "Table<K, Boolean>을",
+};
+
+/** Kotlin API that only a structure's own source writes, with no structure in its place (D-118). */
+export const STRUCTURE_ONLY = ["MutableList"];
+
+/** The structure to use instead, if an API name is Kotlin's collection or a member of one (`Map.get`). */
+export function kotlinCollection(name: string): string | undefined {
+  return KOTLIN_COLLECTIONS[name.split(".")[0]!];
+}
 
 /** The highest level the compiler can handle so far (D-28). Each level's PR raises it. */
 export const IMPLEMENTED_LEVEL = 10;

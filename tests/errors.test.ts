@@ -1,8 +1,15 @@
 import { expect, test } from "bun:test";
-import { compile, run } from "../src/compile.ts";
+import { compile as compileSource, run, type CompileOptions } from "../src/compile.ts";
 
 // Wrong programs and the error a learner gets: position, stage, code and the Korean message.
 // The "// 레벨 1" line is added in front, so line 1 of each source here is line 2 of the file.
+
+// Errors in code that uses Kotlin's collections, which only 마중 structures' sources and the semantics
+// examples write (D-114, D-122): such a source is compiled as they are. tests/structures.test.ts has
+// what a learner gets for writing one.
+const KOTLIN_COLLECTIONS = /ArrayDeque|mutableMapOf|mutableSetOf|PriorityQueue|\b(Mutable)?(Set|Map)</;
+const compile = (source: string, options: CompileOptions = {}) =>
+  compileSource(source, KOTLIN_COLLECTIONS.test(source) ? { collections: true, ...options } : options);
 
 const LEVEL_1 = "// 레벨 1\n";
 
@@ -186,7 +193,7 @@ const level4Errors: [string, string, string][] = [
   ["a method read like a property", "val xs: List<Int> = listOf(1)\nprintln(xs.isEmpty)\n", "3:12 check M-MEMBER-004: isEmpty은(는) isEmpty()처럼 ( )를 붙여 불러요."],
   ["adding to a List", "val xs: List<Int> = listOf(1)\nxs.add(2)\n", "3:4 check M-MEMBER-005: List(목록)는 바꿀 수 없어서 add이(가) 없어요. 바꾸려면 mutableListOf로 만들어요."],
   ["changing a List's element", "val xs: List<Int> = listOf(1)\nxs[0] = 2\n", "3:1 check M-MEMBER-005: List(목록)는 바꿀 수 없어요. 바꾸려면 mutableListOf로 만들어요."],
-  ["removeLast on a MutableList", "val xs: MutableList<Int> = mutableListOf(1)\nxs.removeLast()\n", "3:4 check M-MEMBER-002: removeLast은(는) ArrayDeque에 있어요. MutableList에서는 removeAt(list.size - 1)처럼 써요."],
+  ["removeLast on a MutableList", "val xs: MutableList<Int> = mutableListOf(1)\nxs.removeLast()\n", "3:4 check M-MEMBER-002: removeLast은(는) 마중 자료구조 Stack(pop)과 Queue(dequeue)에 비슷한 것이 있어요. MutableList에서는 removeAt(list.size - 1)처럼 써요."],
   ["an empty list with no type", "val n: Int = mutableListOf().size\n", "2:14 check M-TYPE-014: 빈 mutableListOf()은 안에 담을 타입을 알려 줘야 해요. 예: mutableListOf<Int>() 또는 val xs: MutableList<Int> = mutableListOf()"],
   ["values of two types in a list", 'val xs: List<Int> = listOf(1, "a")\n', "2:31 check M-TYPE-019: 목록에 넣는 값들은 타입이 같아야 해요. Int(정수) 목록에 String(문자열)이(가) 왔어요."],
   ["a List where a MutableList is wanted", "val xs: MutableList<Int> = listOf(1)\n", "2:28 check M-TYPE-001: xs에는 MutableList<Int>(바꿀 수 있는 목록)을(를) 담아야 하는데 List<Int>(목록)이(가) 왔어요."],
@@ -197,7 +204,7 @@ const level4Errors: [string, string, string][] = [
   ["sorting Booleans", "val bs: List<Boolean> = listOf(true)\nprintln(bs.sorted())\n", "3:12 check M-TYPE-018: Boolean(참/거짓)은(는) 크기 순서가 없어서 sorted()할 수 없어요."],
   ["indices outside a for", "val xs: List<Int> = listOf(1)\nprintln(xs.indices)\n", "3:9 check M-TYPE-006: indices은(는) for (i in list.indices)처럼 for 안에서만 써요."],
   ["a for over an Int", "for (x in 5) println(x)\n", "2:11 check M-TYPE-020: for로 돌 수 있는 것은 범위, 목록, 문자열이에요. 지금은 Int(정수)이에요."],
-  ["<> on the program's own function", "fun f(): Int {\n    return 1\n}\nprintln(f<Int>())\n", "5:9 check M-CALL-004: < >로 타입을 적는 것은 listOf, mutableListOf, ArrayDeque에만 써요."],
+  ["<> on the program's own function", "fun f(): Int {\n    return 1\n}\nprintln(f<Int>())\n", "5:9 check M-CALL-004: < >로 타입을 적는 것은 listOf, mutableListOf와 Stack, Queue, Grid 같은 마중 자료구조에만 써요."],
   ["maxOf of an Int and a Double", "println(maxOf(1, 2.0))\n", "2:9 check M-TYPE-002: maxOf에는 같은 타입의 수 2개를 넣어요. 지금은 Int(정수)와(과) Double(소수)이에요."],
   ["a value in ArrayDeque()", "val d: ArrayDeque<Int> = ArrayDeque(1)\n", "2:26 check M-CALL-001: ArrayDeque()에는 값을 넣지 않아요. 만든 다음에 addLast로 넣어요."],
   ["= after something that cannot change", "listOf(1) = 3\n", "2:11 parse M-PARSE-009: = 왼쪽에는 변수 이름, 목록[칸], 객체.프로퍼티가 와야 해요."],

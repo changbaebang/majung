@@ -1,6 +1,4 @@
 // 레벨 10
-import java.util.PriorityQueue
-
 class Node(val value: Int, var next: Node?)
 
 fun sum(head: Node?): Int {
@@ -20,9 +18,9 @@ fun main() {
     val words = listOf("bb", "a", "ccc")
     println(words.filter { it.length > 1 }.map { w -> w.length })
     println(words.sortedBy { it.length })
-    val q = PriorityQueue<String>(compareBy<String> { it.length })
-    words.forEach { q.add(it) }
-    while (q.isNotEmpty()) {
-        println(q.poll().length)
+    val q = Heap<String>(compareBy<String> { it.length })
+    words.forEach { q.push(it) }
+    while (!q.isEmpty()) {
+        println(q.pop().length)
     }
 }

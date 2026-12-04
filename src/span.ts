@@ -1,6 +1,6 @@
 /**
  * A range in the original source. Lines and columns start at 1; offsets start at 0. `file` names
- * a drawer file (DESIGN 13절); the file being compiled has none.
+ * a 마중 structure's file (DESIGN 13절); the file being compiled has none.
  */
 export type Span = {
   line: number;
@@ -17,7 +17,7 @@ export function join(first: Span, last: Span): Span {
   return span;
 }
 
-/** "3:5", or "Stack.kt 3:5" in a drawer file. */
+/** "3:5", or "마중/Stack.kt 3:5" in a 마중 structure's file. */
 export function where(span: Span): string {
   return `${span.file ? `${span.file} ` : ""}${span.line}:${span.column}`;
 }

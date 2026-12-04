@@ -53,7 +53,7 @@ export class Positions {
   private readonly lineStarts: number[] = [0];
   constructor(
     readonly source: string,
-    /** The drawer file this source is, if it is one. */
+    /** The 마중 structure's file this source is (`마중/Stack.kt`), if it is one. */
     readonly file?: string,
   ) {
     for (let i = 0; i < source.length; i++) if (source[i] === "\n") this.lineStarts.push(i + 1);

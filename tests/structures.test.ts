@@ -123,3 +123,26 @@ test("where Kotlin lets a null from Heap in unchecked, 마중 asks for a check",
   expect(emptyHeap("val xs = mutableListOf<Int>()\n    xs.add(ints.pop())").error).toEndWith(ask("Int"));
   expect(emptyHeap("println(ints.pop() == null)").error).toBe("6:13 check M-NULL-005: Heap이 비었는지는 꺼낸 값을 null과 비교하지 말고 isEmpty()로 확인해요.");
 });
+
+// D-114: a learner writes 마중 structures; Kotlin's collections stay inside them.
+test("Kotlin's collections are closed to a learner, with the structure to use instead", () => {
+  expect(errorOf("// 레벨 4\nval d: ArrayDeque<Int> = ArrayDeque<Int>()\n")).toBe(
+    "2:8 check M-API-002: ArrayDeque은(는) 마중 자료구조가 안에 품은 Kotlin 컬렉션이에요. 마중 자료구조 Stack이나 Queue를 써요.",
+  );
+  expect(errorOf("// 레벨 8\nfun main() {\n    val s = mutableSetOf(1)\n}\n")).toBe(
+    "3:13 check M-API-002: mutableSetOf은(는) 마중 자료구조가 안에 품은 Kotlin 컬렉션이에요. 마중 자료구조 Table<K, Boolean>을 써요.",
+  );
+  expect(errorOf("// 레벨 8\nfun f(m: Map<String, Int>) {\n}\nfun main() {\n}\n")).toBe(
+    "2:10 check M-API-002: Map은(는) 마중 자료구조가 안에 품은 Kotlin 컬렉션이에요. 마중 자료구조 Table이나 Counter를 써요.",
+  );
+  expect(errorOf("// 레벨 10\nimport java.util.PriorityQueue\nfun main() {\n    val q = PriorityQueue<Int>()\n}\n")).toBe(
+    "4:13 check M-API-002: PriorityQueue은(는) 마중 자료구조가 안에 품은 Kotlin 컬렉션이에요. 마중 자료구조 Heap을 써요.",
+  );
+});
+
+test("the semantics examples may use Kotlin's collections (D-122)", () => {
+  const source = "// 레벨 8\nfun main() {\n    val m = mutableMapOf<String, Int>()\n    m[\"a\"] = 1\n    println(m)\n}\n";
+  const compiled = compile(source, { collections: true });
+  expect(compiled.error).toBeNull();
+  expect(run(compiled.js!).output).toEqual(["{a=1}"]);
+});

@@ -2,7 +2,7 @@ import type { ConcatPart, IrBranch, IrExpr, IrProgram, IrStmt } from "./ir.ts";
 import { RUNTIME } from "./runtime.ts";
 
 /** One line of the generated JavaScript and the source line it came from. */
-/** A JavaScript line and the source line it came from; `file` when that is a drawer file. */
+/** A JavaScript line and the source line it came from; `file` when that is a 마중 structure's file. */
 export type LineMapEntry = { jsLine: number; sourceLine: number; file?: string };
 
 export type Generated = { js: string; lineMap: LineMapEntry[] };
@@ -43,8 +43,8 @@ export function generate(program: IrProgram, trace = false): Generated {
 }
 
 /**
- * Where a run error points, as the runtime's (line, column) arguments. In a drawer file the
- * "line" names the file too, so the message reads "Stack.kt 12:5 run ...".
+ * Where a run error points, as the runtime's (line, column) arguments. In a 마중 structure's file the
+ * "line" names the file too, so the message reads "마중/Stack.kt 12:5 run ...".
  */
 function place(span: IrStmt["span"]): string {
   return span.file ? `${JSON.stringify(`${span.file} ${span.line}`)}, ${span.column}` : `${span.line}, ${span.column}`;
@@ -102,7 +102,7 @@ class Writer {
     this.lines.push(text);
   }
 
-  /** The drawer file of the statement being written, if any. */
+  /** The 마중 structure's file of the statement being written, if any. */
   private file: string | undefined;
 
   statements(stmts: IrStmt[], indent: string): void {

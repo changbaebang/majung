@@ -13,12 +13,11 @@
 | [b02_if_loop.kts](basics/b02_if_loop.kts) | 2 | `if`, `for`와 범위, `while`, `break`/`continue` |
 | [b03_functions.kts](basics/b03_functions.kts) | 3 | 함수, `when`, 재귀 |
 | [b04_lists.kts](basics/b04_lists.kts) | 4 | `MutableList`, 인덱스, 문자열 순회 |
-| [b05_stack_queue.kts](basics/b05_stack_queue.kts) | 4 | `ArrayDeque`로 스택과 큐 |
 | [b06_class.kt](basics/b06_class.kt) | 5 | `fun main()`, 클래스, 컴포지션으로 만든 스택 |
 
 ## 규칙 확인 (`semantics/`)
 
-수업용이 아니라, 마중이 Kotlin과 같은 결과를 내는지 확인하는 예제입니다.
+수업용이 아니라, 마중이 Kotlin과 같은 결과를 내는지 확인하는 예제입니다. 마중 자료구조가 안에 품은 Kotlin 컬렉션(`ArrayDeque`, `mutableMapOf`, `PriorityQueue`)의 동작도 여기서 고정하므로, 이 폴더만 연결 클래스처럼 Kotlin 컬렉션을 바로 씁니다(`--collections`, D-122).
 
 | 파일 | 레벨 | 확인하는 것 |
 |---|---|---|
@@ -55,27 +54,15 @@
 | [d03_circle_queue.kt](data-structures/d03_circle_queue.kt) | 5 | 큐 | 요세푸스 문제 |
 | [d04_dfs_bfs.kt](data-structures/d04_dfs_bfs.kt) | 7 | 그래프, 스택, 큐 | 인터페이스로 DFS와 BFS를 같은 코드로 |
 | [d05_generic_stack.kt](data-structures/d05_generic_stack.kt) | 8 | 스택 | 제네릭 `Stack<T>`, 되돌리기 기록 |
-| [d06_map_set.kt](data-structures/d06_map_set.kt) | 8 | 맵, 집합 | 단어 세기, 중복 없애기 |
+| [d06_table_counter.kt](data-structures/d06_table_counter.kt) | 8 | `Counter`, `Table` (집합 대신) | 단어 세기, 중복 없애기 |
 | [d07_linked_list.kt](data-structures/d07_linked_list.kt) | 9 | 연결 리스트 | null, `?.`, `?:`, 뒤집기 |
 | [d08_binary_search_tree.kt](data-structures/d08_binary_search_tree.kt) | 9 | 이진 탐색 트리 | 재귀, 중위 순회 |
 | [d09_min_heap.kt](data-structures/d09_min_heap.kt) | 8 | 힙 | 리스트를 품은 컴포지션 |
-| [d10_lambda_priority_queue.kt](data-structures/d10_lambda_priority_queue.kt) | 10 | 우선순위 큐 | 람다, `filter`/`map`, `PriorityQueue` |
-
-## 내 자료구조 서랍 (`drawer/`)
-
-문제를 풀 때 바로 꺼내 쓰는 기본 자료구조예요. 처음 것은 마중이 주고, 학생이 고쳐 가며 씁니다. 안에는 Kotlin 표준 컬렉션을 품고 있고, 무엇을 `open`으로 열어 둘지는 학생이 정해요([DESIGN 13절](../docs/DESIGN.md)).
-
-| 파일 | 레벨 | 무엇 | 품고 있는 것 |
-|---|---|---|---|
-| [Stack.kt](drawer/Stack.kt) | 8 | `open class Stack<T>`: `push`, `pop`, `peek`, `isEmpty`, `size` | `ArrayDeque` |
-| [Queue.kt](drawer/Queue.kt) | 8 | `open class Queue<T>`: `enqueue`, `dequeue`, `peek`, `isEmpty`, `size` | `ArrayDeque` |
-| [Grid.kt](drawer/Grid.kt) | 8 | `open class Grid<T>(rows, cols, fill)`: `inside`, `get`, `set` | 줄마다 `MutableList` |
-| [Table.kt](drawer/Table.kt) | 8 | `open class Table<K, V>`: `put`, `has`, `getOr`, `keys`, `size` | `MutableMap` |
-| [Counter.kt](drawer/Counter.kt) | 8 | `open class Counter<K> : Table<K, Int>`: `add`, `countOf` | (`Table`을 이어받음) |
+| [d10_lambda_heap.kt](data-structures/d10_lambda_heap.kt) | 10 | `Heap` (우선순위 큐) | 람다, `filter`/`map`, `compareBy` |
 
 ## 알고리즘 문제 (`problems/`)
 
-문제는 모두 새로 쓴 것입니다. 같은 유형을 더 연습하고 싶으면 "비슷한 유형"에 적힌 문제를 찾아보세요. **모든 문제는 서랍의 자료구조를 이어받은 내 자료구조로 풉니다.** 마중과 Kotlin 모두 서랍과 함께 컴파일해요(`kotlinc examples/drawer/*.kt p01_brackets.kt`, `bun run majung run p01_brackets.kt --drawer examples/drawer`).
+문제는 모두 새로 쓴 것입니다. 같은 유형을 더 연습하고 싶으면 "비슷한 유형"에 적힌 문제를 찾아보세요. **모든 문제는 마중 자료구조를 이어받은 내 자료구조로 풉니다.** Kotlin에서는 `bun run majung kotlin p01_brackets.kt`가 만든 파일(연결 클래스가 들어간 것)을 kotlinc로 실행해요.
 
 | 파일 | 레벨 | 핵심 자료구조 | 비슷한 유형 |
 |---|---|---|---|

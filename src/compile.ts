@@ -11,6 +11,7 @@ import { STRUCTURES, type Structure } from "./structures.ts";
 
 // The playground offers the levels and moves a file between them.
 export { LEVELS, readLevel, withLevel } from "./levels.ts";
+export { STRUCTURES } from "./structures.ts";
 
 // web/ imports only this file, so what it needs to name is passed on from here.
 export type { Token, TokenKind } from "./lexer.ts";
@@ -37,46 +38,21 @@ export type CompileOptions = {
   /** Records each step of a run for the step view (D-86). */
   trace?: boolean;
   /**
-   * The drawer: files of the learner's own data structures, compiled together with the source
-   * (DESIGN 13절, D-95). A drawer file takes part when its level is not above the source's.
+   * Lets the source use Kotlin's collections (ArrayDeque, mutableMapOf, PriorityQueue) as a 마중
+   * structure's own source does. Only the semantics examples do, to pin how they behave (D-122).
    */
-  drawer?: SourceFile[];
+  collections?: boolean;
 };
-
-/** A file by name, such as a drawer file `Stack.kt`. */
-export type SourceFile = { name: string; source: string };
 
 const START = { line: 1, column: 1, start: 0, end: 0 };
 
 /** Which level to compile at: the option, else the file's comment (D-17). */
 /**
- * The drawer files that take part at this level, parsed with their own file name in every span.
- * A drawer holds classes and functions only, from level 5 (where files have `fun main()`).
- */
-function drawerPrograms(files: SourceFile[], level: number): Program[] {
-  if (level < 5) return [];
-  const programs: Program[] = [];
-  for (const { name, source } of files) {
-    const positions = new Positions(source, name);
-    const own = readLevel(source);
-    if (own === null) {
-      throw new MajungError("level", positions.span(0, 0), "M-LEVEL-001", `서랍의 ${name} 맨 위 주석에 레벨을 적어 주세요. 예: // 레벨 8`);
-    }
-    if (own > level) continue;
-    const program = parse(lex(source, undefined, positions), source, positions);
-    const imported = program.body.find((stmt) => stmt.kind === "Import");
-    if (imported) throw new MajungError("parse", imported.span, "M-IMPORT-003", "서랍 파일에는 import를 쓰지 않아요. import는 문제 파일 맨 위에 써요.");
-    programs.push(program);
-  }
-  return programs;
-}
-
-/**
  * The 마중 structures a program uses (D-109): those whose name it writes, unless it declares a class
  * of that name itself, which then takes the place of the structure (D-119).
  */
-function usedStructures(tokens: Token[], programs: Program[]): Structure[] {
-  const declared = new Set(programs.flatMap((p) => p.body).flatMap((stmt) => (stmt.kind === "ClassDecl" ? [stmt.name.text] : [])));
+function usedStructures(tokens: Token[], program: Program): Structure[] {
+  const declared = new Set(program.body.flatMap((stmt) => (stmt.kind === "ClassDecl" ? [stmt.name.text] : [])));
   const named = new Set(tokens.filter((token) => token.kind === "IDENT").map((token) => token.text));
   return STRUCTURES.filter((structure) => named.has(structure.name) && !declared.has(structure.name));
 }
@@ -133,13 +109,11 @@ export function compile(source: string, options: CompileOptions = {}): CompileRe
     result.level = levelOf(source, options.level);
     result.tokens = lex(source);
     result.ast = parse(result.tokens, source);
-    // The drawer's classes come first, then the source; together they are one Kotlin program.
-    const drawer = drawerPrograms(options.drawer ?? [], result.level);
-    const used = usedStructures(result.tokens, [result.ast, ...drawer]);
-    const structures = used.map(structureProgram);
-    const before = [...structures, ...drawer];
-    const whole: Program = before.length === 0 ? result.ast : { ...result.ast, body: [...before.flatMap((p) => p.body), ...result.ast.body] };
-    const checked = check(whole, result.level);
+    // The structures' classes come first, then the source; together they are one Kotlin program.
+    const used = usedStructures(result.tokens, result.ast);
+    const before = used.map(structureProgram).flatMap((program) => program.body);
+    const whole: Program = before.length === 0 ? result.ast : { ...result.ast, body: [...before, ...result.ast.body] };
+    const checked = check(whole, result.level, { collections: options.collections });
     result.ir = lower(whole, checked);
     const output = generate(result.ir, options.trace ?? false);
     result.js = output.js;
@@ -173,7 +147,7 @@ export type Frame = { name: string; vars: { name: string; type: string; value: V
 export type Step = {
   /** The source line about to run, or null once the program has finished. */
   line: number | null;
-  /** The drawer file that line is in; none for the source itself. */
+  /** The 마중 structure's file that line is in (`마중/Stack.kt`); none for the source itself. */
   file?: string;
   /** The program first, the innermost call last. */
   frames: Frame[];

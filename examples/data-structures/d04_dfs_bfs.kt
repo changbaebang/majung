@@ -8,15 +8,16 @@ interface Container {
     fun isEmpty(): Boolean
 }
 
+// 마중 Stack과 Queue를 안에 품어(컴포지션) 같은 모양(Container)으로 내놓아요.
 class StackContainer : Container {
-    private val items = ArrayDeque<Int>()
+    private val items = Stack<Int>()
 
     override fun add(x: Int) {
-        items.addLast(x)
+        items.push(x)
     }
 
     override fun remove(): Int {
-        return items.removeLast()
+        return items.pop()
     }
 
     override fun isEmpty(): Boolean {
@@ -25,14 +26,14 @@ class StackContainer : Container {
 }
 
 class QueueContainer : Container {
-    private val items = ArrayDeque<Int>()
+    private val items = Queue<Int>()
 
     override fun add(x: Int) {
-        items.addLast(x)
+        items.enqueue(x)
     }
 
     override fun remove(): Int {
-        return items.removeFirst()
+        return items.dequeue()
     }
 
     override fun isEmpty(): Boolean {

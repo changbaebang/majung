@@ -1,25 +1,12 @@
 // Builds the playground into web/dist. scripts/dev.ts serves the same pieces. No dependencies.
-import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { readLevel } from "../src/levels.ts";
 
 const root = join(import.meta.dir, "..");
 export const web = join(root, "web");
 
-/** `drawer`: compiled with the drawer, as the problems are (D-95). */
-export type Example = { name: string; title: string; group: string; level: number; source: string; drawer: boolean };
-
-/** A drawer file: one of the learner's own data structures (DESIGN 13절). */
-export type DrawerFile = { name: string; source: string };
-
-/** The drawer every problem is compiled with, in name order (D-94, D-95). */
-export function drawer(): DrawerFile[] {
-  const dir = join(root, "examples", "drawer");
-  return readdirSync(dir)
-    .filter((file) => file.endsWith(".kt"))
-    .sort()
-    .map((name) => ({ name, source: readFileSync(join(dir, name), "utf8") }));
-}
+export type Example = { name: string; title: string; group: string; level: number; source: string };
 
 /**
  * The examples the playground lists, in this order (D-88). examples/semantics only pins Kotlin's
@@ -47,7 +34,7 @@ export async function examples(): Promise<Example[]> {
     for (const file of files) {
       const source = await Bun.file(join(dir, file)).text();
       const name = file.split("_")[0]!;
-      found.push({ name, title: titleOf(source, name), group, level: readLevel(source) ?? 0, source, drawer: folder === "problems" });
+      found.push({ name, title: titleOf(source, name), group, level: readLevel(source) ?? 0, source });
     }
   }
   return found;
@@ -65,7 +52,7 @@ export async function build(outdir: string): Promise<void> {
   await Bun.write(join(outdir, "index.html"), Bun.file(join(web, "index.html")));
   await Bun.write(join(outdir, "main.js"), await bundle("main.ts"));
   await Bun.write(join(outdir, "worker.js"), await bundle("worker.ts"));
-  await Bun.write(join(outdir, "examples.json"), JSON.stringify({ examples: await examples(), drawer: drawer() }));
+  await Bun.write(join(outdir, "examples.json"), JSON.stringify({ examples: await examples() }));
 }
 
 if (import.meta.main) {

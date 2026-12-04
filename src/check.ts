@@ -1,7 +1,7 @@
 import type { Assign, Block, Call, ClassDecl, Expr, For, FunDecl, Ident, If, Index, Lambda, Modifiers, Program, Range, Stmt, TypeRef, VarDecl, When } from "./ast.ts";
 import { MajungError } from "./errors.ts";
 import { inStructure, type Span } from "./span.ts";
-import { apiLevel, featureLevel, HIGHEST_LEVEL, levelDef, type Feature } from "./levels.ts";
+import { apiLevel, featureLevel, HIGHEST_LEVEL, KOTLIN_COLLECTIONS, kotlinCollection, levelDef, type Feature } from "./levels.ts";
 import {
   BUILTIN_FUNCTIONS,
   COLLECTION_MAKERS,
@@ -155,8 +155,9 @@ function returnsJavaValue(decl: FunDecl): boolean {
 /** Kotlin's types that are kept unboxed, so a null cannot stay in them. */
 const PRIMITIVES = new Set(["Int", "Double", "Boolean", "Char"]);
 
-export function check(program: Program, level: number): CheckResult {
-  return new Checker(level).program(program);
+/** `collections`: let Kotlin's collections in, as the semantics examples need (D-122). */
+export function check(program: Program, level: number, options: { collections?: boolean } = {}): CheckResult {
+  return new Checker(level, options.collections ?? false).program(program);
 }
 
 class Checker {
@@ -197,7 +198,10 @@ class Checker {
   /** `import java.util.PriorityQueue` is at the top of the file. */
   private imported = false;
 
-  constructor(private readonly level: number) {
+  constructor(
+    private readonly level: number,
+    private readonly collections: boolean,
+  ) {
     this.result = {
       level,
       types: new Map(),
@@ -1519,6 +1523,7 @@ class Checker {
       return nullable(this.typeRef({ ...ref, nullable: false }));
     }
     if (ref.args.length > 0) this.need("typeArgs", ref.span, "< > 안에 타입을 쓰는 것");
+    if (Object.hasOwn(KOTLIN_COLLECTIONS, ref.name) && !inStructure(ref.span.file)) this.closed(ref.name, ref.span, ref.name);
     if (ref.name === "PriorityQueue" || ref.name === "Comparator") {
       const opens = featureLevel("lambda") <= this.levelAt(ref.span);
       if (opens && ref.name === "PriorityQueue" && !this.imported && !inStructure(ref.span.file)) {
@@ -1535,10 +1540,11 @@ class Checker {
     }
     const withCollections = featureLevel("typeArgs") <= this.level;
     const withMaps = featureLevel("generics") <= this.level;
+    // The types a learner writes: Kotlin's collections other than lists are inside 마중 structures (D-114).
     const known = withMaps
-      ? "Int, Double, Boolean, Char, String, List, MutableList, ArrayDeque, Set, MutableSet, Map, MutableMap"
+      ? "Int, Double, Boolean, Char, String, List, MutableList, Stack, Queue, Grid, Table, Counter"
       : withCollections
-        ? "Int, Double, Boolean, Char, String, List, MutableList, ArrayDeque"
+        ? "Int, Double, Boolean, Char, String, List, MutableList, Stack, Queue, Grid"
         : "Int, Double, Boolean, Char, String";
     const args = (count: number, example: string) => {
       if (ref.args.length !== count) this.fail(ref.span, "M-TYPE-003", `${ref.name}에는 < > 안에 타입을 ${count}개 적어요. 예: ${example}`);
@@ -1972,7 +1978,7 @@ class Checker {
           "M-CALL-004",
           this.knows("generics")
             ? `${name}에는 < >로 타입을 적지 않아요. < >는 타입 매개변수가 있는 함수와 클래스, 목록을 만들 때 써요.`
-            : "< >로 타입을 적는 것은 listOf, mutableListOf, ArrayDeque에만 써요.",
+            : "< >로 타입을 적는 것은 listOf, mutableListOf와 Stack, Queue, Grid 같은 마중 자료구조에만 써요.",
         );
       }
     }
@@ -2183,12 +2189,21 @@ class Checker {
 
   private apiOpen(key: string, span: Span, what: string): void {
     const opens = apiLevel(key);
-    if (opens === undefined && !inStructure(span.file)) {
-      this.fail(span, "M-API-001", `${what}은(는) 마중 자료구조 안에서만 써요. 학생 코드에서는 쓰지 않아요.`);
-    }
+    if (opens === undefined && !inStructure(span.file)) this.closed(key, span, what);
     if (opens !== undefined && opens > this.levelAt(span)) {
       this.fail(span, "M-LEVEL-003", `${what}은(는) 레벨 ${opens}에서 배워요. 이 파일은 레벨 ${this.level}이에요.`);
     }
+  }
+
+  /**
+   * API no level opens: Kotlin's collections, which 마중 structures hold (D-114), and what only a
+   * structure's source writes (D-118). The semantics examples may use the collections (D-122).
+   */
+  private closed(key: string, span: Span, what: string): void {
+    const instead = kotlinCollection(key);
+    if (instead && this.collections) return;
+    if (instead) this.fail(span, "M-API-002", `${what}은(는) 마중 자료구조가 안에 품은 Kotlin 컬렉션이에요. 마중 자료구조 ${instead} 써요.`);
+    this.fail(span, "M-API-001", `${what}은(는) 마중 자료구조 안에서만 써요. 학생 코드에서는 쓰지 않아요.`);
   }
 
   /** `listOf(...)`, `mutableListOf<Int>()`, `ArrayDeque()`. The element type comes from <>, the values or the place. */
@@ -2265,7 +2280,8 @@ class Checker {
       }
       if (elsewhere?.owner === "ArrayDeque") {
         const hint = name === "removeLast" ? " MutableList에서는 removeAt(list.size - 1)처럼 써요." : name === "removeFirst" ? " MutableList에서는 removeAt(0)처럼 써요." : "";
-        this.fail(span, "M-MEMBER-002", `${name}은(는) ArrayDeque에 있어요.${hint}`);
+        const where = this.collections || inStructure(span.file) ? "ArrayDeque에" : "마중 자료구조 Stack(pop)과 Queue(dequeue)에 비슷한 것이";
+        this.fail(span, "M-MEMBER-002", `${name}은(는) ${where} 있어요.${hint}`);
       }
     }
     return this.fail(span, "M-MEMBER-001", `${typeNameKo(owner)}에는 ${name}이(가) 없어요.`);

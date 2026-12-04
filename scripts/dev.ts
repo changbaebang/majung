@@ -1,6 +1,6 @@
 // Serves the playground, rebuilding on every request. No dependencies.
 import { join } from "node:path";
-import { bundle, drawer, examples, web } from "./build.ts";
+import { bundle, examples, web } from "./build.ts";
 
 const script = (text: string) => new Response(text, { headers: { "content-type": "text/javascript" } });
 
@@ -10,7 +10,7 @@ const server = Bun.serve({
     const path = new URL(request.url).pathname;
     try {
       if (path === "/") return new Response(Bun.file(join(web, "index.html")));
-      if (path === "/examples.json") return Response.json({ examples: await examples(), drawer: drawer() });
+      if (path === "/examples.json") return Response.json({ examples: await examples() });
       if (path === "/main.js") return script(await bundle("main.ts"));
       if (path === "/worker.js") return script(await bundle("worker.ts"));
     } catch (error) {

@@ -767,8 +767,8 @@
               "kind": "Call",
               "callee": {
                 "kind": "Name",
-                "name": "mutableMapOf",
-                "span": "36:17 614-626"
+                "name": "Counter",
+                "span": "36:17 614-621"
               },
               "typeArgs": [
                 {
@@ -776,27 +776,20 @@
                   "name": "Char",
                   "args": [],
                   "nullable": false,
-                  "span": "36:30 627-631"
-                },
-                {
-                  "kind": "TypeRef",
-                  "name": "Int",
-                  "args": [],
-                  "nullable": false,
-                  "span": "36:36 633-636"
+                  "span": "36:25 622-626"
                 }
               ],
               "args": [],
-              "span": "36:17 614-639"
+              "span": "36:17 614-629"
             },
-            "span": "36:5 602-639"
+            "span": "36:5 602-629"
           },
           {
             "kind": "For",
             "variable": {
               "kind": "Ident",
               "text": "c",
-              "span": "37:10 649-650"
+              "span": "37:10 639-640"
             },
             "range": {
               "kind": "Template",
@@ -804,80 +797,50 @@
                 {
                   "kind": "Text",
                   "value": "banana",
-                  "span": "37:16 655-661"
+                  "span": "37:16 645-651"
                 }
               ],
-              "span": "37:15 654-662"
+              "span": "37:15 644-652"
             },
             "body": {
               "kind": "Block",
               "body": [
                 {
-                  "kind": "Assign",
-                  "target": {
-                    "kind": "Index",
-                    "object": {
-                      "kind": "Name",
-                      "name": "count",
-                      "span": "38:9 674-679"
-                    },
-                    "index": {
-                      "kind": "Name",
-                      "name": "c",
-                      "span": "38:15 680-681"
-                    },
-                    "span": "38:9 674-682"
-                  },
-                  "op": "=",
-                  "value": {
-                    "kind": "Binary",
-                    "op": "+",
-                    "left": {
-                      "kind": "Call",
-                      "callee": {
-                        "kind": "Member",
-                        "object": {
-                          "kind": "Name",
-                          "name": "count",
-                          "span": "38:20 685-690"
-                        },
-                        "name": {
-                          "kind": "Ident",
-                          "text": "getOrDefault",
-                          "span": "38:26 691-703"
-                        },
-                        "safe": false,
-                        "span": "38:20 685-703"
+                  "kind": "ExprStmt",
+                  "expr": {
+                    "kind": "Call",
+                    "callee": {
+                      "kind": "Member",
+                      "object": {
+                        "kind": "Name",
+                        "name": "count",
+                        "span": "38:9 664-669"
                       },
-                      "typeArgs": [],
-                      "args": [
-                        {
-                          "kind": "Name",
-                          "name": "c",
-                          "span": "38:39 704-705"
-                        },
-                        {
-                          "kind": "IntLit",
-                          "value": 0,
-                          "span": "38:42 707-708"
-                        }
-                      ],
-                      "span": "38:20 685-709"
+                      "name": {
+                        "kind": "Ident",
+                        "text": "add",
+                        "span": "38:15 670-673"
+                      },
+                      "safe": false,
+                      "span": "38:9 664-673"
                     },
-                    "right": {
-                      "kind": "IntLit",
-                      "value": 1,
-                      "span": "38:47 712-713"
-                    },
-                    "span": "38:20 685-713"
+                    "typeArgs": [],
+                    "args": [
+                      {
+                        "kind": "Name",
+                        "name": "c",
+                        "span": "38:19 674-675"
+                      }
+                    ],
+                    "span": "38:9 664-676"
                   },
-                  "span": "38:9 674-713"
+                  "span": "38:9 664-676"
                 }
               ],
               "braces": true,
-              "span": "37:25 664-719"
+              "span": "37:25 654-682"
             },
-            "span": "37:5 644-719"
+            "span": "37:5 634-682"
           },
           {
             "kind": "ExprStmt",
@@ -886,19 +849,19 @@
               "callee": {
                 "kind": "Name",
                 "name": "println",
-                "span": "40:5 724-731"
+                "span": "40:5 687-694"
               },
               "typeArgs": [],
               "args": [
                 {
                   "kind": "Name",
                   "name": "count",
-                  "span": "40:13 732-737"
+                  "span": "40:13 695-700"
                 }
               ],
-              "span": "40:5 724-738"
+              "span": "40:5 687-701"
             },
-            "span": "40:5 724-738"
+            "span": "40:5 687-701"
           },
           {
             "kind": "VarDecl",
@@ -913,32 +876,72 @@
             "name": {
               "kind": "Ident",
               "text": "seen",
-              "span": "41:9 747-751"
+              "span": "41:9 710-714"
             },
             "type": null,
             "init": {
               "kind": "Call",
               "callee": {
                 "kind": "Name",
-                "name": "mutableSetOf",
-                "span": "41:16 754-766"
+                "name": "Table",
+                "span": "41:16 717-722"
+              },
+              "typeArgs": [
+                {
+                  "kind": "TypeRef",
+                  "name": "Int",
+                  "args": [],
+                  "nullable": false,
+                  "span": "41:22 723-726"
+                },
+                {
+                  "kind": "TypeRef",
+                  "name": "Boolean",
+                  "args": [],
+                  "nullable": false,
+                  "span": "41:27 728-735"
+                }
+              ],
+              "args": [],
+              "span": "41:16 717-738"
+            },
+            "span": "41:5 706-738"
+          },
+          {
+            "kind": "ExprStmt",
+            "expr": {
+              "kind": "Call",
+              "callee": {
+                "kind": "Member",
+                "object": {
+                  "kind": "Name",
+                  "name": "seen",
+                  "span": "42:5 743-747"
+                },
+                "name": {
+                  "kind": "Ident",
+                  "text": "put",
+                  "span": "42:10 748-751"
+                },
+                "safe": false,
+                "span": "42:5 743-751"
               },
               "typeArgs": [],
               "args": [
                 {
                   "kind": "IntLit",
                   "value": 1,
-                  "span": "41:29 767-768"
+                  "span": "42:14 752-753"
                 },
                 {
-                  "kind": "IntLit",
-                  "value": 2,
-                  "span": "41:32 770-771"
+                  "kind": "BoolLit",
+                  "value": true,
+                  "span": "42:17 755-759"
                 }
               ],
-              "span": "41:16 754-772"
+              "span": "42:5 743-760"
             },
-            "span": "41:5 743-772"
+            "span": "42:5 743-760"
           },
           {
             "kind": "ExprStmt",
@@ -947,7 +950,7 @@
               "callee": {
                 "kind": "Name",
                 "name": "println",
-                "span": "42:5 777-784"
+                "span": "43:5 765-772"
               },
               "typeArgs": [],
               "args": [
@@ -955,41 +958,75 @@
                   "kind": "Binary",
                   "op": "||",
                   "left": {
-                    "kind": "Binary",
-                    "op": "in",
-                    "left": {
-                      "kind": "IntLit",
-                      "value": 3,
-                      "span": "42:13 785-786"
+                    "kind": "Call",
+                    "callee": {
+                      "kind": "Member",
+                      "object": {
+                        "kind": "Name",
+                        "name": "seen",
+                        "span": "43:13 773-777"
+                      },
+                      "name": {
+                        "kind": "Ident",
+                        "text": "has",
+                        "span": "43:18 778-781"
+                      },
+                      "safe": false,
+                      "span": "43:13 773-781"
                     },
-                    "right": {
-                      "kind": "Name",
-                      "name": "seen",
-                      "span": "42:18 790-794"
-                    },
-                    "span": "42:13 785-794"
+                    "typeArgs": [],
+                    "args": [
+                      {
+                        "kind": "IntLit",
+                        "value": 3,
+                        "span": "43:22 782-783"
+                      }
+                    ],
+                    "span": "43:13 773-784"
                   },
                   "right": {
                     "kind": "Binary",
-                    "op": "in",
+                    "op": ">",
                     "left": {
-                      "kind": "CharLit",
-                      "value": "n",
-                      "span": "42:26 798-801"
+                      "kind": "Call",
+                      "callee": {
+                        "kind": "Member",
+                        "object": {
+                          "kind": "Name",
+                          "name": "count",
+                          "span": "43:28 788-793"
+                        },
+                        "name": {
+                          "kind": "Ident",
+                          "text": "count",
+                          "span": "43:34 794-799"
+                        },
+                        "safe": false,
+                        "span": "43:28 788-799"
+                      },
+                      "typeArgs": [],
+                      "args": [
+                        {
+                          "kind": "CharLit",
+                          "value": "n",
+                          "span": "43:40 800-803"
+                        }
+                      ],
+                      "span": "43:28 788-804"
                     },
                     "right": {
-                      "kind": "Name",
-                      "name": "count",
-                      "span": "42:33 805-810"
+                      "kind": "IntLit",
+                      "value": 0,
+                      "span": "43:47 807-808"
                     },
-                    "span": "42:26 798-810"
+                    "span": "43:28 788-808"
                   },
-                  "span": "42:13 785-810"
+                  "span": "43:13 773-808"
                 }
               ],
-              "span": "42:5 777-811"
+              "span": "43:5 765-809"
             },
-            "span": "42:5 777-811"
+            "span": "43:5 765-809"
           },
           {
             "kind": "ExprStmt",
@@ -1000,15 +1037,15 @@
                 "object": {
                   "kind": "Name",
                   "name": "a",
-                  "span": "43:11 822-823"
+                  "span": "44:11 820-821"
                 },
                 "name": {
                   "kind": "Ident",
                   "text": "legs",
-                  "span": "43:13 824-828"
+                  "span": "44:13 822-826"
                 },
                 "safe": false,
-                "span": "43:11 822-828"
+                "span": "44:11 820-826"
               },
               "entries": [
                 {
@@ -1023,17 +1060,17 @@
                         "start": {
                           "kind": "IntLit",
                           "value": 0,
-                          "span": "44:12 843-844"
+                          "span": "45:12 841-842"
                         },
                         "end": {
                           "kind": "IntLit",
                           "value": 2,
-                          "span": "44:15 846-847"
+                          "span": "45:15 844-845"
                         },
                         "step": null,
-                        "span": "44:12 843-847"
+                        "span": "45:12 841-845"
                       },
-                      "span": "44:9 840-847"
+                      "span": "45:9 838-845"
                     }
                   ],
                   "isElse": false,
@@ -1047,7 +1084,7 @@
                           "callee": {
                             "kind": "Name",
                             "name": "println",
-                            "span": "44:20 851-858"
+                            "span": "45:20 849-856"
                           },
                           "typeArgs": [],
                           "args": [
@@ -1057,21 +1094,21 @@
                                 {
                                   "kind": "Text",
                                   "value": "두 발",
-                                  "span": "44:29 860-863"
+                                  "span": "45:29 858-861"
                                 }
                               ],
-                              "span": "44:28 859-864"
+                              "span": "45:28 857-862"
                             }
                           ],
-                          "span": "44:20 851-865"
+                          "span": "45:20 849-863"
                         },
-                        "span": "44:20 851-865"
+                        "span": "45:20 849-863"
                       }
                     ],
                     "braces": false,
-                    "span": "44:20 851-865"
+                    "span": "45:20 849-863"
                   },
-                  "span": "44:9 840-865"
+                  "span": "45:9 838-863"
                 },
                 {
                   "kind": "WhenEntry",
@@ -1085,17 +1122,17 @@
                         "start": {
                           "kind": "IntLit",
                           "value": 0,
-                          "span": "45:13 878-879"
+                          "span": "46:13 876-877"
                         },
                         "end": {
                           "kind": "IntLit",
                           "value": 4,
-                          "span": "45:16 881-882"
+                          "span": "46:16 879-880"
                         },
                         "step": null,
-                        "span": "45:13 878-882"
+                        "span": "46:13 876-880"
                       },
-                      "span": "45:9 874-882"
+                      "span": "46:9 872-880"
                     }
                   ],
                   "isElse": false,
@@ -1109,7 +1146,7 @@
                           "callee": {
                             "kind": "Name",
                             "name": "println",
-                            "span": "45:21 886-893"
+                            "span": "46:21 884-891"
                           },
                           "typeArgs": [],
                           "args": [
@@ -1119,21 +1156,21 @@
                                 {
                                   "kind": "Text",
                                   "value": "많은 발",
-                                  "span": "45:30 895-899"
+                                  "span": "46:30 893-897"
                                 }
                               ],
-                              "span": "45:29 894-900"
+                              "span": "46:29 892-898"
                             }
                           ],
-                          "span": "45:21 886-901"
+                          "span": "46:21 884-899"
                         },
-                        "span": "45:21 886-901"
+                        "span": "46:21 884-899"
                       }
                     ],
                     "braces": false,
-                    "span": "45:21 886-901"
+                    "span": "46:21 884-899"
                   },
-                  "span": "45:9 874-901"
+                  "span": "46:9 872-899"
                 },
                 {
                   "kind": "WhenEntry",
@@ -1149,7 +1186,7 @@
                           "callee": {
                             "kind": "Name",
                             "name": "println",
-                            "span": "46:17 918-925"
+                            "span": "47:17 916-923"
                           },
                           "typeArgs": [],
                           "args": [
@@ -1159,33 +1196,33 @@
                                 {
                                   "kind": "Text",
                                   "value": "네 발",
-                                  "span": "46:26 927-930"
+                                  "span": "47:26 925-928"
                                 }
                               ],
-                              "span": "46:25 926-931"
+                              "span": "47:25 924-929"
                             }
                           ],
-                          "span": "46:17 918-932"
+                          "span": "47:17 916-930"
                         },
-                        "span": "46:17 918-932"
+                        "span": "47:17 916-930"
                       }
                     ],
                     "braces": false,
-                    "span": "46:17 918-932"
+                    "span": "47:17 916-930"
                   },
-                  "span": "46:9 910-932"
+                  "span": "47:9 908-930"
                 }
               ],
-              "span": "43:5 816-938"
+              "span": "44:5 814-936"
             },
-            "span": "43:5 816-938"
+            "span": "44:5 814-936"
           }
         ],
         "braces": true,
-        "span": "30:12 434-940"
+        "span": "30:12 434-938"
       },
-      "span": "30:1 423-940"
+      "span": "30:1 423-938"
     }
   ],
-  "span": "2:1 8-941"
+  "span": "2:1 8-939"
 }
