@@ -21,7 +21,7 @@
 - 한국어 오류 메시지 ([ERRORS.md](ERRORS.md))
 - `examples/`를 기준으로 한 Kotlin 호환 테스트, 단계별 골든 테스트
 - 단계별 결과와 실행 과정, 자료구조 그림을 보여 주는 웹 페이지
-- 학생이 만든 기본 자료구조를 모아 두고 문제에서 상속해 쓰는 "내 자료구조 서랍" (13절)
+- 교과서 자료구조(`Stack`, `Queue`, `Grid`, `Table`, `Counter`, `Heap`)를 언어로 주고, 컴파일하면 Kotlin 기본 라이브러리에 연결 (13절)
 
 ### 하지 않는 것
 
@@ -287,36 +287,69 @@ PR 하나가 한 단계다. 사람이 머지한 뒤 다음 단계를 시작한�
 | 9 | 내 자료구조 서랍: 여러 파일 컴파일, 서랍, 문제 다시 쓰기 (13절, D-93) | `p01`–`p07`이 서랍을 상속한 내 자료구조로 풀리고, kotlinc에서도 서랍과 함께 돎 |
 | 9b | 플레이그라운드 서랍 탭 (D-97, D-107) | 브라우저에서 서랍을 고치고 문제와 함께 실행함 |
 | 10 | 한국어 오류 메시지 (D-100~D-102, D-108) | [ERRORS.md](ERRORS.md) 1차 목록이 테스트로 고정됨 |
+| 11 | 마중 자료구조: 연결 클래스, 컴파일러, Kotlin 출력, CI (13절) | 연결 클래스가 마중과 kotlinc 양쪽에서 같은 결과를 냄 |
+| 12 | 예제와 문제 다시 쓰기, 학생 코드에서 Kotlin 컬렉션 닫기 | 예제 전부가 마중 자료구조로 돌고, 서랍이 없어짐 |
+| 13 | 플레이그라운드: Kotlin 탭과 내려받기, 자료구조별 그림, 서랍 탭 없애기 | 브라우저에서 교과서 자료구조와 연결된 Kotlin을 나란히 봄 |
 
-## 13. 내 자료구조 서랍
+## 13. 마중 자료구조: 교과서 자료구조를 Kotlin에 잇기
 
-**문제는 표준 컬렉션을 바로 꺼내 풀지 않는다. 학생이 서랍에 만들어 둔 기본 자료구조를 상속해, 그 문제에 맞는 기능을 더한 "내 자료구조"로 푼다(D-91).** 마중이 가르치려는 것은 알고리즘 코드보다 "어떤 자료구조가 필요한지 알아보고, 있는 것을 물려받아 고쳐 쓰는 힘"이다.
+**마중은 자료구조를 언어로 가진다. 문법은 Kotlin 그대로이고, 연산은 자료구조 교과서의 이름(`push`, `pop`, `enqueue`, `dequeue`)이다. 컴파일하면 마중 자료구조는 Kotlin 기본 라이브러리(`ArrayDeque`, `MutableMap`, `PriorityQueue`)에 연결된다(D-109~D-111).** 학생은 교과서의 자료구조를 틀로 삼아 상속하고 재정의하며 배운다. 나중에 Kotlin에서 일할 때는 "교과서의 스택은 Kotlin의 `ArrayDeque`이고 `push`는 `addLast`"라는 연결을 이미 알고 있게 된다. 외부 라이브러리는 없다. 컴파일러가 연결 코드를 만들고 Kotlin 출력에 보여 준다.
 
-### 세 층
+ELOS의 `A := STACK()`, `S : TEMPLATE : STACK`, `PUSH`/`POP`/`TOP`을 Kotlin 문법으로 옮긴 것이기도 하다.
 
-| 층 | 누가 만드나 | 예 | 표준 컬렉션 |
-| -- | ----------- | -- | ----------- |
-| Kotlin 표준 컬렉션 | Kotlin | `ArrayDeque`, `MutableList`, `MutableMap`, `PriorityQueue` | |
-| 서랍의 기본 자료구조 | 학생 (처음 것은 마중이 줌) | `open class Stack<T>`, `Queue<T>`, `Grid<T>`, `Table<K, V>`, `Counter<K> : Table<K, Int>` | 안에 품는다(컴포지션, D-6) |
-| 문제의 내 자료구조 | 학생, 문제마다 | `class BracketStack : Stack<Char>()`에 `fun closes(c: Char)`를 더함 | 쓰지 않는다 |
+### 자료구조와 연결 (제안: D-113)
 
-서랍의 기본 자료구조에서 무엇을 `open`으로 열어 둘지는 학생이 정한다. 열어 두지 않은 것은 문제에서 바꿀 수 없으므로, 문제를 풀다가 서랍으로 돌아가 고치게 된다. 이것이 D-3에서 말한 "무엇을 바꿔도 되게 허락할지"를 배우는 자리다.
+| 마중 | 연결되는 Kotlin | 교과서 연산 → Kotlin |
+| ---- | --------------- | -------------------- |
+| `Stack<T>()` | `ArrayDeque<T>` | `push(x)` → `addLast(x)`, `pop()` → `removeLast()`, `top()` → `last()` |
+| `Queue<T>()` | `ArrayDeque<T>` | `enqueue(x)` → `addLast(x)`, `dequeue()` → `removeFirst()`, `front()` → `first()` |
+| `Grid<T>(rows, cols, fill)` | `MutableList<MutableList<T>>` | `get(r, c)` → `cells[r][c]`, `set(r, c, v)` → `cells[r][c] = v`, `inside(r, c)` |
+| `Table<K, V>()` | `MutableMap<K, V>` (`mutableMapOf`) | `put(k, v)` → `map[k] = v`, `getOr(k, d)` → `getOrDefault(k, d)`, `has(k)` → `containsKey(k)`, `remove(k)`, `keys()` |
+| `Counter<K>()` | `MutableMap<K, Int>` | `add(k)` → `map[k] = map.getOrDefault(k, 0) + 1`, `count(k)` → `getOrDefault(k, 0)`, `keys()` |
+| `Heap<T>()`, `Heap<T>(compareBy { ... })` | `java.util.PriorityQueue<T>` | `push(x)` → `add(x)`, `pop()` → `poll()`, `top()` → `peek()` |
 
-### 어떻게 도는가 (D-94~D-99, D-103~D-105)
+모든 자료구조에 `size()`, `isEmpty()`가 있다. 모든 연산은 `open`이라 틀로 상속해 재정의할 수 있다. 안에 품은 Kotlin 컬렉션은 `protected val items`로, 상속한 클래스에서도 보인다.
 
-- **서랍 파일 (D-94)**: `examples/drawer/`에 기본 자료구조 하나당 파일 하나를 둔다(`Stack.kt`, `Queue.kt`, `Grid.kt`, `Table.kt`, `Counter.kt`). `fun main()` 없이 클래스만 있고, 첫 줄에 레벨을 적는다.
-- **합쳐서 컴파일 (D-95)**: 문제를 컴파일할 때 서랍 파일을 함께 읽어 한 프로그램으로 본다. 진짜 Kotlin에서도 `kotlinc examples/drawer/*.kt p01_brackets.kt`로 그대로 돈다(같은 패키지의 여러 파일). 오류와 그림은 어느 파일의 몇째 줄인지 알린다. 이를 위해 `Span`에 파일을 더한다.
-- **레벨 (D-96)**: 상속은 레벨 6, 제네릭 만들기는 레벨 8이라 서랍의 기본 자료구조는 레벨 8이다. 문제 풀이는 레벨 8부터 서랍으로 푼다. 레벨 5–7에서는 자료구조 예제(`d01`–`d04`)로 상속과 인터페이스를 연습한다.
-- **플레이그라운드 (D-97)**: 소스 옆에 "서랍" 탭을 두고 기본 자료구조 파일을 보여 준다. 학생이 고친 서랍은 브라우저에 남고(`localStorage`), "처음 서랍으로" 버튼으로 되돌린다. 문제를 실행하면 서랍과 함께 컴파일하고, 한 걸음 실행과 그림에도 서랍 클래스가 보인다.
-- **예제 규칙 (D-98, D-104 제안)**: `examples/problems/`의 모든 문제는 (1) 서랍의 기본 자료구조를 상속한 클래스를 하나 이상 만들고, (2) 표준 컬렉션(`ArrayDeque`, `mutableMapOf`, `mutableSetOf`, `PriorityQueue`, 목록의 목록)을 직접 만들지 않는다. 입력을 적는 `listOf`와 답을 모으는 `mutableListOf`는 쓴다(D-104). 테스트가 이 규칙을 확인한다. 학생 코드에는 강제하지 않는다.
-- **문제 다시 쓰기 (D-99)**:
+### 연결 클래스 (D-112)
 
-| 문제 | 서랍에서 물려받을 것 | 내 자료구조 (안) |
-| ---- | -------------------- | ---------------- |
-| `p01` 괄호 짝 | `Stack<Char>` | `BracketStack`: `closes(c)`로 짝이 맞는지 보고 꺼냄 |
-| `p02` 더 따뜻한 날 | `Stack<Int>` | `WaitingDays`: `arrive(today, answer)`로 오늘보다 추운 날을 꺼내며 답을 적음 |
-| `p03` 최근 손님 | `Queue<Int>` | `RecentCounter`: `visit(t)`로 손님을 넣고 오래된 손님을 내보냄 |
-| `p04` 딱 맞는 두 물건 | `Table<Int, Int>` | `PriceBook`: 가격 → 번호, `partnerOf(price, money)` |
-| `p05` 미로 최단 거리 | `Grid<Int>` (+ 서랍의 `Queue<Pos>`를 그대로 씀) | `DistanceGrid`: 칸마다 걸린 횟수, `visited(r, c)` |
-| `p06` 섬 개수 | `Grid<Boolean>` | `VisitedGrid`: `paint(map, r, c)`로 붙은 땅을 칠함 |
-| `p07` 가장 많이 나온 k개 | `Counter<String>` | `WordCounter`: `top(k)` |
+Kotlin의 `ArrayDeque`는 상속이 막혀(final) 있어서, 틀로 만든 `SumStack`을 `Stack<Int>` 자리에 넘기려면(다형성) 마중의 `Stack`이 Kotlin의 클래스여야 한다. 그래서 Kotlin 출력에는 쓴 자료구조마다 몇 줄짜리 연결 클래스가 들어간다.
+
+```kotlin
+// 마중 Stack ↔ Kotlin ArrayDeque
+open class Stack<T> {
+    protected val items = ArrayDeque<T>()
+    open fun push(x: T) { items.addLast(x) }   // push = addLast
+    open fun pop(): T = items.removeLast()      // pop = removeLast
+    open fun top(): T = items.last()            // top = last
+    open fun size(): Int = items.size
+    open fun isEmpty(): Boolean = items.isEmpty()
+    override fun toString(): String = items.toString()
+}
+```
+
+- 연결 클래스는 마중 안에 Kotlin 소스로 하나씩 둔다(`src/structures/*.kt`). 마중은 이것을 자기 파이프라인으로 JavaScript로 바꿔 브라우저에서 돌리고, Kotlin 출력에는 쓴 것만 그대로 붙인다. 소스가 하나라 두 쪽의 동작이 같다.
+- 연결 클래스 안에서만 Kotlin 컬렉션(`ArrayDeque`, `mutableMapOf`, `PriorityQueue`)을 쓴다. 학생 코드에서는 쓰지 않는다(D-114).
+- 틀은 평범한 Kotlin 상속이다: `class SumStack : Stack<Int>() { override fun push(x: Int) { sum += x; super.push(x) } }`.
+
+### 레벨 (제안: D-115)
+
+| 레벨 | 열리는 것 | 바뀌는 것 |
+| ---- | --------- | --------- |
+| 4 | `Stack<T>()`, `Queue<T>()`, `Grid<T>(...)`를 만들고 연산을 쓴다 | `ArrayDeque`를 대신한다 (ELOS가 `STACK()`을 일찍 쓴 것처럼) |
+| 6 | 틀: `class X : Stack<Int>()`, `override`, `super.push` | |
+| 8 | `Table<K, V>()`, `Counter<K>()` | `mutableMapOf`, `mutableSetOf`를 대신한다. 집합은 `Table<K, Boolean>`이나 `Counter`로 |
+| 10 | `Heap<T>()`, `Heap<T>(compareBy { ... })` | `PriorityQueue`와 그 `import`를 대신한다 |
+
+`listOf`, `mutableListOf`는 값을 담는 목록으로 그대로 쓴다(D-104처럼).
+
+### 출력, 그림, Kotlin 탭 (제안: D-116)
+
+- `println(stack)`은 연결된 Kotlin 컬렉션처럼 `[1, 2, 3]`으로 나온다(스택은 오른쪽이 맨 위, 큐는 왼쪽이 맨 앞). `Heap`은 출력하지 않는다(안의 차례가 꺼내는 차례와 다르다, D-80).
+- 한 걸음 실행의 그림은 타입을 안다: `Stack`은 세로로 쌓고 "맨 위", `Queue`는 가로로 "앞·뒤", `Table`은 표, `Grid`는 격자, `Heap`은 나무 모양.
+- 컴파일 과정에 "Kotlin" 탭을 더한다. 학생 코드와 쓴 연결 클래스를 합친 `.kt` 파일 하나로, 내려받아 IntelliJ나 kotlinc에서 그대로 돈다(D-111). CI는 모든 예제의 Kotlin 출력을 kotlinc로 돌려 `// 출력:`과 비교한다.
+
+### 바뀌는 것
+
+- **내 자료구조 서랍(D-91~D-99, D-103~D-105, D-107)은 마중 자료구조로 바뀐다.** `examples/drawer/`와 플레이그라운드의 서랍 탭이 없어진다. 문제는 서랍 대신 마중 자료구조를 상속해 푼다(`BracketStack : Stack<Char>()`).
+- D-6("마중 표준 라이브러리를 만들지 않는다")은 "라이브러리가 아니라 Kotlin 기본 라이브러리에 잇는 언어의 자료구조"로 바뀐다.
+- 예제를 다시 쓴다: `b05`, `b06`, `d01`–`d06`, `d10`, `p01`–`p07`, 그리고 Kotlin 컬렉션의 동작을 고정하던 `semantics` 예제(같은 동작을 이제 연결 클래스로 확인한다).
