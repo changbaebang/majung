@@ -4,7 +4,7 @@ import {
   type Card, type CompileResult, type RunResult, type Span, type Stage, type Step, type TokenKind, type Value,
 } from "../src/compile.ts";
 
-type Tab = "tokens" | "ast" | "ir" | "js";
+type Tab = "tokens" | "ast" | "ir" | "js" | "kotlin";
 type Range = { start: number; end: number };
 type Example = { name: string; title: string; group: string; level: number; source: string };
 
@@ -19,6 +19,9 @@ const tabs = [...document.querySelectorAll<HTMLButtonElement>("[data-tab]")];
 
 /** Where each stage's error is shown. The level and type checks look at the AST. */
 const TAB_OF_STAGE: Record<Stage, Tab> = { level: "ast", lex: "tokens", parse: "ast", check: "ast", lower: "ir", codegen: "js", run: "js" };
+
+/** The name of the example on screen, for the Kotlin file's name. */
+let exampleName = "majung";
 
 /** A run that takes longer than this is stopped (D-86). */
 const TIME_LIMIT = 3000;
@@ -223,6 +226,49 @@ function treeView(node: Record<string, unknown>, field = ""): HTMLElement {
   return folded;
 }
 
+/** One link per structure, for the note above its Kotlin file: the textbook name, then Kotlin's. */
+const LINK_EXAMPLE: Record<string, string> = {
+  Stack: "// push = addLast.",
+  Queue: "// dequeue = removeFirst.",
+  Grid: "// get = items[r][c].",
+  Table: "// has = containsKey.",
+  Counter: "// count = getOrDefault(key, 0).",
+  Heap: "// push = add.",
+};
+
+/**
+ * The program as one Kotlin file (D-111): the link classes of the 마중 structures it uses, then
+ * its own code, which is Kotlin as written. It downloads as .kt, or .kts for a script level.
+ */
+function kotlinView(kotlin: string): Node[] {
+  const level = readLevel(sourceText);
+  const script = level !== null && LEVELS[level - 1]?.script;
+  const file = `${exampleName}.${script ? "kts" : "kt"}`;
+  const save = element("button", "", `${file} 내려받기`);
+  save.type = "button";
+  save.addEventListener("click", () => {
+    const link = element("a");
+    link.href = URL.createObjectURL(new Blob([kotlin], { type: "text/plain;charset=utf-8" }));
+    link.download = file;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
+  const used = usedStructures();
+  const about = used.length > 0
+    ? `마중 자료구조 ${used.map((structure) => structure.name).join(", ")}이(가) 연결 클래스로 들어 있어요(파란 줄). 연산 옆 주석이 교과서 연산과 Kotlin을 이어요. 예: ${LINK_EXAMPLE[used[0]!.name] ?? ""}`
+    : "마중 자료구조를 쓰지 않아서 내 코드 그대로예요.";
+  const note = element("p", "note", about, " IntelliJ나 kotlinc에서 그대로 돌아요.");
+  // A structure's link class is marked so it stands apart from the learner's own lines.
+  let linking = false;
+  const lines = kotlin.trimEnd().split("\n").map((text, index) => {
+    if (/^\/\/ 마중 \w+ ↔ /.test(text)) linking = true;
+    const row = element("div", linking ? "js-line linked" : "js-line", element("span", "number", String(index + 1)), element("code", "", text));
+    if (linking && text === "}") linking = false;
+    return row;
+  });
+  return [element("div", "controls", save), note, element("div", "js", ...lines)];
+}
+
 /** The generated code, with the source line each JavaScript line translates in the margin. */
 function jsView(js: string, lineMap: CompileResult["lineMap"]): Node[] {
   // Lines of the structures' classes are not linked to the source on screen.
@@ -245,6 +291,7 @@ function stageView(): Node[] {
   if (tab === "ast" && ast && !(error && TAB_OF_STAGE[error.stage] === "ast")) return [treeView(ast)];
   if (tab === "ir" && ir) return [treeView(ir)];
   if (tab === "js" && js) return jsView(js, lineMap);
+  if (tab === "kotlin" && compiled.kotlin) return kotlinView(compiled.kotlin);
   const here = error && TAB_OF_STAGE[error.stage] === tab;
   // A check error still has the AST to show under it.
   const tree = here && tab === "ast" && ast ? [treeView(ast)] : [];
@@ -342,7 +389,7 @@ class Drawing {
         const names = this.names.get(card.id) ?? [];
         const key = names[0] ?? `#${card.id}`;
         const heading = element("h3", "", names.join(", "), element("small", "", `${card.type} #${card.id}`));
-        const listy = card.kind === "list" || card.kind === "deque";
+        const listy = (card.kind === "list" || card.kind === "deque") && !card.structure;
         if (listy) heading.append(this.viewButtons(key, card));
         out.push(element("div", "card", heading, this.draw(card.id, listy ? this.viewOf(key, card) : undefined)));
       }
@@ -411,12 +458,86 @@ class Drawing {
         return element("table", "map", ...rows);
       }
       case "object": {
+        if (card.structure) return this.structure(card);
         const links = card.fields!.filter((field) => field.link).length;
         if (links === 1) return this.chain(id);
         if (links >= 2) return this.tree(id);
         return this.props(card);
       }
     }
+  }
+
+  /**
+   * A 마중 structure (DESIGN 13절, D-116): what it holds, drawn the textbook way: a stack upright
+   * with its top, a queue with its front and back, a table, a grid, a heap as a tree. Fields of
+   * a class that inherits it (a SumStack's sum) come under it.
+   */
+  private structure(card: Card): HTMLElement {
+    // The link class keeps its Kotlin collection in `items` (Grid's rows and cols come before it).
+    const held = card.fields!.find((field) => field.name === "items")!;
+    const own = card.fields!.filter((field) => field !== held);
+    const old = this.before.get(card.id);
+    const inner = "ref" in held!.value ? this.cards.get(held!.value.ref) : undefined;
+    let body: HTMLElement;
+    if (!inner) {
+      body = this.value(held!.value);
+    } else {
+      this.drawn.add(inner.id);
+      const was = this.before.get(inner.id);
+      const changed = (i: number) => !!was && JSON.stringify(inner.items?.[i]) !== JSON.stringify(was.items?.[i]);
+      switch (card.structure) {
+        case "Stack":
+          body = this.cells(inner, "스택", changed);
+          break;
+        case "Queue":
+          body = this.cells(inner, "큐", changed);
+          break;
+        case "Grid":
+          body = this.grid(inner);
+          break;
+        case "Heap":
+          body = this.heap(inner, changed);
+          break;
+        default:
+          this.drawn.delete(inner.id);
+          body = this.draw(inner.id);
+      }
+    }
+    const props = own.map(({ name, value }) => {
+      const was = old?.fields?.find((field) => field.name === name)?.value;
+      const changed = !!old && JSON.stringify(was) !== JSON.stringify(value) && "text" in value;
+      return element("div", changed ? "prop changed" : "prop", element("b", "", name), this.value(value));
+    });
+    return element("div", "structure", body, ...(props.length > 0 ? [element("div", "props", ...props)] : []));
+  }
+
+  /** A Grid's rows of cells, with row and column numbers. */
+  private grid(rows: Card): HTMLElement {
+    const lines = rows.items!.map((row, r) => {
+      const line = "ref" in row ? this.cards.get(row.ref)! : null;
+      if (line) this.drawn.add(line.id);
+      const was = line ? this.before.get(line.id) : undefined;
+      const cells = (line?.items ?? []).map((item, c) =>
+        element("td", "", this.value(item, !!was && JSON.stringify(item) !== JSON.stringify(was.items?.[c]))),
+      );
+      return element("tr", "", element("th", "", String(r)), ...cells);
+    });
+    const width = Math.max(0, ...rows.items!.map((row) => ("ref" in row ? (this.cards.get(row.ref)?.items?.length ?? 0) : 0)));
+    const head = element("tr", "", element("th", ""), ...Array.from({ length: width }, (_, c) => element("th", "", String(c))));
+    return element("table", "grid", head, ...lines);
+  }
+
+  /** A Heap's array as the tree it stands for: the children of i are 2i+1 and 2i+2. The root comes out next. */
+  private heap(queue: Card, changed: (i: number) => boolean): HTMLElement {
+    const items = queue.items!;
+    if (items.length === 0) return element("span", "empty", "비어 있음");
+    const at = (i: number): HTMLElement => {
+      const kids = [2 * i + 1, 2 * i + 2].filter((k) => k < items.length).map((k) => element("div", "tree", at(k)));
+      const node = element("div", "link-node", this.value(items[i]!, changed(i)));
+      const top = i === 0 ? [element("div", "tags", element("small", "", "맨 위 (다음에 나와요)"))] : [];
+      return element("div", "tree", element("div", "", ...top, node), ...(kids.length > 0 ? [element("div", "branches", ...kids)] : []));
+    };
+    return at(0);
   }
 
   /** A list as cells, a stack (last on top) or a queue (front on the left). */
@@ -745,6 +866,7 @@ async function loadExamples(): Promise<void> {
   const show = () => {
     const example = examples[exampleList.selectedIndex];
     sourceText = example?.source ?? "";
+    exampleName = example?.name ?? "majung";
     renderFiles();
     view(null);
     refresh();

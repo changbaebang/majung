@@ -5,6 +5,9 @@
       "kind": "Class",
       "name": "Node",
       "parent": null,
+      "typeParams": [],
+      "parentType": null,
+      "structure": null,
       "params": [
         "value",
         "next"

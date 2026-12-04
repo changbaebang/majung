@@ -80,10 +80,31 @@ test("a 마중 structure is an object holding its Kotlin collection, and its ste
   expect(inside.map((step) => step.line)).toEqual([6, 11]);
   const last = result.steps.at(-1)!;
   const stack = card(last, (last.frames[0]!.vars[0]!.value as { ref: number }).ref);
-  expect(stack).toMatchObject({ kind: "object", type: "Stack" });
+  expect(stack).toMatchObject({ kind: "object", type: "Stack<Int>", structure: "Stack" });
+  // T in the link class's field is what the variable's type says.
   const items = card(last, (stack.fields![0]!.value as { ref: number }).ref);
-  // The type is the field's, as the link class writes it; T is not known at run time.
-  expect(items).toMatchObject({ kind: "deque", type: "ArrayDeque<T>", items: [{ text: "7" }] });
+  expect(items).toMatchObject({ kind: "deque", type: "ArrayDeque<Int>", items: [{ text: "7" }] });
+});
+
+test("a class that inherits a structure is drawn as that structure, its T from the parent type", () => {
+  const source = [
+    "// 레벨 6",
+    "class Prices : Queue<Double>() {",
+    "    var count = 0",
+    "}",
+    "fun main() {",
+    "    val p = Prices()",
+    "    p.enqueue(1.0)",
+    "    println(p)",
+    "}",
+    "",
+  ].join("\n");
+  const at = steps(source).steps.find((step) => step.line === 8)!;
+  const prices = card(at, (at.frames[1]!.vars[0]!.value as { ref: number }).ref);
+  expect(prices).toMatchObject({ type: "Prices", structure: "Queue" });
+  expect(prices.fields!.map((field) => field.name)).toEqual(["items", "count"]);
+  const items = card(at, (prices.fields![0]!.value as { ref: number }).ref);
+  expect(items).toMatchObject({ type: "ArrayDeque<Double>", items: [{ text: "1.0" }] });
 });
 
 test("a lambda's steps see its parameter and the variables around it", () => {

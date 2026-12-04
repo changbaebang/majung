@@ -5,6 +5,9 @@
       "kind": "Class",
       "name": "Shape",
       "parent": null,
+      "typeParams": [],
+      "parentType": null,
+      "structure": null,
       "params": [
         "name"
       ],
@@ -210,6 +213,9 @@
       "kind": "Class",
       "name": "Square",
       "parent": "Shape",
+      "typeParams": [],
+      "parentType": "Shape",
+      "structure": null,
       "params": [
         "side"
       ],
@@ -289,6 +295,9 @@
       "kind": "Class",
       "name": "Circle",
       "parent": "Shape",
+      "typeParams": [],
+      "parentType": "Shape",
+      "structure": null,
       "params": [
         "r"
       ],

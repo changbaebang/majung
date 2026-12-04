@@ -1,8 +1,8 @@
 import type { Assign, Block, ClassDecl, Expr, Index, Lambda, Member, Program, Stmt, When } from "./ast.ts";
 import type { CheckResult } from "./check.ts";
 import type { CompareOp, ConcatPart, DoubleOp, IntOp, IrBranch, IrClass, IrExpr, IrProgram, IrStmt, Owner, TypeName } from "./ir.ts";
-import { join, formatTree } from "./span.ts";
-import { hasElems, isCollection, isMap, isSet, nonNull, typeName, type Type } from "./types.ts";
+import { inStructure, join, formatTree } from "./span.ts";
+import { classType, hasElems, isCollection, isMap, isSet, nonNull, typeName, type Type } from "./types.ts";
 
 const INT_OPS: Record<string, IntOp> = { "+": "IntAdd", "-": "IntSub", "*": "IntMul", "/": "IntDiv", "%": "IntRem" };
 const DOUBLE_OPS: Record<string, DoubleOp> = {
@@ -495,6 +495,9 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
       kind: "Class",
       name: info.name,
       parent: info.parent?.name ?? null,
+      typeParams: info.typeParams,
+      parentType: info.parent ? typeName(classType(info.parent, info.parentArgs)) : null,
+      structure: inStructure(node.span.file) ? info.name : null,
       params: node.params.map((param) => param.name.text),
       superArgs: parentCall ? parentCall.args!.map(expr) : [],
       fields,

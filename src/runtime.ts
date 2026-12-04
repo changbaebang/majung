@@ -225,6 +225,8 @@ export const RUNTIME = String.raw`const __mj = (() => {
   // with each object's id kept from one step to the next.
   const frames = [{ name: "프로그램", vars: [] }];
   const fieldsOf = new Map();
+  /** For each class: its <T>s, its parent type and the 마중 structure it is (DESIGN 13절). */
+  const aboutOf = new Map();
   const ids = new WeakMap();
   let nextId = 1;
   let recording = true;
@@ -242,6 +244,31 @@ export const RUNTIME = String.raw`const __mj = (() => {
       return Number.isInteger(value) && !Object.is(value, -0) ? String(value) : double(value);
     }
     return String(value);
+  }
+
+  /** The type arguments of "Table<String, List<Int>>": ["String", "List<Int>"]. */
+  function argsOf(type) {
+    const open = type.indexOf("<");
+    if (open < 0) return [];
+    const args = [];
+    let depth = 0;
+    let start = open + 1;
+    for (let i = start; i < type.length - 1; i++) {
+      if (type[i] === "<") depth++;
+      else if (type[i] === ">") depth--;
+      else if (type[i] === "," && depth === 0) {
+        args.push(type.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    args.push(type.slice(start, type.length - 1).trim());
+    return args;
+  }
+
+  /** A type with its <T>s replaced: "ArrayDeque<T>" with T = Int is "ArrayDeque<Int>". */
+  function substituted(type, bind) {
+    if (!bind || bind.size === 0) return type;
+    return type.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (name) => bind.get(name) ?? name);
   }
 
   function snapshot(line) {
@@ -283,12 +310,26 @@ export const RUNTIME = String.raw`const __mj = (() => {
         c.type = o.constructor.name;
         const chain = [];
         for (let k = o.constructor; k && fieldsOf.has(k); k = Object.getPrototypeOf(k)) chain.unshift(k);
+        // What each class's <T>s stand for: from the variable's type (Stack<Int>), then down
+        // from child to parent (SumStack : Stack<Int>). Unknown ones stay T.
+        const binds = new Map();
+        let given = plain(type ?? "");
+        if (given.split("<")[0] !== c.type) given = c.type;
+        else c.type = given;
+        for (const k of [...chain].reverse()) {
+          const about = aboutOf.get(k) ?? { params: [] };
+          const args = argsOf(given);
+          const bind = new Map(about.params.map((p, i) => [p, args[i] ?? p]));
+          binds.set(k, bind);
+          if (about.structure) c.structure = about.structure;
+          if (about.parent) given = substituted(about.parent, bind);
+        }
         c.fields = [];
         for (const k of chain) {
           for (const [js, name, fieldType] of fieldsOf.get(k)) {
             // A field that holds the same class (next, left, right) links nodes into a list or a tree.
-            const link = plain(fieldType).split("<")[0] === c.type;
-            c.fields.push({ name, value: value(o[js], fieldType), link });
+            const link = plain(fieldType).split("<")[0] === o.constructor.name;
+            c.fields.push({ name, value: value(o[js], substituted(fieldType, binds.get(k))), link });
           }
         }
       }
@@ -303,8 +344,9 @@ export const RUNTIME = String.raw`const __mj = (() => {
 
   const api = {
     /** The fields of a class, for the step view: [js name, Kotlin name, type]. */
-    fields(constructor, list) {
+    fields(constructor, list, about) {
       fieldsOf.set(constructor, list);
+      aboutOf.set(constructor, about);
     },
     /** One step: the line about to run (null at the end), the variables in sight, and the 마중 structure's file it is in. */
     trace(line, vars, file) {
