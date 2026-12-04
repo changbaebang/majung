@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { compile, run } from "../src/compile.ts";
-import { drawer } from "../scripts/build.ts";
+import { STRUCTURES } from "../src/structures.ts";
 import { IMPLEMENTED_LEVEL, readLevel } from "../src/levels.ts";
 
 // examples/ is the standard for output: CI runs every file with kotlinc and compares it with the
@@ -14,8 +14,7 @@ const root = join(import.meta.dir, "..", "examples");
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    // The drawer is not a program of its own; problems are compiled with it.
-    if (entry.isDirectory()) return entry.name === "drawer" ? [] : files(path);
+    if (entry.isDirectory()) return files(path);
     return /\.kts?$/.test(entry.name) ? [path] : [];
   });
 }
@@ -36,8 +35,11 @@ const all = files(root).sort();
 /** `// 마중: 아직` near the top: kotlinc checks it already, 마중 does not run it yet (D-106). */
 const pending = (file: string) => /^\/\/ 마중: 아직/m.test(readFileSync(file, "utf8"));
 
-/** Problems are compiled with the drawer, as scripts/check-examples.sh does for kotlinc (D-95). */
-const drawerFor = (file: string) => (relative(root, file).startsWith("problems") ? drawer() : []);
+/**
+ * The semantics examples pin how Kotlin's collections behave, which 마중 structures stand on, so they
+ * may use them as a structure's own source does (D-122); scripts/check-examples.sh does the same.
+ */
+const optionsFor = (file: string) => (relative(root, file).startsWith("semantics") ? { collections: true } : {});
 const runnable = all.filter((file) => (readLevel(readFileSync(file, "utf8")) ?? Infinity) <= IMPLEMENTED_LEVEL);
 
 describe("examples", () => {
@@ -56,7 +58,7 @@ describe("examples", () => {
       test.todo(`${relative(root, file)} (마중: 아직)`);
       test(`${relative(root, file)} is marked "마중: 아직" only while 마중 cannot run it`, () => {
         const source = readFileSync(file, "utf8");
-        const compiled = compile(source, { drawer: drawerFor(file) });
+        const compiled = compile(source, optionsFor(file));
         const result = compiled.js ? run(compiled.js) : null;
         const passes = !!result && result.error === null && JSON.stringify(result.output) === JSON.stringify(expectedOutput(source));
         expect(passes).toBe(false);
@@ -65,7 +67,7 @@ describe("examples", () => {
     }
     test(`${relative(root, file)} prints what Kotlin prints`, () => {
       const source = readFileSync(file, "utf8");
-      const compiled = compile(source, { drawer: drawerFor(file) });
+      const compiled = compile(source, optionsFor(file));
       expect(compiled.error).toBeNull();
       const result = run(compiled.js!);
       expect(result.error).toBeNull();
@@ -75,7 +77,7 @@ describe("examples", () => {
     // The step view runs the same program with trace on; recording must not change what it does.
     test(`${relative(root, file)} prints the same when its steps are recorded`, () => {
       const source = readFileSync(file, "utf8");
-      const result = run(compile(source, { trace: true, drawer: drawerFor(file) }).js!);
+      const result = run(compile(source, { trace: true, ...optionsFor(file) }).js!);
       expect(result.error).toBeNull();
       expect(result.output).toEqual(expectedOutput(source));
       expect(result.steps.length).toBeGreaterThan(1);
@@ -88,23 +90,22 @@ describe("examples", () => {
   }
 });
 
-// DESIGN 13절, D-98: a problem is solved with the learner's own data structure, made by inheriting
-// from one in the drawer. The standard collections stay inside the drawer; a problem may still
-// read its input from listOf and gather its answer in a list.
-describe("problems use the drawer", () => {
-  const drawerClasses = drawer().flatMap(({ source }) => [...source.matchAll(/^open class (\w+)/gm)].map((m) => m[1]!));
+// DESIGN 13절, D-98, D-109: a problem is solved with the learner's own data structure, made by
+// inheriting from a 마중 structure. Kotlin's collections stay inside the structures (the compiler
+// says so, D-114); a problem may still read its input from listOf and gather its answer in a list.
+describe("problems inherit from 마중 structures", () => {
+  const structures = STRUCTURES.map((structure) => structure.name);
   const problems = all.filter((file) => file.includes(`${join("examples", "problems")}`));
 
-  test("the drawer has the data structures of DESIGN 13절", () => {
-    expect(drawerClasses.sort()).toEqual(["Counter", "Grid", "Queue", "Stack", "Table"]);
+  test("there are problems", () => {
+    expect(problems.length).toBeGreaterThan(0);
   });
 
   for (const file of problems) {
-    test(`${relative(root, file)} inherits from the drawer and makes no collection of its own`, () => {
+    test(`${relative(root, file)} inherits from a 마중 structure`, () => {
       const source = readFileSync(file, "utf8");
       const inherits = [...source.matchAll(/^class \w+(?:<[^>]*>)?(?:\([^)]*\))? : (\w+)</gm)].map((m) => m[1]!);
-      expect(inherits.some((parent) => drawerClasses.includes(parent))).toBe(true);
-      expect(source).not.toMatch(/ArrayDeque|mutableMapOf|mutableSetOf|PriorityQueue|MutableList<MutableList/);
+      expect(inherits.some((parent) => structures.includes(parent))).toBe(true);
     });
   }
 });

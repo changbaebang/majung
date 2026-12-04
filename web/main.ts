@@ -1,13 +1,12 @@
 // Playground entry. Imports only src/compile.ts (AGENTS.md). What it shows: DESIGN.md section 11.
 import {
-  compile, LEVELS, readLevel, STEP_LIMIT, withLevel,
+  compile, LEVELS, readLevel, STEP_LIMIT, STRUCTURES, withLevel,
   type Card, type CompileResult, type RunResult, type Span, type Stage, type Step, type TokenKind, type Value,
 } from "../src/compile.ts";
 
 type Tab = "tokens" | "ast" | "ir" | "js";
 type Range = { start: number; end: number };
-type Example = { name: string; title: string; group: string; level: number; source: string; drawer: boolean };
-type DrawerFile = { name: string; source: string };
+type Example = { name: string; title: string; group: string; level: number; source: string };
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -42,50 +41,31 @@ type View = "칸" | "스택" | "큐";
 
 const currentStep = (): Step | null => trace?.steps[position] ?? null;
 
-/** The drawer (DESIGN 13절), and whether the program on screen is compiled with it, as the problems are. */
-let drawerFiles: DrawerFile[] = [];
-/** The drawer as 마중 first gives it, for "처음 서랍으로". */
-let firstDrawer: DrawerFile[] = [];
-let withDrawer = false;
-const options = () => ({ drawer: withDrawer ? drawerFiles : [] });
-
-/** The program being compiled (a problem); the editor may be showing a drawer file instead. */
+/** The program in the editor; the editor may be showing a 마중 structure's source instead. */
 let sourceText = "";
-/** The drawer file in the editor, or null for the program (D-97). */
+/** The 마중 structure's file in the editor (`마중/Stack.kt`), or null for the program. */
 let viewing: string | null = null;
 const fileList = byId<HTMLSelectElement>("file");
+
+/** The source of the program or of a 마중 structure (DESIGN 13절), by the file a span or step names. */
+const textOf = (file: string | null | undefined): string =>
+  file ? (STRUCTURES.find((structure) => structure.file === file)?.source ?? "") : sourceText;
+
+/** The structures the program uses: their link classes are in its Kotlin file (D-121). */
+const usedStructures = () => STRUCTURES.filter((structure) => compiled.kotlin?.includes(`open class ${structure.name}<`));
 
 /** The line a step is about to run, if it is in the file on screen. */
 const lineHere = (step: Step | null): number | null => (step && (step.file ?? null) === viewing ? step.line : null);
 
-/** The learner's drawer stays in this browser (D-97). Storage may be missing or full; then it lasts until the page closes. */
-const DRAWER_KEY = "majung.drawer";
-function saveDrawer(): void {
-  try {
-    localStorage.setItem(DRAWER_KEY, JSON.stringify(drawerFiles));
-  } catch {
-    // Not kept; nothing else to do.
-  }
-}
-function loadDrawer(given: DrawerFile[]): DrawerFile[] {
-  let kept: DrawerFile[] = [];
-  try {
-    kept = JSON.parse(localStorage.getItem(DRAWER_KEY) ?? "[]") as DrawerFile[];
-  } catch {
-    kept = [];
-  }
-  // A file 마중 adds later still shows up; one the learner changed keeps their version.
-  return given.map((file) => kept.find((mine) => mine.name === file.name) ?? file);
-}
-
-/** Puts a file in the editor: the program (null) or a drawer file. */
+/** Puts a file in the editor: the program (null) or a structure's source, which is only to read (D-114). */
 function view(name: string | null): void {
   viewing = name;
   fileList.value = name ?? "";
-  editor.value = name === null ? sourceText : (drawerFiles.find((file) => file.name === name)?.source ?? "");
+  editor.value = textOf(name);
+  editor.readOnly = name !== null;
   editor.scrollTop = 0;
   hovered = null;
-  noteDrawer();
+  byId("file-note").textContent = name === null ? "" : "마중 자료구조는 보기만 해요. 고치려면 이어받아 재정의해요.";
   paintSource();
   paintStage();
 }
@@ -102,7 +82,7 @@ function showError(): void {
     return;
   }
   const { span } = error;
-  const text = span.file ? (drawerFiles.find((f) => f.name === span.file)?.source ?? "") : sourceText;
+  const text = textOf(span.file);
   const line = text.split("\n")[span.line - 1] ?? "";
   const width = Math.max(1, Math.min(span.end - span.start, line.length - (span.column - 1)));
   const label = `${span.file ? `${span.file} ` : ""}${span.line} | `;
@@ -113,24 +93,16 @@ function showError(): void {
   box.replaceChildren(element("span", "", error.message), pointer, ...kotlin);
 }
 
-/** Says whether the drawer file on screen is the learner's own version. */
-function noteDrawer(): void {
-  const changed = viewing !== null && firstDrawer.find((f) => f.name === viewing)?.source !== editor.value;
-  byId("drawer-note").textContent = viewing === null ? "" : changed ? "내가 고친 서랍이에요. 이 브라우저에 남아요." : "처음 서랍 그대로예요.";
-}
-
 function renderFiles(): void {
   fileList.replaceChildren(
-    element("option", "", "문제 (내 코드)"),
-    ...drawerFiles.map(({ name }) => {
-      const option = element("option", "", `서랍: ${name}`);
-      option.value = name;
+    element("option", "", "내 코드"),
+    ...STRUCTURES.map(({ name, file }) => {
+      const option = element("option", "", `마중 자료구조: ${name}`);
+      option.value = file;
       return option;
     }),
   );
   fileList.options[0]!.value = "";
-  fileList.disabled = !withDrawer;
-  byId<HTMLButtonElement>("reset-drawer").disabled = !withDrawer;
   fileList.value = viewing ?? "";
 }
 
@@ -172,7 +144,7 @@ function paintSource(): void {
   const running = line ? lineRange(line) : null;
   if (running) marks.push({ ...running, className: "step" });
   if (hovered) marks.push({ ...hovered, className: "hover" });
-  // An error in a drawer file is not on this page's lines.
+  // An error in a structure's source is not on the program's lines.
   if (compiled.error && (compiled.error.span.file ?? null) === viewing) {
     const broken = lineRange(compiled.error.span.line);
     // An error at the end of the file may sit on an empty line, so take the line before.
@@ -253,7 +225,7 @@ function treeView(node: Record<string, unknown>, field = ""): HTMLElement {
 
 /** The generated code, with the source line each JavaScript line translates in the margin. */
 function jsView(js: string, lineMap: CompileResult["lineMap"]): Node[] {
-  // Lines of the drawer's classes are not linked to the source on screen.
+  // Lines of the structures' classes are not linked to the source on screen.
   const source = new Map(lineMap.filter((entry) => !entry.file).map((entry) => [entry.jsLine, entry.sourceLine]));
   return js.trimEnd().split("\n").map((text, index) => {
     const line = source.get(index + 1);
@@ -303,7 +275,7 @@ function revealLine(): void {
 function paintStage(): void {
   const from = editor.selectionStart;
   const to = editor.selectionEnd;
-  // The compile stages are the program's; a drawer file in the editor does not line up with them.
+  // The compile stages are the program's; a structure's source in the editor does not line up with them.
   const watching = document.activeElement === editor && viewing === null;
   const line = lineHere(currentStep());
   let innermost: { target: HTMLElement; size: number }[] = [];
@@ -547,9 +519,9 @@ function renderRun(): void {
     byId<HTMLButtonElement>(id).disabled = !step || disabled;
   }
 
-  const lines = step?.file ? (drawerFiles.find((f) => f.name === step.file)?.source ?? "") : sourceText;
+  const lines = textOf(step?.file);
   const text = step?.line ? lines.split("\n")[step.line - 1]?.trim() : null;
-  const place = step?.file ? `서랍 ${step.file} ${step?.line}` : String(step?.line);
+  const place = step?.file ? `${step.file} ${step?.line}` : String(step?.line);
   byId("now").textContent = !step ? "" : step.line ? `${place}: ${text}` : "끝";
   // Before the last step only what had been printed by then; at the last, everything.
   const last = !!trace && position >= count - 1;
@@ -583,9 +555,9 @@ function renderRun(): void {
 function goTo(index: number): void {
   if (!trace) return;
   position = Math.max(0, Math.min(index, trace.steps.length - 1));
-  // The editor follows the step into a drawer file and back.
+  // The editor follows the step into a structure's source and back.
   const file = currentStep()?.file ?? null;
-  if (withDrawer && file !== viewing) view(file);
+  if (file !== viewing) view(file);
   const line = lineHere(currentStep());
   if (line) {
     const height = parseFloat(getComputedStyle(editor).lineHeight);
@@ -620,7 +592,7 @@ function finished(result: RunResult, then: () => void): void {
  * `then` gets to show the result: the first step, or the last.
  */
 function start(then: () => void = () => goTo(Infinity)): void {
-  const traced = compile(sourceText, { trace: true, ...options() });
+  const traced = compile(sourceText, { trace: true });
   if (!traced.js) return;
   stopRun();
   pause();
@@ -677,7 +649,7 @@ function refresh(): void {
   playing = null;
   trace = null;
   position = 0;
-  compiled = compile(sourceText, options());
+  compiled = compile(sourceText);
   hovered = null;
   showError();
   const level = readLevel(sourceText);
@@ -686,30 +658,17 @@ function refresh(): void {
   renderStage();
   renderRun();
   byId("run-error").textContent = "";
-  const drawerNote = withDrawer ? ` 서랍(${drawerFiles.map((f) => f.name.replace(".kt", "")).join(", ")})과 함께 컴파일해요.` : "";
-  byId("status").textContent = (compiled.js ? "실행하면 한 걸음씩 볼 수 있어요." : "오류를 고치면 실행할 수 있어요.") + drawerNote;
+  const used = usedStructures();
+  const note = used.length > 0 ? ` 마중 자료구조(${used.map((structure) => structure.name).join(", ")})와 함께 컴파일해요.` : "";
+  byId("status").textContent = (compiled.js ? "실행하면 한 걸음씩 볼 수 있어요." : "오류를 고치면 실행할 수 있어요.") + note;
 }
 
 editor.addEventListener("input", () => {
-  if (viewing === null) {
-    sourceText = editor.value;
-  } else {
-    const file = drawerFiles.find((f) => f.name === viewing)!;
-    file.source = editor.value;
-    saveDrawer();
-    noteDrawer();
-  }
+  if (viewing !== null) return;
+  sourceText = editor.value;
   refresh();
 });
 fileList.addEventListener("change", () => view(fileList.value === "" ? null : fileList.value));
-byId("reset-drawer").addEventListener("click", () => {
-  if (!confirm("서랍을 처음 것으로 되돌릴까요? 내가 고친 서랍은 지워져요.")) return;
-  drawerFiles = firstDrawer.map((file) => ({ ...file }));
-  saveDrawer();
-  renderFiles();
-  view(viewing);
-  refresh();
-});
 editor.addEventListener("scroll", syncScroll);
 // selectionchange also covers clicks and arrow keys.
 document.addEventListener("selectionchange", paintStage);
@@ -770,10 +729,7 @@ levelList.addEventListener("change", () => {
 async function loadExamples(): Promise<void> {
   const response = await fetch("./examples.json");
   if (!response.ok) throw new Error(`examples.json: ${response.status}`);
-  const loaded = (await response.json()) as { examples: Example[]; drawer: DrawerFile[] };
-  const examples = loaded.examples;
-  firstDrawer = loaded.drawer;
-  drawerFiles = loadDrawer(loaded.drawer).map((file) => ({ ...file }));
+  const { examples } = (await response.json()) as { examples: Example[] };
   const groups = new Map<string, HTMLOptGroupElement>();
   for (const { name, title, group, level } of examples) {
     let list = groups.get(group);
@@ -789,7 +745,6 @@ async function loadExamples(): Promise<void> {
   const show = () => {
     const example = examples[exampleList.selectedIndex];
     sourceText = example?.source ?? "";
-    withDrawer = example?.drawer ?? false;
     renderFiles();
     view(null);
     refresh();

@@ -306,7 +306,7 @@ export const RUNTIME = String.raw`const __mj = (() => {
     fields(constructor, list) {
       fieldsOf.set(constructor, list);
     },
-    /** One step: the line about to run (null at the end), the variables in sight, and the drawer file it is in. */
+    /** One step: the line about to run (null at the end), the variables in sight, and the 마중 structure's file it is in. */
     trace(line, vars, file) {
       if (!recording || typeof console.record !== "function") return;
       frames[frames.length - 1].vars = vars;
