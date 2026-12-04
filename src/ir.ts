@@ -14,6 +14,13 @@ export type IrClass = {
   kind: "Class";
   name: string;
   parent: string | null;
+  /**
+   * For the step view: the class's own `<T>`s, its parent with the parent's type arguments
+   * (`Stack<Int>`), and the 마중 structure it is, if it is one (DESIGN 13절).
+   */
+  typeParams: string[];
+  parentType: TypeName | null;
+  structure: string | null;
   params: string[];
   superArgs: IrExpr[];
   /** `name` and `type` are the Kotlin property's, for the step view. */

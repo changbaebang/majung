@@ -169,8 +169,10 @@ class Writer {
         this.line(`${indent}}`);
         if (this.trace) {
           // What the step view needs to show the class's objects: each field's Kotlin name and type.
+          // Its <T>s, parent type and structure let the view say Int where a field says T (DESIGN 13절).
           const fields = stmt.fields.map((field) => `[${JSON.stringify(field.field)}, ${JSON.stringify(field.name)}, ${JSON.stringify(field.type)}]`);
-          this.line(`${indent}__mj.fields(${name}, [${fields.join(", ")}]);`);
+          const about = JSON.stringify({ params: stmt.typeParams, parent: stmt.parentType, structure: stmt.structure });
+          this.line(`${indent}__mj.fields(${name}, [${fields.join(", ")}], ${about});`);
         }
         return;
       }

@@ -138,6 +138,8 @@ export type Card = {
   type: string;
   items?: Value[];
   entries?: [Value, Value][];
+  /** For an object of a 마중 structure or of a class that inherits one: which (`Stack`), to draw it so. */
+  structure?: string;
   /** An object's fields; `link` ones hold the same class (next, left, right). */
   fields?: { name: string; value: Value; link: boolean }[];
 };
