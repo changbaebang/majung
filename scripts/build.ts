@@ -27,6 +27,7 @@ export function drawer(): DrawerFile[] {
  */
 const GROUPS: [folder: string, group: string][] = [
   ["basics", "기본 문법"],
+  ["structures", "마중 자료구조"],
   ["data-structures", "자료구조"],
   ["problems", "문제 풀이"],
 ];

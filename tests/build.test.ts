@@ -4,14 +4,15 @@ import { join } from "node:path";
 import { drawer, examples } from "../scripts/build.ts";
 import { compile, readLevel, withLevel } from "../src/compile.ts";
 
-test("the playground lists the basics, data structures and problems, not the semantics checks", async () => {
+test("the playground lists the basics, 마중 structures, data structures and problems, not the semantics checks", async () => {
   const listed = await examples();
   const count = (folder: string) => readdirSync(join(import.meta.dir, "..", "examples", folder)).filter((f) => /\.kts?$/.test(f)).length;
-  expect(listed.length).toBe(count("basics") + count("data-structures") + count("problems"));
+  expect(listed.length).toBe(count("basics") + count("structures") + count("data-structures") + count("problems"));
   expect(listed.map((example) => example.group)).not.toContain("semantics");
   expect(listed[0]).toMatchObject({ name: "b01", title: "값과 출력", group: "기본 문법", level: 1 });
   expect(listed.find((example) => example.name === "p01")).toMatchObject({ title: "괄호 짝 맞추기", level: 8, drawer: true });
   expect(listed.find((example) => example.name === "d05")).toMatchObject({ drawer: false });
+  expect(listed.find((example) => example.name === "m01")).toMatchObject({ title: "마중 자료구조 — 스택과 큐", group: "마중 자료구조", level: 4 });
 });
 
 test("every listed example compiles in the playground", async () => {
