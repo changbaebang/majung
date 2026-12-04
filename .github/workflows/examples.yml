@@ -28,3 +28,7 @@ jobs:
 
       - name: Check examples
         run: bash scripts/check-examples.sh
+
+      - name: Check error examples
+        if: always()
+        run: bash scripts/check-errors.sh
