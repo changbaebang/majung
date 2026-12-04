@@ -10,7 +10,9 @@ open class Heap<T>(order: Comparator<T>? = null) {
 
 fun main() {
     println("start")
-    println(Heap<String>().top())
+    var t = Heap<String>().pop()
+    println("after")
+    println(t)
     println("end")
 }
 // 출력:

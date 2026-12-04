@@ -8,13 +8,9 @@ open class Heap<T>(order: Comparator<T>? = null) {
     open fun top(): T { return items.peek() }
 }
 
-fun f(s: String) { println("f " + s) }
-
 fun main() {
     println("start")
-    val s: String = Heap<String>().pop()
-    println("after")
-    println(s)
+    println("${Heap<Char>().pop()}")
     println("end")
 }
 // 출력:

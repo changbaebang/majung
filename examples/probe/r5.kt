@@ -8,11 +8,11 @@ open class Heap<T>(order: Comparator<T>? = null) {
     open fun top(): T { return items.peek() }
 }
 
-fun f(s: String) { println("f " + s) }
-
 fun main() {
     println("start")
-    f(Heap<String>().pop())
+    val b = Heap<Boolean>().pop()
+    println("after")
+    println(b)
     println("end")
 }
 // 출력:

@@ -10,9 +10,9 @@ open class Heap<T>(order: Comparator<T>? = null) {
 
 fun main() {
     println("start")
-    val h = Heap<Int>(compareBy { -it })
-    h.push(1); h.push(3); h.push(2)
-    println(h.pop()); println(h.top())
+    val x = Heap<Int>().pop()
+    println("after")
+    println(x)
     println("end")
 }
 // 출력:

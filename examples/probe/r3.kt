@@ -10,8 +10,7 @@ open class Heap<T>(order: Comparator<T>? = null) {
 
 fun main() {
     println("start")
-    val n: Int? = Heap<Int>().pop()
-    println(n == null)
+    println(Heap<Double>().pop())
     println("end")
 }
 // 출력:
