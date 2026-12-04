@@ -43,6 +43,8 @@ test("objects keep their id from step to step, and links between nodes are marke
   expect(card(after, next.ref)).toMatchObject({ kind: "object", type: "Node" } satisfies Partial<Card>);
 });
 
+// Kotlin's collections are drawn as what they are; 마중 structures hold them (D-114), and the
+// semantics examples write them directly (D-122).
 test("lists, deques, sets and maps are drawn by their type", () => {
   const source = [
     "// 레벨 8",
@@ -57,7 +59,7 @@ test("lists, deques, sets and maps are drawn by their type", () => {
     "}",
     "",
   ].join("\n");
-  const last = steps(source).steps.find((step) => step.line === 9)!;
+  const last = run(compile(source, { trace: true, collections: true }).js!).steps.find((step) => step.line === 9)!;
   const kinds = last.frames[1]!.vars.map(({ value }) => {
     const c = card(last, (value as { ref: number }).ref);
     return [c.kind, c.type, JSON.stringify(c.items ?? c.entries)];
@@ -68,6 +70,20 @@ test("lists, deques, sets and maps are drawn by their type", () => {
     ["set", "MutableSet<Char>", `[{"text":"'a'"}]`],
     ["map", "MutableMap<String, Int>", '[[{"text":"\\"k\\""},{"text":"3"}]]'],
   ]);
+});
+
+test("a 마중 structure is an object holding its Kotlin collection, and its steps say its file", () => {
+  const source = "// 레벨 4\nval s: Stack<Int> = Stack<Int>()\ns.push(7)\nprintln(s)\n";
+  const result = steps(source);
+  const inside = result.steps.filter((step) => step.file === "마중/Stack.kt");
+  // push, then toString for println.
+  expect(inside.map((step) => step.line)).toEqual([6, 11]);
+  const last = result.steps.at(-1)!;
+  const stack = card(last, (last.frames[0]!.vars[0]!.value as { ref: number }).ref);
+  expect(stack).toMatchObject({ kind: "object", type: "Stack" });
+  const items = card(last, (stack.fields![0]!.value as { ref: number }).ref);
+  // The type is the field's, as the link class writes it; T is not known at run time.
+  expect(items).toMatchObject({ kind: "deque", type: "ArrayDeque<T>", items: [{ text: "7" }] });
 });
 
 test("a lambda's steps see its parameter and the variables around it", () => {
