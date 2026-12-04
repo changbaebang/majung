@@ -9,6 +9,7 @@
 - **레벨 1–4는 변수 선언에 타입을 꼭 적습니다.** `val n: Int = 3`처럼 씁니다. 타입을 먼저 손으로 익히게 하려는 제한입니다. 레벨 5부터는 `val n = 3`처럼 생략할 수 있습니다.
 - **열리지 않은 문법을 쓰면** 오류가 아니라 "이건 레벨 N에서 배워요"라는 안내가 나옵니다. ([ERRORS.md](ERRORS.md))
 - **출력은 Kotlin과 글자 하나까지 같아야 합니다.** 예: `[1, 2]`, `{사과=3}`, `3.0`, `true`.
+- **마중 자료구조(D-109~D-116, 만드는 순서 11–13):** `Stack`, `Queue`, `Grid`, `Table`, `Counter`, `Heap`을 언어로 줍니다. 연산 이름은 교과서(`push`, `pop`, `enqueue`, `dequeue`)를 따르고, 컴파일하면 Kotlin 기본 라이브러리에 연결됩니다([DESIGN.md](DESIGN.md) 13절). 구현되면 아래 레벨 4·8·10 표의 `ArrayDeque`, `mutableMapOf`, `mutableSetOf`, `PriorityQueue`가 학생 코드에서는 마중 자료구조로 바뀝니다. 그때까지 아래 표는 지금 구현을 적습니다.
 
 ## 레벨별 문법
 
@@ -186,11 +187,11 @@ null 검사는 지역 변수와 매개변수에만 통합니다. 프로퍼티는
 | `AND`, `OR` | `&&`, `||` |
 | `IF` / `ELSEIF` / `ELSE` | `if` / `else if` / `else` |
 | `WHILE`, `BREAK`, `CONTINUE` | `while`, `break`, `continue` |
-| `STACK()` | `ArrayDeque<Int>()` |
-| `A -> PUSH(1)` | `a.addLast(1)` 또는 직접 만든 `a.push(1)` |
-| `A -> POP()` | `a.removeLast()` |
-| `A -> TOP()` | `a.last()` |
-| `S : TEMPLATE : STACK` | `class S : IntStack()` (`IntStack`은 `open class`로 직접 정의) |
+| `STACK()` | `Stack<Int>()` (Kotlin 출력에서는 `ArrayDeque<Int>`에 연결) |
+| `A -> PUSH(1)` | `a.push(1)` (= `addLast(1)`) |
+| `A -> POP()` | `a.pop()` (= `removeLast()`) |
+| `A -> TOP()` | `a.top()` (= `last()`) |
+| `S : TEMPLATE : STACK` | `class S : Stack<Int>()` |
 | `S()` | `S()` |
 | `FUNC_DEF` | `fun`, `override fun` |
 | `BASE` | `super` |
