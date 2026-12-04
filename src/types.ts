@@ -35,8 +35,10 @@ export type Type =
   /**
    * `T?`. With `platform`, Kotlin's `T!`: what a Java method such as PriorityQueue.poll gives. It may
    * be null, yet it can be used as a T; using a null one that way is a NullPointerException.
+   * With `generic` as well, it is 마중 Heap's pop or top: Kotlin's type is T, so a null Int, Double,
+   * Char or Boolean fails as soon as it is used as one, and other nulls pass on unchecked (D-120).
    */
-  | { kind: "Nullable"; of: Type; platform?: boolean }
+  | { kind: "Nullable"; of: Type; platform?: boolean; generic?: boolean }
   /** The type of `null` itself (Kotlin's `Nothing?`). */
   | { kind: "Null" }
   /** java.util.PriorityQueue<E> (D-10): not a Collection in 마중, only add, poll, peek and size. */

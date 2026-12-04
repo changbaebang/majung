@@ -465,8 +465,9 @@ export const RUNTIME = String.raw`const __mj = (() => {
     },
     /** A Collection: a list, a set, or a map's values. */
     /** A platform value (E!) used as a non-null one: null is Kotlin's NullPointerException. */
-    nn(value, line, column) {
-      if (value === null) fail(line, column, "NullPointerException", "값이 null이에요. PriorityQueue가 비어 있지 않은지 먼저 확인해 보세요.");
+    nn(value, line, column, from = "PriorityQueue") {
+      const what = from === "Heap" ? "Heap이" : "PriorityQueue가";
+      if (value === null) fail(line, column, "NullPointerException", "값이 null이에요. " + what + " 비어 있지 않은지 먼저 확인해 보세요.");
       return value;
     },
     std: {
@@ -476,6 +477,12 @@ export const RUNTIME = String.raw`const __mj = (() => {
       /** compareBy { selector }: compares what the selector gives, with compareValues. */
       compareBy: (selector) => (a, b) => compare(selector(a), selector(b)),
       priorityQueue: (comparator) => new KQueue(typeof comparator === "function" ? comparator : compare),
+      /** MutableList(size) { index -> value }: only 마중 Grid writes it (D-118). */
+      mutableList(size, init) {
+        const items = [];
+        for (let i = 0; i < size; i++) items.push(init(i));
+        return new KList(items);
+      },
     },
     pq: {
       add(queue, value, line, column) {

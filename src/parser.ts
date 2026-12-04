@@ -1,7 +1,7 @@
 import { lex, Positions, type Token, type TokenKind } from "./lexer.ts";
 import type { AssignOp, BinaryOp, Block, ClassDecl, CtorParam, Expr, FunDecl, Ident, Member, Modifiers, Name, Param, Program, Stmt, SuperCall, Template, TemplatePart, TypeRef, VarDecl, WhenEntry } from "./ast.ts";
 import { MajungError } from "./errors.ts";
-import { join, formatTree, type Span } from "./span.ts";
+import { inStructure, join, formatTree, type Span } from "./span.ts";
 import { featureLevel, IMPLEMENTED_LEVEL, TOKEN_FEATURES } from "./levels.ts";
 
 const ASSIGN_OPS = new Set<string>(["=", "+=", "-=", "*=", "/=", "%="]);
@@ -322,7 +322,17 @@ class Parser {
         this.expect(":", ": 과 매개변수 타입");
         const type = this.typeRef();
         const paramName: Ident = { kind: "Ident", text: paramToken.text, span: paramToken.span };
-        params.push({ kind: "CtorParam", modifiers: mods, property, name: paramName, type, span: join(first.span, type.span) });
+        const param: CtorParam = { kind: "CtorParam", modifiers: mods, property, name: paramName, type, span: join(first.span, type.span) };
+        if (this.at("=")) {
+          // Only the 마중 structures' own sources give a default (Heap's order, D-118).
+          const equals = this.next();
+          if (!inStructure(equals.span.file)) {
+            throw new MajungError("parse", equals.span, "M-PARSE-015", "매개변수의 기본값(= ...)은 쓰지 않아요. 만들 때 값을 모두 넣어 주세요.");
+          }
+          param.fallback = this.expr();
+          param.span = join(param.span, param.fallback.span);
+        }
+        params.push(param);
         if (!this.at(")")) this.expect(",", ", 나 )");
       }
       last = this.next().span;

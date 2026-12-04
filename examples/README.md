@@ -32,6 +32,19 @@
 | [s08_map_set_order.kt](semantics/s08_map_set_order.kt) | 8 | `in`의 계산 순서, `keys`는 맵을 들여다보는 창, 도는 중 맵·집합 바꾸기, `values ==`, `0.0`과 `-0.0` 원소 |
 | [s09_null.kt](semantics/s09_null.kt) | 9 | null 출력, 상자에 담긴 `Int?`/`Double?`의 `==`, `?.`와 `?:`가 오른쪽을 계산하는 때, null 검사, `[1, null, 3]`, 맵의 `get`/`remove`, `var cur = head`의 타입 |
 | [s10_lambdas.kt](semantics/s10_lambdas.kt) | 10 | 컬렉션 함수, `sumOf`의 넘침, `count()`, `take`, `forEach`로 바깥 변수 바꾸기, `repeat`, 안정 정렬, 람다 안의 람다, `PriorityQueue`에서 같은 우선순위의 차례, 빈 큐의 `poll()` |
+| [s11_structures.kt](semantics/s11_structures.kt) | 10 | 마중 자료구조의 출력(원소의 `toString`, 겹친 스택), `keys()`는 그때의 목록, `Counter`의 키 차례, `Grid`의 줄, 빈 `Heap`의 `pop`/`top`이 주는 null, 같은 기준의 `Heap` 차례 |
+
+## 마중 자료구조 (`structures/`)
+
+마중이 주는 교과서 자료구조입니다. 연산 이름은 교과서를 따르고, Kotlin 파일로 바꾸면 Kotlin 기본 라이브러리에 연결됩니다([DESIGN.md](../docs/DESIGN.md) 13절). CI는 마중이 만든 Kotlin 파일(연결 클래스가 들어간 것)을 kotlinc로 실행합니다.
+
+| 파일 | 레벨 | 자료구조 | 연결되는 Kotlin |
+|---|---|---|---|
+| [m01_stack_queue.kts](structures/m01_stack_queue.kts) | 4 | `Stack`, `Queue` | `ArrayDeque` |
+| [m02_grid.kts](structures/m02_grid.kts) | 4 | `Grid` | `MutableList<MutableList<T>>` |
+| [m03_template.kt](structures/m03_template.kt) | 6 | `Stack`을 틀로 상속하고 재정의, 다형성 | |
+| [m04_table_counter.kt](structures/m04_table_counter.kt) | 8 | `Table`, `Counter`, 집합 대신 `Table<K, Boolean>` | `MutableMap` |
+| [m05_heap.kt](structures/m05_heap.kt) | 10 | `Heap`, `compareBy`로 기준 주기 | `java.util.PriorityQueue` |
 
 ## 자료구조 (`data-structures/`)
 

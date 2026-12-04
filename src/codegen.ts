@@ -360,7 +360,7 @@ class Writer {
       case "Null":
         return "null";
       case "NotNull":
-        return `__mj.nn(${this.expr(e.value)}, ${at})`;
+        return `__mj.nn(${this.expr(e.value)}, ${at}${e.from === "Heap" ? ', "Heap"' : ""})`;
       case "Std":
         return `__mj.std.${e.name}(${[...e.args.map((arg) => this.expr(arg)), at].join(", ")})`;
       case "Lambda": {

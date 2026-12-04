@@ -7,6 +7,7 @@ import type { IrProgram } from "./ir.ts";
 import { generate, type LineMapEntry } from "./codegen.ts";
 import { MajungError } from "./errors.ts";
 import { HIGHEST_LEVEL, IMPLEMENTED_LEVEL, LOWEST_LEVEL, readLevel } from "./levels.ts";
+import { STRUCTURES, type Structure } from "./structures.ts";
 
 // The playground offers the levels and moves a file between them.
 export { LEVELS, readLevel, withLevel } from "./levels.ts";
@@ -25,6 +26,8 @@ export type CompileResult = {
   ir: IrProgram | null;
   js: string | null;
   lineMap: LineMapEntry[];
+  /** The program as one Kotlin file, with the 마중 structures it uses linked in (D-111, D-112). */
+  kotlin: string | null;
   error: MajungError | null;
 };
 
@@ -68,6 +71,43 @@ function drawerPrograms(files: SourceFile[], level: number): Program[] {
   return programs;
 }
 
+/**
+ * The 마중 structures a program uses (D-109): those whose name it writes, unless it declares a class
+ * of that name itself, which then takes the place of the structure (D-119).
+ */
+function usedStructures(tokens: Token[], programs: Program[]): Structure[] {
+  const declared = new Set(programs.flatMap((p) => p.body).flatMap((stmt) => (stmt.kind === "ClassDecl" ? [stmt.name.text] : [])));
+  const named = new Set(tokens.filter((token) => token.kind === "IDENT").map((token) => token.text));
+  return STRUCTURES.filter((structure) => named.has(structure.name) && !declared.has(structure.name));
+}
+
+/** A structure's classes, with the file name in every span; its import is the program's (Heap.kt). */
+function structureProgram(structure: Structure): Program {
+  const positions = new Positions(structure.source, structure.file);
+  const program = parse(lex(structure.source, undefined, positions), structure.source, positions);
+  return { ...program, body: program.body.filter((stmt) => stmt.kind !== "Import") };
+}
+
+const IMPORT = /^import\s+\S+\s*$/;
+
+/**
+ * The Kotlin file kotlinc runs: the source's opening comments, every import, the link classes of
+ * the structures it uses, then the rest of the source as written. Imports must come first in Kotlin.
+ */
+export function kotlinFile(source: string, used: Structure[]): string {
+  if (used.length === 0) return source;
+  const lines = source.split("\n");
+  let head = 0;
+  while (head < lines.length && lines[head]!.startsWith("//")) head++;
+  const sources = used.map((structure) => structure.source.trimEnd().split("\n"));
+  const imports = [...new Set([...lines, ...sources.flat()].filter((line) => IMPORT.test(line)).map((line) => line.trim()))];
+  const rest = lines.slice(head).filter((line) => !IMPORT.test(line));
+  while (rest.length > 0 && rest[0]!.trim() === "") rest.shift();
+  // An import goes to the top, and the blank line after it with it.
+  const linked = sources.map((each) => each.filter((line, i) => !IMPORT.test(line) && !(line === "" && IMPORT.test(each[i - 1] ?? ""))).join("\n"));
+  return [...lines.slice(0, head), ...(imports.length > 0 ? ["", ...imports] : []), "", linked.join("\n\n"), "", ...rest].join("\n");
+}
+
 function levelOf(source: string, option: number | undefined): number {
   const level = option ?? readLevel(source);
   if (level === null) {
@@ -88,19 +128,23 @@ function levelOf(source: string, option: number | undefined): number {
 }
 
 export function compile(source: string, options: CompileOptions = {}): CompileResult {
-  const result: CompileResult = { level: null, tokens: null, ast: null, ir: null, js: null, lineMap: [], error: null };
+  const result: CompileResult = { level: null, tokens: null, ast: null, ir: null, js: null, lineMap: [], kotlin: null, error: null };
   try {
     result.level = levelOf(source, options.level);
     result.tokens = lex(source);
     result.ast = parse(result.tokens, source);
     // The drawer's classes come first, then the source; together they are one Kotlin program.
     const drawer = drawerPrograms(options.drawer ?? [], result.level);
-    const whole: Program = drawer.length === 0 ? result.ast : { ...result.ast, body: [...drawer.flatMap((p) => p.body), ...result.ast.body] };
+    const used = usedStructures(result.tokens, [result.ast, ...drawer]);
+    const structures = used.map(structureProgram);
+    const before = [...structures, ...drawer];
+    const whole: Program = before.length === 0 ? result.ast : { ...result.ast, body: [...before.flatMap((p) => p.body), ...result.ast.body] };
     const checked = check(whole, result.level);
     result.ir = lower(whole, checked);
     const output = generate(result.ir, options.trace ?? false);
     result.js = output.js;
     result.lineMap = output.lineMap;
+    result.kotlin = kotlinFile(source, used);
   } catch (error) {
     // Anything else is a bug in the compiler and should surface as one.
     if (!(error instanceof MajungError)) throw error;

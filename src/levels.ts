@@ -88,6 +88,8 @@ export const LEVELS: LevelDef[] = [
     syntax: ["typeArgs", "index", "member", "forCollection"],
     api: [
       "listOf", "mutableListOf", "ArrayDeque", "maxOf", "minOf",
+      // 마중 structures (D-115): their members come with them.
+      "Stack", "Queue", "Grid",
       "List.size", "List.indices", "List.isEmpty", "List.isNotEmpty", "List.contains",
       "List.first", "List.last", "List.sorted", "List.sortedDescending",
       "MutableList.add", "MutableList.removeAt", "MutableList.clear",
@@ -119,7 +121,7 @@ export const LEVELS: LevelDef[] = [
     requireVarTypes: false,
     syntax: ["generics", "in"],
     api: [
-      "mutableMapOf", "mutableSetOf",
+      "mutableMapOf", "mutableSetOf", "Table", "Counter",
       "Collection.size", "Collection.isEmpty", "Collection.isNotEmpty", "Collection.contains",
       "Set.size", "Set.isEmpty", "Set.isNotEmpty", "Set.contains",
       "MutableSet.add", "MutableSet.remove", "MutableSet.clear",
@@ -142,7 +144,7 @@ export const LEVELS: LevelDef[] = [
     requireVarTypes: false,
     syntax: ["lambda", "import"],
     api: [
-      "repeat", "compareBy", "PriorityQueue",
+      "repeat", "compareBy", "PriorityQueue", "Heap",
       "Collection.filter", "Collection.map", "Collection.forEach", "Collection.any", "Collection.all", "Collection.count",
       "Collection.sumOf", "Collection.sortedBy", "Collection.sortedByDescending", "Collection.take",
       "PriorityQueue.size", "PriorityQueue.isEmpty", "PriorityQueue.isNotEmpty", "PriorityQueue.add", "PriorityQueue.poll", "PriorityQueue.peek",

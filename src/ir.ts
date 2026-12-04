@@ -96,7 +96,8 @@ export type IrExpr =
   | { kind: "GetIndex"; object: IrExpr; index: IrExpr; of: "list" | "string" | "map"; type: TypeName; span: Span }
   | { kind: "Null"; type: TypeName; span: Span }
   /** A platform value (`E!`) used where it must not be null: null is a NullPointerException. */
-  | { kind: "NotNull"; value: IrExpr; type: TypeName; span: Span }
+  /** `from`: what was empty, for the message: PriorityQueue (poll, peek) or 마중 Heap (pop, top). */
+  | { kind: "NotNull"; value: IrExpr; from: "PriorityQueue" | "Heap"; type: TypeName; span: Span }
   /** `{ x -> ... }`: statements, then the value it gives back (null for none). */
   | { kind: "Lambda"; params: string[]; paramTypes: TypeName[]; body: IrStmt[]; result: IrExpr | null; type: TypeName; span: Span }
   /** A standard function the runtime gives: repeat, compareBy, PriorityQueue(). */

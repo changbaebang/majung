@@ -1,7 +1,7 @@
 import type { Assign, Block, Call, ClassDecl, Expr, For, FunDecl, Ident, If, Index, Lambda, Modifiers, Program, Range, Stmt, TypeRef, VarDecl, When } from "./ast.ts";
 import { MajungError } from "./errors.ts";
-import type { Span } from "./span.ts";
-import { apiLevel, featureLevel, levelDef, type Feature } from "./levels.ts";
+import { inStructure, type Span } from "./span.ts";
+import { apiLevel, featureLevel, HIGHEST_LEVEL, levelDef, type Feature } from "./levels.ts";
 import {
   BUILTIN_FUNCTIONS,
   COLLECTION_MAKERS,
@@ -53,7 +53,9 @@ import {
 export type Variable = { name: string; type: Type; mutable: boolean; span: Span; loop?: true; param?: true };
 
 /** A function the program declares. `typeParams` are its own `<T>`. */
-export type FunInfo = { name: string; typeParams: string[]; params: { name: string; type: Type }[]; returns: Type; span: Span };
+/** `optional`: a constructor parameter with a default, which a call may leave out (D-118). */
+export type ParamInfo = { name: string; type: Type; optional?: boolean };
+export type FunInfo = { name: string; typeParams: string[]; params: ParamInfo[]; returns: Type; span: Span };
 
 export type Visibility = "public" | "private" | "protected";
 
@@ -79,6 +81,8 @@ export type MethodInfo = FunInfo & {
   abstract: boolean;
   js: string;
   decl: FunDecl;
+  /** A 마중 structure's method that returns what a Java method gives, unchecked (Heap's pop, top; D-120). */
+  unchecked?: boolean;
 };
 
 /** A class or an interface the program declares. */
@@ -89,7 +93,7 @@ export type ClassInfo = ClassShape & {
   /** An abstract class or an interface: it cannot be made with `Name()`. */
   abstract: boolean;
   parent: ClassInfo | null;
-  params: { name: string; type: Type }[];
+  params: ParamInfo[];
   props: Map<string, PropInfo>;
   methods: Map<string, MethodInfo>;
   /** The type the class has inside itself: `Box<T>`. */
@@ -141,6 +145,16 @@ const NO_FACTS = { t: [] as Variable[], f: [] as Variable[] };
  * Checks that the program uses only what its level opens (level check) and follows
  * Kotlin's typing rules (type check) (D-18).
  */
+/** `return items.poll()`: a method whose one statement returns what a Java method gives (Heap.kt). */
+function returnsJavaValue(decl: FunDecl): boolean {
+  const only = decl.body?.body.length === 1 ? decl.body.body[0] : undefined;
+  const value = only?.kind === "Return" ? only.value : null;
+  return value?.kind === "Call" && value.callee.kind === "Member" && ["poll", "peek"].includes(value.callee.name.text);
+}
+
+/** Kotlin's types that are kept unboxed, so a null cannot stay in them. */
+const PRIMITIVES = new Set(["Int", "Double", "Boolean", "Char"]);
+
 export function check(program: Program, level: number): CheckResult {
   return new Checker(level).program(program);
 }
@@ -213,17 +227,31 @@ class Checker {
     return featureLevel(feature) <= this.level;
   }
 
+  /**
+   * The level code at `span` is checked at: the file's, except in a 마중 structure's own source,
+   * which no level limits (D-109); a learner meets a structure at the level that opens its name.
+   */
+  private levelAt(span: Span): number {
+    return inStructure(span.file) ? HIGHEST_LEVEL : this.level;
+  }
+
   private need(feature: Feature, span: Span, what: string): void {
     const opens = featureLevel(feature);
-    if (opens > this.level) {
+    if (opens > this.levelAt(span)) {
       this.fail(span, "M-LEVEL-003", `${what}은(는) 레벨 ${opens}에서 배워요. 이 파일은 레벨 ${this.level}이에요.`);
     }
   }
 
   program(program: Program): CheckResult {
     if (!levelDef(this.level).script) return this.declarations(program);
-    for (const stmt of program.body) if (stmt.kind === "FunDecl") this.declaredLater.add(stmt.name.text);
-    for (const stmt of program.body) this.statement(stmt);
+    // A script (levels 1-4) may use 마중 structures: their classes come first, checked as in a .kt file.
+    const structures = program.body.filter((stmt): stmt is ClassDecl => stmt.kind === "ClassDecl" && inStructure(stmt.span.file));
+    const statements = program.body.filter((stmt) => !structures.includes(stmt as ClassDecl));
+    const order = this.classesUp(structures);
+    for (const decl of order) this.overrides(this.result.classes.get(decl)!);
+    this.classBodies(order);
+    for (const stmt of statements) if (stmt.kind === "FunDecl") this.declaredLater.add(stmt.name.text);
+    for (const stmt of statements) this.statement(stmt);
     return this.result;
   }
 
@@ -240,11 +268,7 @@ class Checker {
       else if (stmt.kind === "Import") this.importStmt(stmt);
       else this.fail(stmt.span, "M-STMT-005", "레벨 5부터는 문장을 fun main() { } 안에 써요. 파일 맨 바깥에는 함수와 클래스만 둬요.");
     }
-    for (const decl of classes) this.registerClass(decl);
-    for (const decl of classes) this.resolveSupers(decl);
-    const order = this.inheritanceOrder(classes);
-    this.result.classOrder = order;
-    for (const decl of order) this.classSignatures(this.result.classes.get(decl)!);
+    const order = this.classesUp(classes);
     const funInfos = funs.map((decl) => {
       this.noModifiers(decl.modifiers);
       const fun = this.funSignature(decl);
@@ -268,14 +292,34 @@ class Checker {
     }
     this.result.entry = true;
 
+    this.classBodies(order);
+    funs.forEach((decl, index) => this.funBody(decl, funInfos[index]!, null));
+    this.checkKeyed();
+    return this.result;
+  }
+
+  /** Classes by name, then their parents, then their signatures; parents come before children. */
+  private classesUp(classes: ClassDecl[]): ClassDecl[] {
+    for (const decl of classes) this.registerClass(decl);
+    for (const decl of classes) this.resolveSupers(decl);
+    const order = this.inheritanceOrder(classes);
+    this.result.classOrder = order;
+    for (const decl of order) this.classSignatures(this.result.classes.get(decl)!);
+    return order;
+  }
+
+  /** Property initializers, then method bodies. */
+  private classBodies(order: ClassDecl[]): void {
     for (const decl of order) this.initializers(this.result.classes.get(decl)!);
     for (const decl of order) {
       const info = this.result.classes.get(decl)!;
       for (const method of info.methods.values()) if (method.decl.body) this.funBody(method.decl, method, info);
     }
-    funs.forEach((decl, index) => this.funBody(decl, funInfos[index]!, null));
-    this.checkKeyed();
-    return this.result;
+  }
+
+  /** A 마중 structure opens at its level (D-115), except to the structures' own sources. */
+  private structureOpen(info: ClassInfo, span: Span): void {
+    if (inStructure(info.decl.span.file) && !inStructure(span.file)) this.apiOpen(info.name, span, info.name);
   }
 
   private importStmt(stmt: Extract<Stmt, { kind: "Import" }>): void {
@@ -364,7 +408,10 @@ class Checker {
           }
           this.fail(sup.name.span, "M-NAME-001", `${name}이라는 클래스나 인터페이스를 찾을 수 없어요. 철자가 맞는지 확인해 보세요.`);
         }
-        if (sup.typeArgs.length > 0) this.need("generics", sup.span, "<T>");
+        this.structureOpen(target, sup.name.span);
+        // A 마중 structure's template, `class SumStack : Stack<Int>()`, comes before generics (D-115).
+        const structure = inStructure(target.decl.span.file);
+        if (sup.typeArgs.length > 0) this.need(structure ? "typeArgs" : "generics", sup.span, structure ? "< > 안에 타입을 쓰는 것" : "<T>");
         const args = sup.typeArgs.map((arg) => this.typeRef(arg));
         args.forEach((arg, i) => this.bind(`${name}.${target.typeParams[i]}`, arg, sup.span));
         if (args.length !== target.typeParams.length) {
@@ -482,7 +529,11 @@ class Checker {
         seenParams.add(name);
         this.notClassName(name, param.name.span);
         const type = this.typeRef(param.type);
-        info.params.push({ name, type });
+        // A default is checked once the class's signatures are known; only `null` is written (D-118).
+        if (param.fallback && param.fallback.kind !== "NullLit") {
+          this.fail(param.fallback.span, "M-PARSE-015", "매개변수의 기본값은 null만 써요.");
+        }
+        info.params.push(param.fallback ? { name, type, optional: true } : { name, type });
         if (param.property) {
           addProp(name, param.name.span, type, param.property === "var", this.visibility(param.modifiers));
         } else if (param.modifiers.visibility) {
@@ -537,6 +588,7 @@ class Checker {
           abstract,
           js,
           decl: member,
+          ...(inStructure(member.span.file) && returnsJavaValue(member) ? { unchecked: true } : {}),
         });
       }
     });
@@ -668,11 +720,18 @@ class Checker {
     if (this.classes.has(name)) this.fail(span, "M-NAME-006", `${name}은(는) 클래스 이름이에요. 변수에는 다른 이름을 써 주세요.`);
   }
 
-  /** Values given to a function, method or constructor, against its parameters. */
-  private checkArgs(args: Expr[], params: { name: string; type: Type }[], label: string, span: Span): void {
-    if (args.length !== params.length) {
-      this.fail(span, "M-CALL-001", `${label}에는 값을 ${params.length}개 넣어요. 지금은 ${args.length}개예요.`);
+  /** How many values a call gives; a parameter with a default (only in 마중 structures) may be left out. */
+  private argCount(args: Expr[], params: ParamInfo[], label: string, span: Span): void {
+    const needed = params.filter((param) => !param.optional).length;
+    if (args.length < needed || args.length > params.length) {
+      const count = needed === params.length ? `${params.length}개` : `${needed}개나 ${params.length}개`;
+      this.fail(span, "M-CALL-001", `${label}에는 값을 ${count} 넣어요. 지금은 ${args.length}개예요.`);
     }
+  }
+
+  /** Values given to a function, method or constructor, against its parameters. */
+  private checkArgs(args: Expr[], params: ParamInfo[], label: string, span: Span): void {
+    this.argCount(args, params, label, span);
     args.forEach((arg, index) => {
       const param = params[index]!;
       const type = this.expr(arg, param.type);
@@ -689,7 +748,7 @@ class Checker {
    */
   private genericArgs(
     args: Expr[],
-    params: { name: string; type: Type }[],
+    params: ParamInfo[],
     vars: string[],
     explicit: Type[],
     label: string,
@@ -701,9 +760,7 @@ class Checker {
       if (explicit.length !== vars.length) this.fail(span, "M-TYPE-003", `${label}에는 < > 안에 타입을 ${vars.length}개 적어요.`);
       vars.forEach((name, i) => bind.set(name, explicit[i]!));
     }
-    if (args.length !== params.length) {
-      this.fail(span, "M-CALL-001", `${label}에는 값을 ${params.length}개 넣어요. 지금은 ${args.length}개예요.`);
-    }
+    this.argCount(args, params, label, span);
     fromPlace?.(bind);
     const varSet = new Set(vars);
     const types = args.map((arg, i) => {
@@ -1181,7 +1238,7 @@ class Checker {
     if (scope.has(name)) {
       this.fail(decl.name.span, "M-NAME-002", `${name}이라는 이름은 이미 있어요. 다른 이름을 쓰거나, 값을 바꾸려면 ${name} = ...처럼 써요.`);
     }
-    if (!decl.type && levelDef(this.level).requireVarTypes) {
+    if (!decl.type && levelDef(this.levelAt(decl.span)).requireVarTypes) {
       this.fail(
         decl.name.span,
         "M-LEVEL-004",
@@ -1189,7 +1246,8 @@ class Checker {
       );
     }
     const written = decl.type ? this.typeRef(decl.type) : undefined;
-    const initType = this.expr(decl.init, written);
+    // `val x = heap.pop()` with Int is an Int at once (D-120); a String stays a T!.
+    const initType = written ? this.expr(decl.init, written) : this.unboxedNow(decl.init, this.expr(decl.init));
     if (!written && initType.kind === "Null") {
       this.fail(decl.init.span, "M-NULL-002", `null만으로는 ${name}의 타입을 알 수 없어요. ${decl.mutable ? "var" : "val"} ${name}: Node? = null처럼 타입을 적어요.`);
     }
@@ -1272,7 +1330,11 @@ class Checker {
   /** A method's parameter and return types on a receiver. */
   private methodOn(method: MethodInfo, receiver: Type): { params: FunInfo["params"]; returns: Type } {
     const bind = this.bindingsFor(receiver, method.owner);
-    return { params: method.params.map((p) => ({ name: p.name, type: substitute(p.type, bind) })), returns: substitute(method.returns, bind) };
+    const returns = substitute(method.returns, bind);
+    return {
+      params: method.params.map((p) => ({ name: p.name, type: substitute(p.type, bind) })),
+      returns: method.unchecked && !canBeNull(returns) ? { kind: "Nullable", of: returns, platform: true, generic: true } : returns,
+    };
   }
 
   /** A property of the class being checked, used by its name alone (Kotlin's implicit `this.`). */
@@ -1458,8 +1520,8 @@ class Checker {
     }
     if (ref.args.length > 0) this.need("typeArgs", ref.span, "< > 안에 타입을 쓰는 것");
     if (ref.name === "PriorityQueue" || ref.name === "Comparator") {
-      const opens = this.knows("lambda");
-      if (opens && ref.name === "PriorityQueue" && !this.imported) {
+      const opens = featureLevel("lambda") <= this.levelAt(ref.span);
+      if (opens && ref.name === "PriorityQueue" && !this.imported && !inStructure(ref.span.file)) {
         this.fail(ref.span, "M-IMPORT-002", "PriorityQueue를 쓰려면 파일 맨 위에 import java.util.PriorityQueue를 써요.");
       }
       if (opens) {
@@ -1499,6 +1561,7 @@ class Checker {
       return mapOf(ref.name, key!, value!);
     }
     const cls = this.classes.get(ref.name);
+    if (cls) this.structureOpen(cls, ref.span);
     if (cls && !ref.nullable) {
       if (ref.args.length !== cls.typeParams.length) {
         this.fail(
@@ -1583,16 +1646,31 @@ class Checker {
    */
   private platformFlow(expr: Expr, value: Type, target: Type, how: "decl" | "unbox" | "element"): void {
     if (value.kind !== "Nullable" || !value.platform || canBeNull(target)) return;
-    const unboxed = ["Int", "Double", "Boolean", "Char"].includes(target.kind);
-    if (how === "decl" || (how === "unbox" && unboxed)) {
+    // Heap's `return items.poll()` gives T, which Kotlin does not check: what follows is the caller's (D-120).
+    if (inStructure(expr.span.file) && target.kind === "TypeParam") return;
+    const unboxed = PRIMITIVES.has(target.kind);
+    // Heap's T is not checked when it goes into a variable of a written type (D-120): only an Int, Double, ... is.
+    if ((how === "decl" && (!value.generic || unboxed)) || (how === "unbox" && unboxed)) {
       this.result.nullChecks.add(expr);
       return;
     }
     this.fail(
       expr.span,
       "M-NULL-003",
-      `이 값은 PriorityQueue가 비어 있으면 null이에요. val x: ${typeName(value.of)}? = ...처럼 받아 null인지 검사한 다음 넘겨요.`,
+      `이 값은 ${value.generic ? "Heap이" : "PriorityQueue가"} 비어 있으면 null이에요. val x: ${typeName(value.of)}? = ...처럼 받아 null인지 검사한 다음 넘겨요.`,
     );
+  }
+
+  /**
+   * A value of Heap's pop or top whose T is Int, Double, Char or Boolean: Kotlin takes it as that
+   * type at once, so a null fails right there (D-120). The value, checked, has the plain type.
+   */
+  private unboxedNow(expr: Expr, type: Type): Type {
+    if (type.kind === "Nullable" && type.generic && PRIMITIVES.has(type.of.kind)) {
+      this.result.nullChecks.add(expr);
+      return type.of;
+    }
+    return type;
   }
 
   /** A value that must not be null here, as an operand of + or <, or a condition. A platform value gets a check. */
@@ -1660,7 +1738,7 @@ class Checker {
         const inserts = expr.parts.filter((part) => part.kind === "Insert");
         if (inserts.length > 0) this.need("templates", inserts[0]!.span, "문자열 안의 $");
         for (const part of inserts) {
-          if (part.kind === "Insert") this.printable(this.expr(part.expr), part.expr.span);
+          if (part.kind === "Insert") this.printable(this.unboxedNow(part.expr, this.expr(part.expr)), part.expr.span);
         }
         return STRING;
       }
@@ -1669,7 +1747,8 @@ class Checker {
           const prop = this.ownProp(expr.name, expr.span);
           if (prop) {
             this.result.fields.set(expr, prop);
-            return prop.type!;
+            // A parent's property seen in a child: `items` of Stack<T> in SumStack : Stack<Int>() holds Ints.
+            return this.propType(prop, this.cls!.type);
           }
         }
         const variable = this.variable(expr.name, expr.span);
@@ -1726,7 +1805,14 @@ class Checker {
           return this.logic(expr.op, left, right, expr.span);
         }
         if (expr.op === "==" || expr.op === "!=") {
-          return this.compare(expr.op, this.expr(expr.left), this.expr(expr.right), expr.span);
+          const left = this.expr(expr.left);
+          const right = this.expr(expr.right);
+          for (const [side, type, other] of [[expr.left, left, right], [expr.right, right, left]] as const) {
+            if (type.kind === "Nullable" && type.generic && other.kind === "Null") {
+              this.fail(side.span, "M-NULL-005", "Heap이 비었는지는 꺼낸 값을 null과 비교하지 말고 isEmpty()로 확인해요.");
+            }
+          }
+          return this.compare(expr.op, this.unboxedNow(expr.left, left), this.unboxedNow(expr.right, right), expr.span);
         }
         const left = this.operand(expr.left);
         const right = this.operand(expr.right);
@@ -1838,6 +1924,8 @@ class Checker {
       this.printable(type.key, span);
       return this.printable(type.value, span);
     }
+    // A 마중 structure prints its elements; whether they print is asked where T is known (below).
+    if (type.kind === "TypeParam" && inStructure(span.file)) return;
     if (type.kind === "TypeParam") {
       this.fail(span, "M-TYPE-024", `${type.name}은(는) 무엇이든 될 수 있어서 출력하는 모양을 정할 수 없어요. 출력은 ${type.name}이(가) 정해진 바깥에서 해요.`);
     }
@@ -1847,6 +1935,13 @@ class Checker {
         "M-TYPE-021",
         `${type.name}은(는) 인터페이스라 출력하는 모양이 정해져 있지 않아요. 이름을 돌려주는 메서드를 만들어 그 값을 출력해 보세요.`,
       );
+    }
+    const structure = type.kind === "Class" && inStructure(this.classes.get(type.name)!.decl.span.file);
+    if (type.kind === "Class" && structure && !this.classes.get(type.name)!.printable) {
+      this.fail(span, "M-TYPE-021", `${type.name}은(는) 안에 든 차례가 꺼내는 차례와 달라서 출력하지 않아요. pop()으로 하나씩 꺼내 출력해요.`);
+    }
+    if (type.kind === "Class" && structure) {
+      for (const arg of type.args) this.printable(arg, span);
     }
     if (type.kind === "Class" && !this.classes.get(type.name)!.printable) {
       this.fail(
@@ -1891,6 +1986,7 @@ class Checker {
     if (own?.hidden && !fun) this.hiddenFail(own.hidden, call.callee.span);
     if (fun) return this.callFunction(call, fun, expected);
     if (made) {
+      this.structureOpen(made, call.callee.span);
       if (made.abstract) {
         const what = made.isInterface ? "인터페이스" : "abstract class";
         // kotlinc names an interface with what it extends; pinned for one that extends nothing.
@@ -1921,6 +2017,15 @@ class Checker {
         },
       );
       for (const name of vars) this.bind(`${made.name}.${name}`, bind.get(name)!, call.span);
+      // 마중 Heap without an order orders its values naturally, which they must have, as for PriorityQueue.
+      const elem = bind.get(vars[0]!)!;
+      if (inStructure(made.decl.span.file) && call.args.length < made.params.length && !isOrdered(elem)) {
+        this.fail(
+          call.span,
+          "M-TYPE-030",
+          `${typeNameKo(elem)}은(는) 크기 순서가 없어서 무엇을 먼저 꺼낼지 몰라요. ${name}<${typeName(elem)}>(compareBy { ... })처럼 기준을 넣어요.`,
+        );
+      }
       return substitute(made.type, bind);
     }
     if (Object.hasOwn(COLLECTION_MAKERS, name)) return this.makeCollection(call, name, expected);
@@ -1931,6 +2036,14 @@ class Checker {
       if (times.kind !== "Int") this.fail(call.args[0]!.span, "M-TYPE-012", `repeat의 횟수에는 Int(정수)를 넣어요. 지금은 ${typeNameKo(times)}이에요.`);
       this.lambda(call.args[1]!, [INT], "Unit", true, "repeat");
       return UNIT;
+    }
+    if (name === "MutableList") {
+      // MutableList(rows) { ... }: Kotlin's own way to fill a list, which only 마중 Grid writes (D-118).
+      this.apiOpen(name, call.callee.span, name);
+      if (call.args.length !== 2) this.fail(call.span, "M-CALL-001", "MutableList에는 크기와 람다를 넣어요.");
+      const size = this.operand(call.args[0]!);
+      if (size.kind !== "Int") this.fail(call.args[0]!.span, "M-TYPE-012", `MutableList의 크기에는 Int(정수)를 넣어요. 지금은 ${typeNameKo(size)}이에요.`);
+      return collection("MutableList", this.lambda(call.args[1]!, [INT], "Any", true, "MutableList"));
     }
     if (name === "compareBy") return this.compareBy(call, expected);
     if (name === "PriorityQueue") return this.priorityQueue(call, expected);
@@ -1945,14 +2058,14 @@ class Checker {
       this.fail(call.callee.span, "M-NAME-001", `${name}이라는 ${what} 찾을 수 없어요. 철자가 맞는지 확인해 보세요.`);
     }
     const opens = apiLevel(name)!;
-    if (opens > this.level) {
+    if (opens > this.levelAt(call.callee.span)) {
       this.fail(call.callee.span, "M-LEVEL-003", `${name}은(는) 레벨 ${opens}에서 배워요. 이 파일은 레벨 ${this.level}이에요.`);
     }
     if (call.args.length < builtin.minArgs || call.args.length > builtin.maxArgs) {
       const count = builtin.minArgs === builtin.maxArgs ? `${builtin.minArgs}개` : `${builtin.minArgs}~${builtin.maxArgs}개`;
       this.fail(call.span, "M-CALL-001", `${name}에는 값을 ${count} 넣어요. 지금은 ${call.args.length}개예요.`);
     }
-    for (const arg of call.args) this.printable(this.expr(arg), arg.span);
+    for (const arg of call.args) this.printable(this.unboxedNow(arg, this.expr(arg)), arg.span);
     return builtin.returns;
   }
 
@@ -1961,8 +2074,9 @@ class Checker {
     this.apiOpen("compareBy", call.callee.span, "compareBy");
     if (call.args.length !== 1) this.fail(call.span, "M-CALL-001", "compareBy에는 람다 하나를 넣어요. 예: compareBy<Task> { it.priority }");
     if (call.typeArgs.length > 1) this.fail(call.span, "M-CALL-004", "compareBy에는 < > 안에 타입을 하나만 적어요.");
-    const elem =
-      call.typeArgs.length > 0 ? this.typeRef(call.typeArgs[0]!) : expected?.kind === "Comparator" ? expected.elem : undefined;
+    // A place that takes Comparator<T>? (마중 Heap's order) tells T as well.
+    const place = expected?.kind === "Nullable" ? expected.of : expected;
+    const elem = call.typeArgs.length > 0 ? this.typeRef(call.typeArgs[0]!) : place?.kind === "Comparator" ? place.elem : undefined;
     if (!elem) this.fail(call.span, "M-TYPE-026", "compareBy가 무엇을 비교하는지 알 수 없어요. compareBy<Task> { ... }처럼 < > 안에 적어 주세요.");
     // The lambda is kept and called later, so what it changes cannot be trusted afterwards.
     this.lambda(call.args[0]!, [elem], "Ordered", false, "compareBy");
@@ -1972,7 +2086,7 @@ class Checker {
   /** `PriorityQueue<Int>()`, or with a Comparator: `PriorityQueue<Task>(compareBy { it.rank })`. */
   private priorityQueue(call: Call, expected: Type | undefined): Type {
     this.apiOpen("PriorityQueue", call.callee.span, "PriorityQueue");
-    if (!this.imported) {
+    if (!this.imported && !inStructure(call.callee.span.file)) {
       this.fail(call.callee.span, "M-IMPORT-002", "PriorityQueue를 쓰려면 파일 맨 위에 import java.util.PriorityQueue를 써요.");
     }
     if (call.args.length > 1) this.fail(call.span, "M-CALL-001", "PriorityQueue()에는 값을 넣지 않거나 compareBy 하나를 넣어요.");
@@ -1980,7 +2094,9 @@ class Checker {
     let elem = call.typeArgs.length > 0 ? this.typeRef(call.typeArgs[0]!) : expected?.kind === "PriorityQueue" ? expected.elem : undefined;
     const comparator = call.args[0];
     if (comparator) {
-      const type = this.expr(comparator, elem ? { kind: "Comparator", elem } : undefined);
+      // A Comparator<T>? that is null orders naturally, as Java's PriorityQueue(null) does: 마중 Heap's `order`.
+      const given = this.expr(comparator, elem ? { kind: "Comparator", elem } : undefined);
+      const type = given.kind === "Nullable" ? given.of : given;
       if (type.kind !== "Comparator") {
         this.fail(comparator.span, "M-TYPE-012", `PriorityQueue에는 compareBy로 만든 비교 기준을 넣어요. 지금은 ${typeNameKo(type)}이에요.`);
       }
@@ -2067,7 +2183,10 @@ class Checker {
 
   private apiOpen(key: string, span: Span, what: string): void {
     const opens = apiLevel(key);
-    if (opens === undefined || opens > this.level) {
+    if (opens === undefined && !inStructure(span.file)) {
+      this.fail(span, "M-API-001", `${what}은(는) 마중 자료구조 안에서만 써요. 학생 코드에서는 쓰지 않아요.`);
+    }
+    if (opens !== undefined && opens > this.levelAt(span)) {
       this.fail(span, "M-LEVEL-003", `${what}은(는) 레벨 ${opens}에서 배워요. 이 파일은 레벨 ${this.level}이에요.`);
     }
   }

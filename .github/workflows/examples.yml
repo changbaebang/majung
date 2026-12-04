@@ -13,6 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 마중이 예제를 Kotlin 파일로 바꾼다(마중 자료구조의 연결 클래스, D-111).
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
