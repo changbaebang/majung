@@ -58,7 +58,16 @@ export type FunDecl = {
 };
 
 /** A constructor parameter; with `val` or `var` it is also a property. */
-export type CtorParam = { kind: "CtorParam"; modifiers: Modifiers; property: "val" | "var" | null; name: Ident; type: TypeRef; span: Span };
+/** `fallback`: a default value, `order: Comparator<T>? = null`; only 마중 structures write one (D-118). */
+export type CtorParam = {
+  kind: "CtorParam";
+  modifiers: Modifiers;
+  property: "val" | "var" | null;
+  name: Ident;
+  type: TypeRef;
+  fallback?: Expr;
+  span: Span;
+};
 
 /**
  * One type after `:`. A parent class has `( )` with the values its constructor gets (`A(x)`);

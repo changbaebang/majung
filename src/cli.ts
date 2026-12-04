@@ -5,7 +5,7 @@ import { formatTokens } from "./lexer.ts";
 import { formatAst } from "./parser.ts";
 import { formatIr } from "./lower.ts";
 
-const USAGE = "usage: bun run majung <run|compile|dump> <file> [--level N] [--drawer DIR]";
+const USAGE = "usage: bun run majung <run|compile|dump|kotlin> <file> [--level N] [--drawer DIR]";
 
 function parseArgs(args: string[]): { command: string; file: string; level?: number; drawer?: string } | null {
   const rest = [...args];
@@ -24,7 +24,7 @@ function parseArgs(args: string[]): { command: string; file: string; level?: num
     rest.splice(flag, 2);
   }
   const [command, file] = rest;
-  if (!command || !file || rest.length !== 2 || !["compile", "run", "dump"].includes(command)) return null;
+  if (!command || !file || rest.length !== 2 || !["compile", "run", "dump", "kotlin"].includes(command)) return null;
   return { command, file, level, drawer };
 }
 
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
           .map(async (name) => ({ name, source: await Bun.file(join(args.drawer!, name)).text() })),
       )
     : [];
-  const { tokens, ast, ir, js, error } = compile(await Bun.file(file).text(), { level, drawer });
+  const { tokens, ast, ir, js, kotlin, error } = compile(await Bun.file(file).text(), { level, drawer });
 
   if (command === "dump") {
     // Whatever compiled is worth seeing, even when a later stage failed.
@@ -62,6 +62,7 @@ async function main(): Promise<void> {
   }
   if (error) return fail(error.message);
   if (command === "compile") process.stdout.write(js!);
+  if (command === "kotlin") process.stdout.write(kotlin!);
   if (command === "run") {
     const result = run(js!);
     for (const line of result.output) console.log(line);

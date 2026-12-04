@@ -476,6 +476,12 @@ export const RUNTIME = String.raw`const __mj = (() => {
       /** compareBy { selector }: compares what the selector gives, with compareValues. */
       compareBy: (selector) => (a, b) => compare(selector(a), selector(b)),
       priorityQueue: (comparator) => new KQueue(typeof comparator === "function" ? comparator : compare),
+      /** MutableList(size) { index -> value }: only 마중 Grid writes it (D-118). */
+      mutableList(size, init) {
+        const items = [];
+        for (let i = 0; i < size; i++) items.push(init(i));
+        return new KList(items);
+      },
     },
     pq: {
       add(queue, value, line, column) {

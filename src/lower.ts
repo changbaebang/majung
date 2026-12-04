@@ -195,7 +195,11 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
           }));
         }
         const made = checked.constructs.get(node);
-        if (made) return { kind: "New", className: made.name, args: node.args.map(expr), type: typeOf(node), span };
+        if (made) {
+          // A value left out takes the parameter's default (only `null`, in 마중 Heap, D-118).
+          const missing = made.decl.params.slice(node.args.length).map((param) => NULL(param.span));
+          return { kind: "New", className: made.name, args: [...node.args.map(expr), ...missing], type: typeOf(node), span };
+        }
         if (callee.kind === "Member") {
           const member = checked.members.get(node)!;
           // count() with no lambda is the size; sumOf adds Ints (wrapping) or Doubles.
@@ -224,8 +228,8 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
         }
         if (callee.name === "mutableSetOf") return { kind: "NewSet", items: node.args.map(expr), type: typeOf(node), span };
         if (callee.name === "mutableMapOf") return { kind: "NewMap", type: typeOf(node), span };
-        if (callee.name === "repeat" || callee.name === "compareBy" || callee.name === "PriorityQueue") {
-          const name = callee.name === "PriorityQueue" ? "priorityQueue" : callee.name;
+        if (["repeat", "compareBy", "PriorityQueue", "MutableList"].includes(callee.name)) {
+          const name = callee.name === "PriorityQueue" ? "priorityQueue" : callee.name === "MutableList" ? "mutableList" : callee.name;
           return { kind: "Std", name, args: node.args.map(expr), type: typeOf(node), span };
         }
         if (callee.name === "maxOf" || callee.name === "minOf") {
@@ -503,7 +507,10 @@ export function lower(program: Program, checked: CheckResult): IrProgram {
     const funs = program.body.filter((stmt) => stmt.kind === "FunDecl").map(statement);
     return { kind: "Program", body: [...classes, ...funs], entry: "main", span: program.span };
   }
-  return { kind: "Program", body: program.body.map(statement), entry: null, span: program.span };
+  // A script's 마중 structures (classes) come first, then its statements.
+  const classes = checked.classOrder.map(classDecl);
+  const statements = program.body.filter((stmt) => !checked.classOrder.includes(stmt as ClassDecl)).map(statement);
+  return { kind: "Program", body: [...classes, ...statements], entry: null, span: program.span };
 }
 
 export function formatIr(program: IrProgram): string {

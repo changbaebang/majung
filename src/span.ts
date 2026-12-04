@@ -31,3 +31,8 @@ export function formatTree(tree: unknown): string {
   };
   return `${JSON.stringify(tree, compact, 2)}\n`;
 }
+
+/** Whether a file is one of the 마중 structures' own sources (src/structures.ts names them `마중/...`). */
+export function inStructure(file: string | undefined): boolean {
+  return file !== undefined && file.startsWith("마중/");
+}
