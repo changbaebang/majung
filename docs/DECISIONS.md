@@ -132,7 +132,7 @@
 | D-114 | 학생 코드의 Kotlin 컬렉션 | 마중 자료구조만 | 정함 | 사람이 추천대로 골랐다(2026-12-04). `ArrayDeque`, `mutableMapOf`, `mutableSetOf`, `PriorityQueue`는 연결 클래스 안에서만 쓴다. `listOf`, `mutableListOf`는 학생도 쓴다. 기본 자료구조의 소스는 "보기만"(사람이 추천대로 고름): 학생은 고치지 않고 상속해 재정의한다 |
 | D-115 | 자료구조가 열리는 레벨 | 4, 6(틀), 8, 10 | 정함 | 사람이 PR #18을 머지했다(2026-12-04). DESIGN 13절 표. 틀(`class X : Stack<Int>()`)은 레벨 6에서 `< >`만으로 쓰고, 제네릭(레벨 8)을 기다리지 않는다 |
 | D-116 | 출력, 그림, Kotlin 탭 | DESIGN 13절 | 정함 | 사람이 PR #18을 머지했다(2026-12-04). `println`은 연결된 Kotlin 컬렉션처럼 `[1, 2, 3]`. 원소가 출력되지 않는 타입이면 출력하지 않는다 |
-| D-117 | 자료구조 이름에 접두어를 붙일까 | 붙이지 않는다 | 정함 | 사람이 추천대로 골랐다(2026-12-04). `Stack`, `Queue`처럼 교과서 이름 그대로. Java의 `java.util.Stack`과 헷갈릴 수 있는 점은 예제로 확인한다 |
+| D-117 | 자료구조 이름에 접두어를 붙일까 | 붙이지 않는다 | 정함 | 사람이 추천대로 골랐다(2026-12-04). `Stack`, `Queue`처럼 교과서 이름 그대로. 마중은 `import java.util.PriorityQueue`만 받아서 마중 안에서는 `java.util.Stack`과 부딪치지 않는다. IntelliJ에서 `java.util.Stack`을 자동으로 import하면 생길 일은 확인하지 않았다 |
 | D-118 | 연결 클래스의 모양 | 마중 문법으로, Heap은 기본값 매개변수 | 정함 | 사람이 `open class Heap<T>(order: Comparator<T>? = null)`을 추천대로 골랐다(2026-12-04). 나머지는 AI가 정해 보고함: 연결 클래스도 블록 몸통과 템플릿(`"$items"`) 같은 학생이 배우는 문법으로 쓰고, `keys()`는 `for`로 목록에 옮긴다. 기본값 매개변수(`M-PARSE-015`)와 `MutableList(n) { }`(`M-API-001`)는 연결 클래스 안에서만 쓴다. 연결 클래스 안은 레벨 제한이 없다 |
 | D-119 | 학생이 같은 이름의 클래스를 만들면 | 학생 것을 쓴다 | 정함 | 사람이 추천대로 골랐다(2026-12-04). 연결 클래스는 Kotlin 파일에 들어가지 않는다 |
 | D-120 | Heap의 `pop`, `top` | `poll`, `peek` | 정함 | 사람이 골랐다(2026-12-04). AI는 비어 있으면 예외가 나는 `remove`, `element`를 추천했다. 빈 Heap에서 꺼낸 null이 어디서 `NullPointerException`이 되는지는 kotlinc로 확인해 `semantics/s11_structures.kt`에 고정하고 마중이 따른다 |
